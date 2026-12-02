@@ -27,7 +27,14 @@ function tpFn(type, p) { return type === 'profile' ? 'profile:' + (p.side || 'ou
 const TYPE_LBL = { profile: 'Profil', pocket: 'Poche', vcarve: 'V-carving', drill: 'Perçage', thread: 'Filetage', relief: 'Relief' };
 const SIDE_LBL = { out: 'extérieur', in: 'intérieur', on: 'sur la ligne' };
 const LS_P = window.COPO_TEST ? 'copotest:' : ''; // version test (test.html) : machines, projet et réglages gardés à part de la version normale
-const LS = { get(k) { try { return localStorage.getItem(LS_P + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(LS_P + k, v); } catch { } } };
+const LS = { get(k) { try { return localStorage.getItem(LS_P + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(LS_P + k, v); } catch { } }, del(k) { try { localStorage.removeItem(LS_P + k); } catch { } }, keys() { try { return Object.keys(localStorage).filter(k => k.startsWith(LS_P)).map(k => k.slice(LS_P.length)); } catch { return []; } } };
+/* chaque fenêtre (onglet) de COPO a sa propre sauvegarde automatique, son fichier en cours et son état « non enregistré » : deux fenêtres ne s'écrasent plus (issue 45).
+   L'identifiant vit dans sessionStorage : il survit au rechargement de la page et à la restauration d'un onglet fermé, une nouvelle fenêtre en reçoit un neuf */
+var WIN_LEGACY = false;
+let WID = (() => { let w = ''; try { w = /[?&]clone=/.test(location.search) ? '' : sessionStorage.getItem('copo.wid') || ''; /* copie ouverte depuis une autre fenêtre : le navigateur lui a recopié le sessionStorage de l'autre, elle prend un identifiant neuf */ if (!w) { w = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); sessionStorage.setItem('copo.wid', w); } } catch { w = 'w'; } return w; })();
+const WKY = k => k + '@' + WID;
+(() => { /* mise à jour depuis une version à sauvegarde commune : la première fenêtre reprend l'ancienne sauvegarde à son nom */
+  if (LS.get('copeau.project') == null || LS.get(WKY('copeau.project')) != null) return; for (const k of ['copeau.project', 'copo.curFile', 'copo.dirty']) { const v = LS.get(k); if (v != null) LS.set(WKY(k), v); LS.del(k); } WIN_LEGACY = true; })();
 const RB = 18; // largeur des règles en px
 
 const DEFAULT_TOOLS = () => [
@@ -563,7 +570,7 @@ function relDup() { const it = relCur(); if (!it) return; const g = relGrid[it.i
 
 
 // ===== menu du clic droit (2D et 3D) =====
-const CMI = { dup: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>', del: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>', mach: '<svg viewBox="0 0 24 24"><path d="M12 3v10M8 9l4 4 4-4M5 20h14"/></svg>', fit: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>', ctr: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></svg>', eye: '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>' };
+const CMI = { copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9"/></svg>', paste: '<svg viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M15 5.5h2.5A1.5 1.5 0 0 1 19 7v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V7a1.5 1.5 0 0 1 1.5-1.5H9"/></svg>', cut: '<svg viewBox="0 0 24 24"><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M8.3 15.7 18 4M15.7 15.7 6 4"/></svg>', dup: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>', del: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>', mach: '<svg viewBox="0 0 24 24"><path d="M12 3v10M8 9l4 4 4-4M5 20h14"/></svg>', fit: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>', ctr: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></svg>', eye: '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>' };
 Object.assign(CMI, { recalc: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>', top: '<svg viewBox="0 0 24 24"><path d="M5 4h14M7 13l5-5 5 5M12 8v12"/></svg>', bottom: '<svg viewBox="0 0 24 24"><path d="M5 20h14M7 11l5 5 5-5M12 16V4"/></svg>' });
 function cmIco(k) { return CMI[k] || (DI[k] || BICO[k] || '').replace('<svg', '<svg class="bico"'); }
 function cmClose() { document.querySelectorAll('.cmenu').forEach(m => m.remove()); }
@@ -576,15 +583,18 @@ function cmBuild(items, title) {
     b.innerHTML = '<span class="cmic">' + (it.ico ? cmIco(it.ico) : '') + '</span><span class="cml"></span>' + (it.kbd ? '<kbd></kbd>' : '') + (it.sub ? '<span class="cmar">›</span>' : '');
     b.querySelector('.cml').textContent = tr(it.label); if (it.kbd) b.querySelector('kbd').textContent = it.kbd;
     if (it.sub) { const sm = cmBuild(it.sub); sm.classList.add('cmsub'); b.appendChild(sm); b.addEventListener('mouseenter', () => { m.querySelectorAll(':scope > .cmi > .cmsub').forEach(x => x.classList.toggle('on', x === sm)); cmFit(sm, true); }); b.addEventListener('click', e => { e.stopPropagation(); sm.classList.add('on'); cmFit(sm, true); }); }
-    else { b.addEventListener('mouseenter', () => m.querySelectorAll(':scope > .cmi > .cmsub').forEach(x => x.classList.remove('on'))); b.addEventListener('click', e => { e.stopPropagation(); cmClose(); try { it.fn(); } catch (er) { toast(er.message || String(er)); } }); }
+    else { b.addEventListener('mouseenter', () => m.querySelectorAll(':scope > .cmi > .cmsub').forEach(x => x.classList.remove('on'))); b.addEventListener('click', e => { e.stopPropagation(); if (cmGuard) { e.preventDefault(); return; } cmClose(); try { it.fn(); } catch (er) { toast(er.message || String(er)); } }); }
     m.appendChild(b);
   }
   return m;
 }
 function cmFit(sm) { sm.style.left = ''; sm.style.right = ''; sm.style.top = ''; const r = sm.getBoundingClientRect(); if (r.right > innerWidth - 4) { sm.style.left = 'auto'; sm.style.right = '100%'; } if (r.bottom > innerHeight - 4) sm.style.top = Math.min(0, innerHeight - 4 - r.bottom) + 'px'; }
-let cmT = 0;
+let cmT = 0, cmTouch = false, cmGuard = false;
+/* menu ouvert par un appui long : le doigt est encore posé ; son relâchement ne doit pas « cliquer » l'option qui se trouve dessous. Le prochain appui la débloque. */
+document.addEventListener('pointerdown', e => { cmGuard = false; cmTouch = e.pointerType !== 'mouse'; }, true);
+for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) document.addEventListener(ev, () => { cmTouch = false; }, { capture: true, passive: true });
 function cmOpen(items, x, y, title) {
-  cmClose(); cmT = Date.now(); if (!items.length) return; const m = cmBuild(items, title); document.body.appendChild(m);
+  cmClose(); cmT = Date.now(); cmGuard = cmTouch; if (!items.length) return; const m = cmBuild(items, title); document.body.appendChild(m);
   const r = m.getBoundingClientRect(); m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
   const f = m.querySelector('.cmi:not(:disabled)'); if (f) f.focus({ preventScroll: true });
 }
@@ -603,6 +613,9 @@ function cmVector(in3d) {
   return [title, [
     { label: 'Usiner', ico: 'mach', sub: [{ label: 'Profil', fn: () => tpNew('profile') }, { label: 'Poche', fn: () => tpNew('pocket'), off: !nc }, { label: 'V-carve', fn: () => tpNew('vcarve'), off: !nc }, { label: 'Perçage', fn: () => tpNew('drill') }] },
     '-',
+    { label: 'Couper', ico: 'cut', kbd: kbL('cut', 'Ctrl+X'), fn: () => act('clipCut') },
+    { label: 'Copier', ico: 'copy', kbd: kbL('copy', 'Ctrl+C'), fn: () => act('clipCopy') },
+    { label: 'Coller', ico: 'paste', kbd: kbL('paste', 'Ctrl+V'), fn: () => act('clipPaste') },
     { label: 'Dupliquer', ico: 'dup', kbd: kbL('dup', 'Ctrl+D'), fn: () => act('dup') },
     oneGroup ? { label: 'Dégrouper', ico: 'ungroup', kbd: kbL('ungroup', 'Ctrl+Maj+G'), fn: () => act('ungroup') } : { label: 'Grouper', ico: 'group', kbd: kbL('group', 'Ctrl+G'), fn: () => act('group'), off: us.length < 2 },
     { label: 'Souder', ico: 'boolU', fn: () => act('boolU'), off: nc < 2 },
@@ -643,7 +656,7 @@ function cmRelief(in3d) {
     { label: 'Créer le contour', ico: 'traceOutline', fn: () => relOutline(it) },
     '-'];
   if (in3d) L.push({ label: 'Déplacer', fn: () => { RV.tool = 'move'; rvToolsSync(); rvReq(); } }, { label: 'Tourner', fn: () => { RV.tool = 'rotate'; rvToolsSync(); rvReq(); } }, { label: 'Redimensionner', fn: () => { RV.tool = 'scale'; rvToolsSync(); rvReq(); } }, { label: 'Poser au fond du brut', fn: () => act('rvDropB') }, { label: 'Aligner sur le dessus du brut', fn: () => act('rvDropT') }, '-');
-  L.push({ label: 'Dupliquer', ico: 'dup', fn: () => relDup() }, { label: 'Ajuster au brut', ico: 'fit', fn: () => imgAct('relFit') }, { label: 'Centrer', ico: 'ctr', fn: () => imgAct('relCenter') }, { label: 'Masquer', ico: 'eye', fn: () => { it.visible = false; relBump(); relDirty = true; commit(false); relPanel(); draw(); } }, '-', { label: 'Supprimer', ico: 'del', danger: true, fn: () => imgAct('relDel') });
+  L.push({ label: 'Copier', ico: 'copy', kbd: kbL('copy', 'Ctrl+C'), fn: () => clipCopyRel(it.id) }, { label: 'Coller', ico: 'paste', kbd: kbL('paste', 'Ctrl+V'), fn: () => act('clipPaste') }, { label: 'Dupliquer', ico: 'dup', fn: () => relDup() }, { label: 'Ajuster au brut', ico: 'fit', fn: () => imgAct('relFit') }, { label: 'Centrer', ico: 'ctr', fn: () => imgAct('relCenter') }, { label: 'Masquer', ico: 'eye', fn: () => { it.visible = false; relBump(); relDirty = true; commit(false); relPanel(); draw(); } }, '-', { label: 'Supprimer', ico: 'del', danger: true, fn: () => imgAct('relDel') });
   return [tr('Relief') + ' · ' + it.name, L];
 }
 function cm2D(e) {
@@ -719,7 +732,7 @@ function restore(s) {
 }
 function undo() { if (hi > 0) { hi--; restore(histText(hist[hi])); } }
 function redo() { if (hi < hist.length - 1) { hi++; restore(histText(hist[hi])); } }
-let asT = 0; function autosave() { clearTimeout(asT); asT = setTimeout(() => { LS.set('copeau.project', snapState()); tpIdbSave(); LS.set('copeau.machine', JSON.stringify(S.machine)); if (typeof machStore === 'function') machStore(); }, 400); }
+let asT = 0; function autosave() { clearTimeout(asT); asT = setTimeout(() => { LS.set(WKY('copeau.project'), snapState()); tpIdbSave(); LS.set('copeau.machine', JSON.stringify(S.machine)); if (typeof machStore === 'function') machStore(); }, 400); }
 
 // ---------- calcul des parcours ----------
 function flipPt(q, st) { st = st || S.stock; return st.flip === 'y' ? [st.w - q[0], q[1]] : [q[0], st.h - q[1]]; }
@@ -782,17 +795,26 @@ function computeTP(tp) {
     tp.tabs = r.tabs && r.tabs.length ? (f2 ? r.tabs.map(t => { const q = flipPt([t.x, t.y]); return { x: q[0], y: q[1], a: S.stock.flip === 'y' ? Math.PI - t.a : -t.a }; }) : r.tabs) : null;
     tp.stats = moveStats(tp.moves, S.machine.rapid);
     if (!(S.stock.rotary || {}).on) { const st = S.stock, e = 1e-3; if ((tp.dmoves || tp.moves).some(m => m.g === 1 && m.z < -1e-6 && (m.x < -e || m.y < -e || m.x > st.w + e || m.y > st.h + e))) tp.warns = (tp.warns || []).concat([tr('Ce parcours sort du brut : la fraise y usinerait dans le vide (la simulation ne le montre pas). Déplacez les vecteurs ou agrandissez le brut.')]); }
+    { const w = tpReachWarns(tp, tool); if (w.length) tp.warns = (tp.warns || []).concat(w); }
     if (tp.p.ilId && tp.type === 'vcarve') { const o = S.tps.find(x => x !== tp && x.type === 'vcarve' && x.p && x.p.ilId === tp.p.ilId), t2 = o && S.tools.find(x => x.id === o.toolId), sig = t => [+t.angle || 0, +t.flat || 0, +t.tipR || 0, +t.dia || 0].map(v => v.toFixed(3)).join('|');
       if (t2 && sig(t2) !== sig(tool)) tp.warns = (tp.warns || []).concat([trf('Incrustation : la femelle et le mâle doivent utiliser la même fraise conique (même angle, même bout) ; « {n} » utilise une autre fraise.', { n: o.name })]); }
   } catch (e) { tp.err = e.message || String(e); tp.stats = { min: 0, cut: 0 }; }
 }
+// queue et mandrin (issue 13) : profondeur maximale du parcours comparée à la longueur utile et à la sortie de la pince de la fraise (champs facultatifs).
+// Contrôle simple : au fond d'une poche large, l'écrou peut descendre sans rien toucher ; d'où « risque ». La simulation 3D fera le contrôle exact.
+function tpReachWarns(tp, tool) { const out = []; if (!tool || (S.stock.rotary || {}).on) return out; let zmin = 0; for (const m of tp.moves || []) if (m.g === 1 && m.z < zmin) zmin = m.z; const d = -zmin; if (!(d > 0.01)) return out;
+  const F = v => LANG === 'fr' ? fr(v, 1) : (+v).toFixed(1), fl = +tool.flen || 0, so = +tool.stick || 0, M = S.machine || {};
+  if (so > 0 && d > so - 0.5) out.push(trf('Collision : le parcours descend à {d} mm, mais la fraise ne sort que de {s} mm de la pince : l’écrou de pince entrera dans la matière. Sortez la fraise d’au moins {n} mm (si sa longueur le permet).', { d: F(d), s: F(so), n: F(d + 2) }));
+  else if (fl > 0 && d > fl + 0.05 && tool.type !== 'thread') out.push(trf('Risque : le parcours descend à {d} mm, plus que la longueur utile de la fraise ({f} mm). La queue lisse frottera contre les parois.', { d: F(d), f: F(fl) }));
+  if (so > 0 && +M.nutH > 0 && d > so + +M.nutH - 0.5) out.push(trf('Collision : à {d} mm de profondeur, la broche elle-même entre dans la matière.', { d: F(d) }));
+  return out; }
 let gcDirty = true;
 // ---------- recalcul des parcours : seulement ceux dont les données ont changé ; manuel ou automatique ; barre de progression ----------
 const shapeHash = (() => { const W = new WeakMap(); return s => { const P = s.pts || []; let h = W.get(P); if (h === undefined) { h = P.length * 0.913 + (s.closed ? 0.5 : 0); for (let i = 0; i < P.length; i++) h += P[i][0] * (1.37 + (i % 7) * 0.011) + P[i][1] * (2.11 + (i % 5) * 0.017); W.set(P, h); } return h; }; })();
 function tpSig(tp) {
   const par = tp.vclrOf ? S.tps.find(x => x.id === tp.vclrOf) : null, src = par || tp, ids = src.shapeIds || []; let h = 0; for (const id of ids) { const sh = shapeById(id); h += sh ? shapeHash(sh) : 7.7; }
   const rel = tp.type === 'relief' || src.p.proj || src.p.ilRel || (src.relIds && src.relIds.length) ? JSON.stringify([S.relief.ver || 0, S.relief.items.map(i => [i.id, i.x, i.y, i.w, i.h, i.rot, i.rx, i.ry, i.zH, i.top, relFace(i), i.visible, i.mode, i.invert, i.smooth, i.cut])]) : '';
-  return JSON.stringify([tp.type, tp.toolId, tp.face, tp.p, tp.relIds, S.tools.find(t => t.id === tp.toolId), S.stock, S.machine, h.toFixed(5), ids.length, rel, par ? [par.p, par.toolId, par.face, S.tools.find(t => t.id === ((par.p || {}).clrTool || (par.p || {}).roughTool)), vcClrIds(par.p || {}).map(i => S.tools.find(t => t.id === i)), tp.clrIdx || 0] : 0, S.tools.find(t => t.id === (tp.p || {}).roughTool) || 0, (q => q ? [q.toolId, q.p.allow, q.p.finish, S.tools.find(t => t.id === q.toolId), S.tps.indexOf(q) > S.tps.indexOf(tp)] : 0)(tp.p && tp.p.restFrom && S.tps.find(x => x.id === tp.p.restFrom)), tp.p && tp.p.ilRel ? (f => f ? tpSig(f) : 0)(S.tps.find(x => x !== tp && x.p && x.p.ilId === tp.p.ilId && x.p.ilRole === 'fem')) : 0, tp.p && tp.p.ilRel && tp.p.ilRole === 'male' ? S.tps.filter(x => x.p && x.p.ilId === tp.p.ilId && x.p.ilRole === 'maleRough' && x.visible !== false && S.tps.indexOf(x) < S.tps.indexOf(tp)).map(x => [x.toolId, x.p.ilAllow, (S.tools.find(t => t.id === x.toolId) || {}).dia]) : 0]);
+  return JSON.stringify([tp.type, tp.toolId, tp.face, tp.p, tp.relIds, S.tools.find(t => t.id === tp.toolId), S.stock, S.machine, h.toFixed(5), ids.length, rel, par ? [par.p, par.toolId, par.face, S.tools.find(t => t.id === ((par.p || {}).clrTool || (par.p || {}).roughTool)), vcClrIds(par.p || {}).map(i => S.tools.find(t => t.id === i)), tp.clrIdx || 0] : 0, S.tools.find(t => t.id === (tp.p || {}).roughTool) || 0, (q => q ? [q.toolId, q.p.allow, q.p.finish, S.tools.find(t => t.id === q.toolId), S.tps.indexOf(q) > S.tps.indexOf(tp)] : 0)(tp.p && tp.p.restFrom && S.tps.find(x => x.id === tp.p.restFrom)), tp.p && tp.p.ilRel ? (f => f ? [tpSig(f), S.tps.filter(x => x.type === 'pocket' && x.p && x.p.proj && !x.p.ilRel && x.visible !== false).map(tpSig)] : 0)(S.tps.find(x => x !== tp && x.p && x.p.ilId === tp.p.ilId && x.p.ilRole === 'fem')) : 0, tp.p && tp.p.ilRel && tp.p.ilRole === 'male' ? S.tps.filter(x => x.p && x.p.ilId === tp.p.ilId && x.p.ilRole === 'maleRough' && x.visible !== false && S.tps.indexOf(x) < S.tps.indexOf(tp)).map(x => [x.toolId, x.p.ilAllow, (S.tools.find(t => t.id === x.toolId) || {}).dia]) : 0]);
 }
 const TPC = new Map(), TPC_K = ['moves', 'dmoves', 'loops', 'holes', 'threads', 'tabs', 'stats', 'err', 'warns', 'info', 'relVer'];
 /* cache par parcours : les 6 derniers résultats (annuler / rétablir les retrouvent sans recalcul) */

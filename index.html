@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/machine.css?v=1.507">
-<link rel="stylesheet" href="css/copo.css?v=1.507">
+<link rel="stylesheet" href="css/machine.css?v=1.545">
+<link rel="stylesheet" href="css/copo.css?v=1.545">
 <script>/* Compteur de visites GoatCounter (sans cookie), seulement sur copo-cnc.fr */
 if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('script'); gcs.async = true; gcs.src = 'https://gc.zgo.at/count.js'; gcs.setAttribute('data-goatcounter', 'https://copo-cnc.goatcounter.com/count'); document.head.appendChild(gcs); }</script>
 </head>
@@ -36,14 +36,15 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
     <nav class="menubar" id="menubar" aria-label="Menus">
       <div class="menu"><button class="mtop" aria-expanded="false">Fichier</button><div class="mdrop" hidden>
         <button data-act="new" id="btnNew" data-keep="1">Nouveau</button>
+        <button data-act="tplNew">Nouveau à partir d’un modèle…</button>
         <button data-act="welcome">Fichiers récents et exemples…</button>
         <button data-act="open">Ouvrir un projet…<kbd>Ctrl+O</kbd></button>
         <button data-act="usinerGcode">Ouvrir un G-code pour l’usiner…</button>
-        <button data-act="save">Enregistrer le projet<kbd>Ctrl+S</kbd></button><button data-act="saveAs">Enregistrer sous…<kbd>Ctrl+Maj+S</kbd></button>
+        <button data-act="save">Enregistrer le projet<kbd>Ctrl+S</kbd></button><button data-act="saveAs">Enregistrer sous…<kbd>Ctrl+Maj+S</kbd></button><button data-act="cloneWin">Ouvrir une copie dans une nouvelle fenêtre</button><button data-act="tplSave">Enregistrer comme modèle…</button>
         <div class="msubw"><button type="button" class="msubb" aria-haspopup="true" aria-expanded="false">Importer<span class="msar" aria-hidden="true">›</span></button><div class="msub" role="menu"><button data-act="imgInsert">Insérer une image…</button><button data-act="import">Importer un SVG, DXF, PDF ou AI…</button><button data-act="pcbOpen">Importer un circuit imprimé (Gerber, Excellon)…</button><button data-act="relStl">Importer un STL (relief)…</button></div></div>
         <button data-act="dlibOpen">Bibliothèque de dessins et d’images…</button><button data-act="dlibSaveCurMenu">Ajouter le dessin en cours à la bibliothèque…</button>
         <hr><button data-act="svgAll">Exporter le dessin en SVG</button><button data-act="svgSel">Exporter la sélection en SVG</button>
-        <hr><button data-act="gcExport">Enregistrer le G-code</button><button data-act="sheetPdf">Enregistrer la fiche de gamme en PDF</button>
+        <hr><button data-act="gcExport">Enregistrer le G-code</button><button data-act="sheetPdf">Enregistrer la fiche de gamme en PDF</button><hr class="appOnly" hidden><button data-act="quit" class="appOnly" hidden>Quitter</button>
       </div></div>
       <div class="menu"><button class="mtop" aria-expanded="false">Édition</button><div class="mdrop" hidden>
         <button data-act="undo" data-en="Undo">Annuler<kbd>Ctrl+Z</kbd></button><button data-act="redo">Rétablir<kbd>Ctrl+Y</kbd></button>
@@ -57,7 +58,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
         <button data-act="tabParcours">Nouveau parcours sur la sélection</button><button data-act="libOpen">Bibliothèque d’outils…</button><button data-act="tabGcode">Voir le G-code</button><button data-act="v3d">Aperçu 3D de l’usinage</button><hr><button data-act="sheet">Fiche de gamme…</button>
       </div></div>
       <div class="menu"><button class="mtop" id="mExt" aria-expanded="false">Extensions</button><div class="mdrop" hidden>
-        <button data-act="fbOpen">Touche de guitare…</button><button data-act="ilOpen">Incrustation en V (inlay)…</button><button data-act="ipOpen">Incrustation en poche (inlay)…</button><button data-act="boxOpen">Boîte à entures…</button><button data-act="grOpen">Graduations rotatives…</button><button data-act="pcbOpen">Circuit imprimé (Gerber)…</button>
+        <button data-act="fbOpen">Touche de guitare…</button><button data-act="ilOpen">Incrustation en V (inlay)…</button><button data-act="ipOpen">Incrustation en poche (inlay)…</button><button data-act="boxOpen">Boîte à entures…</button><button data-act="grOpen">Graduations rotatives…</button><button data-act="sfOpen">Surfaçage…</button><button data-act="pcbOpen">Circuit imprimé (Gerber)…</button>
       </div></div>
       <div class="menu"><button class="mtop" aria-expanded="false">Aide</button><div class="mdrop" hidden>
         <a class="mlink" id="guideLink" href="guide.html#fr" target="_blank" rel="noopener">Mode d'emploi</a>
@@ -468,13 +469,19 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
             <button data-act="relDome" title="Dôme depuis le bord des vecteurs fermés sélectionnés (vecteurs intérieurs : trous)"><svg viewBox="0 0 24 24" aria-hidden="true" class="rico"><path d="M3 19h18"/><path d="M4 19c0-6 3.6-10 8-10s8 4 8 10"/></svg>Dôme</button>
             <button data-act="relExt" title="Moulure le long des vecteurs sélectionnés. Pour un profil dessiné : sélectionnez-le en dernier (vecteur ouvert, plus petit que les tracés)"><svg viewBox="0 0 24 24" aria-hidden="true" class="rico"><path d="M3 16c4-8 8 2 18-8"/><path class="bl dsh" d="M3 20c4-8 8 2 18-8"/></svg>Extrusion</button>
             <button data-act="relSweep" title="Lissage entre deux rails (ouverts, ou fermés comme deux cercles l’un dans l’autre), avec ou sans profils dessinés en travers d’un rail à l’autre ; plusieurs profils : la section passe de l’un à l’autre"><svg viewBox="0 0 24 24" aria-hidden="true" class="rico"><path d="M4 5c5 2 11 2 16 0"/><path d="M4 19c5-3 11-3 16 0"/><path class="bl" d="M8 6v11M12 6.5v10M16 6v11"/></svg>Lissage</button>
+            <button data-act="relSpin" title="Révolution : fait tourner un profil dessiné (vecteur ouvert, du centre vers le bord) autour de son premier point, comme sur un tour de potier ; sans sélection, choisissez le profil ensuite"><svg viewBox="0 0 24 24" aria-hidden="true" class="rico"><path class="bl" d="M12 3v15"/><path d="M12 6c4.5 0 7 4 7 9"/><path d="M5 15.5c-1.3.5-2 1.2-2 2 0 1.9 4 3.5 9 3.5s9-1.6 9-3.5c0-.8-.7-1.5-2-2"/><path d="M5.2 13.3 5 15.5l2.2.6"/></svg>Révolution</button>
             <button data-act="relLoft" title="Raccord entre deux contours fermés : sélectionnez un contour intérieur (le haut, par exemple un cercle) et un contour extérieur (le bas, par exemple une étoile) ; la pente va de l’un à l’autre"><svg viewBox="0 0 24 24" aria-hidden="true" class="rico"><path d="M12 2.5l2.6 6.7 7 .5-5.4 4.5 1.8 6.9L12 17.3l-6 3.8 1.8-6.9-5.4-4.5 7-.5z"/><circle class="bl" cx="12" cy="12" r="3.2"/></svg>Raccord</button>
           </div>
         </section>
-        <section class="blk"><h3>Éléments du relief</h3>
+        <section class="blk"><h3 id="relListH">Éléments du relief</h3>
           <ul class="imglist" id="relList"></ul>
           <div id="relProps" hidden>
             <label>Nom<input type="text" id="rlName"></label>
+            <div id="rlSwTop" class="tabbox" hidden>
+              <div id="rlSw" class="rlsw"></div>
+              <label id="rlGERow" class="rlswge">Hauteur à la fin (% du début)<input type="number" id="rlGE" step="5" min="0" max="400"></label>
+              <label class="chk" id="rlGPrRow"><input type="checkbox" id="rlGPr"> Hauteur proportionnelle à la largeur entre les rails</label>
+            </div>
             <label class="chk" id="rlLinkRow"><input type="checkbox" id="rlLink"> Lié à l’image du dessin (suit sa position, sa taille et son angle)</label>
             <div class="orow">
               <div class="ogrid sm" id="rlAnchor" role="group" aria-label="Point de référence">
@@ -509,13 +516,12 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
                 <label id="rlGSideRow">Position<select id="rlGSide"><option value="center">Centrée sur le vecteur</option><option value="in" id="rlGSideIn">Intérieur</option><option value="out" id="rlGSideOut">Extérieur</option></select></label>
                 <label id="rlGWRow"><span id="rlGWL">Largeur du bord (mm, 0 = jusqu’au centre)</span><input data-u="len" type="number" id="rlGW" step="0.5" min="0"></label>
                 <label id="rlGSRow">Vecteur de profil<select id="rlGS"><option value="0">Vecteur 1</option><option value="1">Vecteur 2</option><option value="2">Vecteur 3</option></select></label>
-                <label id="rlGERow">Hauteur à la fin (% du début)<input type="number" id="rlGE" step="5" min="0" max="400"></label>
               </div>
               <p class="hint" id="rlGInfo" hidden></p>
+              <label class="chk" id="rlGLinkRow"><input type="checkbox" id="rlGLink"> Lié au dessin (recalcul quand un vecteur change)</label>
               <label class="chk" id="rlGSharpRow"><input type="checkbox" id="rlGSharp"> Coins vifs (en onglet, comme une moulure d’encadrement)</label>
               <label class="chk" id="rlGTRow"><input type="checkbox" id="rlGT"> Transition douce entre les profils</label>
               <label class="chk" id="rlGFRow"><input type="checkbox" id="rlGF"> <span id="rlGFL">Retourner le profil (échanger les deux rails)</span></label>
-              <label class="chk" id="rlGPrRow"><input type="checkbox" id="rlGPr"> Hauteur proportionnelle à la largeur entre les rails</label>
             </div>
             <label class="chk" id="rlInvRow"><input type="checkbox" id="rlInv"> Inverser (le foncé est en haut)</label>
             <div id="rlCutRow" title="Pour les images sur fond noir (JPG) : les pixels plus sombres que le seuil deviennent transparents, sans aucun relief ; le reste du relief part de zéro au bord, sans marche.">
@@ -523,19 +529,6 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
               <label id="rlCutSRow">Seuil <span id="rlCutv" class="mono"></span><input type="range" id="rlCutS" min="1" max="60" step="1"></label>
             </div>
             <div class="row"><button data-act="relOutline" class="primary" title="Crée un vecteur fermé sur le pourtour du relief sélectionné, pour le détourer">Créer le contour</button><button data-act="relFit">Ajuster au brut</button><button data-act="relCenter">Centrer</button></div>
-            <h3 class="dsec-h">Aligner et répartir</h3>
-            <div class="iconrow" id="rlAlignRow">
-            <button data-act="alignL" title="Aligner à gauche" aria-label="Aligner à gauche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 3v18"/><rect x="7" y="6" width="12" height="4"/><rect x="7" y="14" width="7" height="4"/></svg></button>
-            <button data-act="alignCH" title="Centrer horizontalement" aria-label="Centrer horizontalement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18"/><rect x="5" y="6" width="14" height="4"/><rect x="8" y="14" width="8" height="4"/></svg></button>
-            <button data-act="alignR" title="Aligner à droite" aria-label="Aligner à droite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 3v18"/><rect x="5" y="6" width="12" height="4"/><rect x="10" y="14" width="7" height="4"/></svg></button>
-            <button data-act="alignT" title="Aligner en haut" aria-label="Aligner en haut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h18"/><rect x="6" y="7" width="4" height="12"/><rect x="14" y="7" width="4" height="7"/></svg></button>
-            <button data-act="alignCV" title="Centrer verticalement" aria-label="Centrer verticalement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h18"/><rect x="6" y="5" width="4" height="14"/><rect x="14" y="8" width="4" height="8"/></svg></button>
-            <button data-act="alignB" title="Aligner en bas" aria-label="Aligner en bas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20h18"/><rect x="6" y="5" width="4" height="12"/><rect x="14" y="10" width="4" height="7"/></svg></button>
-            <button data-act="distH" title="Répartir horizontalement" aria-label="Répartir horizontalement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="7" width="4" height="10"/><rect x="10" y="7" width="4" height="10"/><rect x="17.5" y="7" width="4" height="10"/></svg></button>
-            <button data-act="distV" title="Répartir verticalement" aria-label="Répartir verticalement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2.5" width="10" height="4"/><rect x="7" y="10" width="10" height="4"/><rect x="7" y="17.5" width="10" height="4"/></svg></button>
-          </div>
-            <div class="g2"><label>Aligner sur<select data-k="alignRef"><option value="sel">La sélection</option><option value="first">Le premier relief sélectionné</option><option value="stock">Le brut</option></select></label><label>Espacement (mm)<input data-u="len" type="number" data-k="distGap" step="1" min="0"></label></div>
-            <p class="hint">Maj + clic dans la vue 2D pour choisir plusieurs reliefs ; un seul relief s’aligne sur le brut.</p>
             <p class="hint" id="rlInfo"></p>
           </div>
         </section>
@@ -566,9 +559,15 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
           <p class="hint fwarn" id="gcStale" hidden><span>Des parcours ne sont pas à jour (⟳) : le G-code ci-dessous correspond à l’ancien dessin.</span> <button class="primary" data-act="tpRecalc">Recalculer maintenant</button></p>
           <div class="g2">
             <label>Faces à exporter<select id="gcFace"><option value="all">Toutes (face 1, pause, face 2)</option><option value="1">Face 1 seulement</option><option value="2">Face 2 seulement</option></select></label>
+            <label>Extension du fichier<select id="gcExtSel"><option value="" id="gcExtDef">Celle du post-processeur</option><option value="nc">.nc</option><option value="tap">.tap</option><option value="gcode">.gcode</option><option value="ngc">.ngc</option><option value="cnc">.cnc</option><option value="txt">.txt</option></select></label>
           </div>
           <label>Post-processeur<button type="button" class="toolpick" data-act="cfgMachine" title="Bibliothèque de machines"><span id="gcPostName"></span><small>Changer…</small></button></label>
           <p class="hint">Les parcours sont écrits dans l'ordre de la liste. Un parcours masqué (œil barré) n'est pas exporté.</p>
+        </section>
+        <section class="blk" id="gcToolsBlk" hidden><h3>Outils du programme</h3>
+          <div id="gcTools" class="gctools"></div>
+          <div class="row"><button type="button" data-act="gcNumAuto">Numéroter 1, 2, 3… dans l’ordre d’usinage</button></div>
+          <p class="hint">Numéro d’outil (T) dans ce projet seulement : la bibliothèque garde le sien, utilisé quand on ajoute l’outil à un autre projet.</p>
         </section>
         <section class="blk"><h3>Programme <span class="chip" id="gcStats"></span></h3>
           <textarea id="gcOut" readonly spellcheck="false" aria-label="G-code"></textarea>
@@ -591,6 +590,18 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
           <label>Nom de la machine<input type="text" id="mName" maxlength="60" placeholder="Ma CNC"></label>
           <div class="g3"><label>Course X (mm)<input data-u="len" type="number" id="mAreaX" step="1" min="0" placeholder="—"></label><label>Course Y (mm)<input data-u="len" type="number" id="mAreaY" step="1" min="0" placeholder="—"></label><label>Course Z (mm)<input data-u="len" type="number" id="mAreaZ" step="1" min="0" placeholder="—"></label></div>
           <p class="hint">Zone de travail : facultative. Si le brut est plus grand, l’onglet Projet le signale.</p>
+          <div class="cfg-lbl">Broche et pince</div>
+          <div class="spfig"><svg viewBox="0 0 150 190" aria-hidden="true" class="spsvg"><defs><linearGradient id="spMetal" x1="0" x2="1"><stop offset="0" stop-color="#7d838c"/><stop offset=".45" stop-color="#b9bec5"/><stop offset="1" stop-color="#6c727b"/></linearGradient></defs>
+            <rect x="35" y="6" width="56" height="96" rx="5" class="sp-body"/><rect x="48" y="102" width="30" height="10" class="sp-nose"/><rect x="54" y="112" width="18" height="22" class="sp-nose"/><path d="M50 134h26l-3 18H53z" class="sp-nut"/><rect x="60.5" y="152" width="5" height="30" class="sp-tool"/>
+            <path d="M31 50h64M31 46v8M95 46v8" class="sp-dim"/><text x="63" y="44" class="sp-t">A</text>
+            <path d="M24 102v50M20 102h8M20 152h8" class="sp-dim"/><text x="10" y="131" class="sp-t">B</text>
+            <path d="M50 134v26M76 134v26" class="sp-ext"/><path d="M50 158h26M50 154v8M76 154v8" class="sp-dim"/><text x="86" y="162" class="sp-t">C</text>
+          </svg><div class="spf">
+            <label><span><b>A</b> Ø de la broche (mm)</span><input data-u="len" type="number" id="mSpD" step="1" min="0" placeholder="—"></label>
+            <label><span><b>B</b> Hauteur sous la broche, jusqu’au bas de l’écrou (mm)</span><input data-u="len" type="number" id="mNutH" step="1" min="0" placeholder="—"></label>
+            <label><span><b>C</b> Ø de l’écrou de pince (mm)</span><input data-u="len" type="number" id="mNutD" step="1" min="0" placeholder="—"></label>
+            <p class="hint">Facultatif. Avec la sortie de pince de chaque fraise, COPO prévient quand l’écrou ou la broche risque de toucher la pièce. Exemple : ER20, écrou Ø 35 mm environ.</p>
+          </div></div>
           <div class="g2"><label>Broche : vitesse mini (tr/min)<input type="number" id="mRpmMin" step="1000" min="0" placeholder="—"></label><label>Broche : vitesse maxi (tr/min)<input type="number" id="mRpmMax" step="1000" min="0" placeholder="—"></label></div>
           <p class="hint">Les vitesses des outils sont ramenées dans cette plage dans le G-code.</p>
           <div class="g2"><label class="chk"><input type="checkbox" id="mRot"> Axe rotatif (4ᵉ axe) installé</label><label id="mRotLRow">Lettre de l’axe rotatif<select id="mRotL"><option value="A">A</option><option value="B">B</option></select></label></div>
@@ -758,7 +769,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.507</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.545</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -955,6 +966,12 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
             <label data-tshow="taper engball">Rayon en bout R (mm)<input data-u="len" type="number" data-t="tipR" step="0.05" min="0.01"></label>
             <label data-tshow="taper thread">Longueur d’usinage L (mm)<input data-u="len" type="number" data-t="flen" step="0.5" min="0.5"></label>
           </div>
+          <div class="g3 lib-len">
+            <label data-tshow="flat ball v drill engrave engball" title="Hauteur de la partie qui coupe : au-delà, c’est la queue lisse qui frotte">Longueur utile (mm)<input data-u="len" type="number" data-t="flen" step="0.5" min="0.5" placeholder="—"></label>
+            <label title="Diamètre de la partie lisse serrée dans la pince (souvent 3,175, 6, 6,35 ou 8 mm)">Ø de queue (mm)<input data-u="len" type="number" data-t="shank" step="0.05" min="0.5" placeholder="—"></label>
+            <label title="Longueur qui dépasse de l’écrou de la pince : le mandrin touche la pièce au-delà de cette profondeur">Sortie de la pince (mm)<input data-u="len" type="number" data-t="stick" step="0.5" min="1" placeholder="—"></label>
+          </div>
+          <p class="hint" data-tshow="flat ball v drill engrave engball taper thread">Longueurs facultatives : avec elles, COPO prévient si la queue ou le mandrin risque de toucher la pièce.</p>
           <div class="g2">
             <label>Nombre de dents<input type="number" data-t="flutes" step="1" min="1" max="12"></label>
             <label>Numéro d'outil (T)<input type="number" data-t="num" step="1" min="1"></label>
@@ -1056,6 +1073,30 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
     <div class="row"><button data-act="grReset">Valeurs par défaut</button><button data-act="grMake" class="primary" id="grMakeB">Créer les traits</button></div>
   </div>
 </div>
+<div class="fwin" id="surfWin" hidden role="dialog" aria-labelledby="sfT">
+  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><span class="fwin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M6.5 8.5h11M17.5 8.5v3h-11v3h11"/></svg></span><b id="sfT">Surfaçage</b><button class="iconbtn fwin-x" data-act="sfClose" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fwin-body fb-card">
+    <p class="hint">Crée un rectangle et une poche qui aplanit toute la zone : le dessus du brut, ou le martyr de la machine.</p>
+    <div class="orow">
+      <div class="ogrid" id="sfAnc" role="group" aria-label="Position de la zone sur le brut"><button data-a="tl" title="Coin haut gauche" aria-label="Coin haut gauche"></button><button data-a="tc" title="Milieu haut" aria-label="Milieu haut"></button><button data-a="tr" title="Coin haut droit" aria-label="Coin haut droit"></button><button data-a="ml" title="Milieu gauche" aria-label="Milieu gauche"></button><button data-a="mc" title="Centre" aria-label="Centre"></button><button data-a="mr" title="Milieu droit" aria-label="Milieu droit"></button><button data-a="bl" title="Coin bas gauche" aria-label="Coin bas gauche"></button><button data-a="bc" title="Milieu bas" aria-label="Milieu bas"></button><button data-a="br" title="Coin bas droit" aria-label="Coin bas droit"></button></div>
+      <div class="sfields">
+        <label>X<input data-u="len" type="number" id="sfW" step="1" min="1"></label>
+        <label>Y<input data-u="len" type="number" id="sfH" step="1" min="1"></label>
+      </div>
+    </div>
+    <div class="row"><button data-act="sfStock">Taille du brut</button><label class="chk"><input type="checkbox" id="sfOver"> Déborder d’un demi-diamètre de fraise (bords nets)</label></div>
+    <label>Fraise<select id="sfTool"></select></label>
+    <div class="g2">
+      <label>Profondeur totale<input data-u="len" type="number" id="sfD" step="0.1" min="0.01"></label>
+      <label>Profondeur par passe<input data-u="len" type="number" id="sfP" step="0.1" min="0.01"></label>
+      <label>Pas latéral (% du diamètre)<input type="number" id="sfStep" step="1" min="5" max="95"></label>
+      <label>Trajet<select id="sfStrat"><option value="rings">Spirale</option><option value="zigzag">Aller-retour en X</option><option value="zigzag90">Aller-retour en Y</option></select></label>
+      <label>Sens de coupe<select id="sfDir"><option value="climb">Avalant</option><option value="conv">Opposition</option></select></label>
+    </div>
+    <p class="hint mono" id="sfInfo"></p>
+    <div class="row"><button data-act="sfMake" class="primary">Créer le surfaçage</button></div>
+  </div>
+</div>
 <div class="fwin fwin-wide" id="pcbWin" hidden role="dialog" aria-labelledby="pcbT">
   <div class="fwin-head"><span class="grip" aria-hidden="true"></span><span class="fwin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8" cy="9" r="1.4"/><circle cx="16" cy="15" r="1.4"/><path d="M9.4 9H13l1.8 4.6M8 10.4V15h6.6"/></svg></span><b id="pcbT">Circuit imprimé (Gerber, Excellon)</b><button class="iconbtn fwin-x" data-act="pcbClose" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="fwin-body fb-card">
@@ -1140,7 +1181,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
     <label class="chk" id="v3OneRow"><input type="checkbox" id="v3One"> Parcours sélectionné seul</label>
     <button id="v3Close" class="v3x" title="Fermer l’aperçu (Échap)" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-  <div class="v3d-view"><span id="v3Time" class="v3stat"></span><div class="fbar fbfit"><button id="v3Reset" title="Tout voir (double-clic dans la vue)" aria-label="Tout voir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><canvas id="v3c" aria-label="Vue 3D du brut usiné"></canvas><canvas id="v3cube" width="120" height="120" aria-label="Cube d’orientation : cliquez une face ou un coin"></canvas>
+  <div class="v3d-view"><span id="v3Time" class="v3stat"></span><div id="v3Coll" class="v3coll" hidden></div><div class="fbar fbfit"><button id="v3Reset" title="Tout voir (double-clic dans la vue)" aria-label="Tout voir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><canvas id="v3c" aria-label="Vue 3D du brut usiné"></canvas><canvas id="v3cube" width="120" height="120" aria-label="Cube d’orientation : cliquez une face ou un coin"></canvas>
     <div class="v3d-help"><span id="v3Help">Clic droit maintenu : tourner · Clic molette maintenu : déplacer · Molette : zoom · Double-clic : tout voir</span> · <span id="v3Info"></span></div>
   </div>
 </div>
@@ -1151,7 +1192,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
   <div class="row"><button class="primary" id="dlgCopy">Copier</button><button id="dlgClose">Fermer</button></div>
 </div></div>
 
-<input type="file" id="fOpen" accept=".copo,.json,application/json" hidden>
+<input type="file" id="fOpen" accept=".copo,.copotpl,.copo-tpl,.json,application/json" hidden>
 <input type="file" id="fPcb" multiple hidden>
 <input type="file" id="fSvg" accept=".svg,.dxf,.pdf,.ai,image/svg+xml,image/vnd.dxf,application/dxf,application/pdf,application/illustrator" hidden>
 <input type="file" id="fTools" accept=".json,application/json" hidden>
@@ -1174,28 +1215,28 @@ if (!window.d3) document.write('<script src="https://cdn.jsdelivr.net/npm/d3-del
 window.COPO_LANGS = [
   { k: 'fr', name: 'Français', short: 'FR', ok: 'Interface en français.' },
   { k: 'en', name: 'English', short: 'EN', ok: 'Interface in English.' },
-  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.507', html: 'zh-CN', plur: false },
+  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.545', html: 'zh-CN', plur: false },
 ];
 window.LDICT = {}; window.COPO_LANG = (k, d) => { LDICT[k] = d; };
 (() => { let v = null; try { v = localStorage.getItem('copo.lang'); } catch (e) { } const nav = (navigator.language || '').toLowerCase();
   const L = COPO_LANGS.find(l => l.k === v) || COPO_LANGS.find(l => nav.startsWith(l.k)); if (L && L.file) document.write('<script src="' + L.file + '"><\/script>'); })();
 </script>
-<script src="lang/en.js?v=1.507"></script>
-<script src="js/core.js?v=1.507"></script>
-<script src="js/geometry.js?v=1.507"></script>
-<script src="js/toolpaths.js?v=1.507"></script>
-<script src="js/gcode.js?v=1.507"></script>
-<script src="js/shapes.js?v=1.507"></script>
-<script src="js/app.js?v=1.507"></script>
-<script src="js/drawing.js?v=1.507"></script>
-<script src="js/pcb.js?v=1.507"></script>
-<script src="js/ui.js?v=1.507"></script>
-<script src="js/gadgets.js?v=1.507"></script>
-<script src="js/panels.js?v=1.507"></script>
-<script src="js/simulation.js?v=1.507"></script>
-<script src="js/relief.js?v=1.507"></script>
-<script src="js/startup.js?v=1.507"></script>
-<script src="js/machine.js?v=1.507"></script>
+<script src="lang/en.js?v=1.545"></script>
+<script src="js/core.js?v=1.545"></script>
+<script src="js/geometry.js?v=1.545"></script>
+<script src="js/toolpaths.js?v=1.545"></script>
+<script src="js/gcode.js?v=1.545"></script>
+<script src="js/shapes.js?v=1.545"></script>
+<script src="js/app.js?v=1.545"></script>
+<script src="js/drawing.js?v=1.545"></script>
+<script src="js/pcb.js?v=1.545"></script>
+<script src="js/ui.js?v=1.545"></script>
+<script src="js/gadgets.js?v=1.545"></script>
+<script src="js/panels.js?v=1.545"></script>
+<script src="js/simulation.js?v=1.545"></script>
+<script src="js/relief.js?v=1.545"></script>
+<script src="js/startup.js?v=1.545"></script>
+<script src="js/machine.js?v=1.545"></script>
 
 </body>
 </html>

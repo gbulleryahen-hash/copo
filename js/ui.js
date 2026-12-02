@@ -18,6 +18,7 @@ cv.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   if (X < RB || Y < RB) { if (X < RB && Y < RB) return; const axis = Y < RB ? 'y' : 'x'; S.guides[axis].push(axis === 'x' ? p[0] : p[1]); guideLk(axis); drag = { mode: 'guide', axis, i: S.guides[axis].length - 1 }; draw(); return; }
   if (t === 'select') {
+    { const hs = relSwHandleAt(X, Y); if (hs) { drag = { mode: 'swEnd', it: hs.it, k: hs.k, r: hs.r, moved: false }; cv.style.cursor = 'grabbing'; return; } } /* bout d'une section du lissage */
     const ih = relHandleAt(X, Y) || imgHandleAt(X, Y);
     const xh = xfHandleAt(X, Y);
     if (xh) {
@@ -28,10 +29,12 @@ cv.addEventListener('pointerdown', e => {
       draw(); return;
     }
     if (ih) { const im = ih.im; drag = ih.kind === 'iedge' ? { mode: 'iedge', im, sgn: ih.sgn, anchor: ih.anchor, w0: im.w, h0: im.h, zH0: +im.zH || 0, rel: !!ih.rel, p0: p } : ih.kind === 'irot' ? { mode: 'irot', im, rot0: im.rot || 0, a0: Math.atan2(p[1] - im.y, p[0] - im.x), rel: !!ih.rel } : { mode: 'iscale', im, sgn: ih.sgn, anchor: ih.anchor, w0: im.w, h0: im.h, zH0: +im.zH || 0, rel: !!ih.rel }; draw(); return; }
+    if (relSwPick) { relSwClick(p); return; }
+    const swKeep = curTab === 'relief' && (() => { const r = relCur(); return !!(r && r.gen && (r.gen.type === 'sweep' || r.gen.type === 'spin')); })(); /* lissage ouvert : choisir des vecteurs (rails, sections) sans fermer son panneau */ // lissage : point d'une section sur les rails
     if (relClipPick) { const hc = hitShape(p); if (hc && hc.closed) { S.sel.has(hc.id) ? S.sel.delete(hc.id) : S.sel.add(hc.id); renderSel(); relPanel(true); draw(); } else if (hc) toast(tr('Ce vecteur est ouvert : seuls les vecteurs fermés peuvent limiter un relief.')); return; } // choix des vecteurs qui limitent le relief
     const h = hitShape(p) || (!e.shiftKey ? hitSelInside(p) : null);
     if (h) {
-      S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } if (S.relSel) { S.relSel = null; relPanel(); } const ids = groupIds(h), wasSel = S.sel.has(h.id) && !e.shiftKey;
+      S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } if (S.relSel && !swKeep) { S.relSel = null; relPanel(); } const ids = groupIds(h), wasSel = S.sel.has(h.id) && !e.shiftKey;
       if (e.shiftKey) { const has = S.sel.has(h.id); ids.forEach(id => has ? S.sel.delete(id) : S.sel.add(id)); } else if (!S.sel.has(h.id)) { S.sel.clear(); ids.forEach(id => S.sel.add(id)); }
       renderSel(); drag = { mode: 'move', X0: X, Y0: Y, anc: moveAnchor(p), praw: p.slice(), p0: snap(p, S.sel), bb0: bbox(selShapes()), orig: selShapes().map(s => [s, s.nodes.map(cloneNode)]), moved: false, wasSel, piv0: PIV && PIV.key === selKey() ? PIV.p.slice() : null };
     } else {
@@ -41,9 +44,9 @@ cv.addEventListener('pointerdown', e => {
       else if (gd) { drag = { mode: 'guide', axis: gd.axis, i: gd.i }; }
       else if (hi) { const was = S.imgSel === hi.id; if (!was) { IXF = false; selectImg(hi.id); } drag = { mode: 'imove', im: hi, off: [hi.x - p[0], hi.y - p[1]], toggleXf: was, X0: X, Y0: Y }; }
       else if (hr && !$('#tpWin').hidden) { tpRelPick(hr.id); }
-      else if (hr && e.shiftKey && S.relSel && S.relSel !== hr.id) { relMulti.add(S.relSel); if (relMulti.has(hr.id)) relMulti.delete(hr.id); else relMulti.add(hr.id); selectRel(hr.id, true); toast(trf('{n} reliefs sélectionnés : alignez-les ou répartissez-les (onglet Relief ou Dessin › Aligner et répartir).', { n: relSelIds().length })); }
+      else if (hr && e.shiftKey && S.relSel && S.relSel !== hr.id) { relMulti.add(S.relSel); if (relMulti.has(hr.id)) relMulti.delete(hr.id); else relMulti.add(hr.id); selectRel(hr.id, true); toast(trf('{n} reliefs sélectionnés : alignez-les ou répartissez-les (Dessin › Aligner et répartir).', { n: relSelIds().length })); }
       else if (hr) { const was = S.relSel === hr.id; if (!was) { RXF = false; selectRel(hr.id); if (curTab !== 'relief') setTab('relief'); } drag = { mode: 'imove', im: hr, off: [hr.x - p[0], hr.y - p[1]], rel: true, toggleXf: was, X0: X, Y0: Y }; relDragPrep(hr); }
-      else { S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } if (S.relSel) { S.relSel = null; relPanel(); } if (!e.shiftKey) S.sel.clear(); renderSel(); drag = { mode: 'band', sx0: X, sy0: Y, sx1: X, sy1: Y }; }
+      else { S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } if (S.relSel && !swKeep) { S.relSel = null; relPanel(); } if (!e.shiftKey) S.sel.clear(); renderSel(); drag = { mode: 'band', sx0: X, sy0: Y, sx1: X, sy1: Y }; }
     }
   } else if (t === 'nodes') nodesDown(p, e, X, Y);
   else if (['rect', 'ellipse', 'circle', 'polygon'].includes(t)) { const q = snap(p); drag = { mode: t, p0: q, p1: q, shift: e.shiftKey }; }
@@ -139,6 +142,7 @@ cv.addEventListener('pointermove', e => {
   if (!D && t === 'text') txGhostReq(p);
   if (D) {
     if (D.mode === 'pan') { S.view.ox = D.ox + X - D.X; S.view.oy = D.oy + Y - D.Y; draw(); return; }
+    if (D.mode === 'swEnd') { relSwDragMove(D, p); return; }
     if (D.mode === 'guide') { const q = snap(p); S.guides[D.axis][D.i] = D.axis === 'x' ? q[0] : q[1]; setCoords(q, 'repère'); draw(); return; }
     if (D.mode === 'imove' || D.mode === 'iscale' || D.mode === 'irot' || D.mode === 'iedge') { if (D.mode === 'imove' && !D.moved && D.X0 !== undefined && Math.hypot(X - D.X0, Y - D.Y0) < DRAG_MIN()) return; imgDragMove(D, p, e); return; }
     if (D.mode === 'tabdrag') { const pr = projectOnLoops(D.tp.loops, p); if (pr) { D.tp.p.tabPts[D.idx] = [pr.x, pr.y]; if (D.tp.tabs && D.tp.tabs[D.idx]) D.tp.tabs[D.idx] = { x: pr.x, y: pr.y, a: pr.a }; if (hyp(p, D.start) * S.view.s > 3) D.moved = true; draw(); } return; }
@@ -194,7 +198,7 @@ cv.addEventListener('pointermove', e => {
   if (t === 'chamfer' || t === 'fillet' || t === 'dogbone') { hoverCorner = findCorner(p) || (t !== 'dogbone' ? findJunction(p) : null); draw(); }
   if (t === 'trim') { const s = hitEdge(p, 8); hoverEdge = s ? edgePortion(s, p) : null; draw(); }
   if (t === 'extend') extHover(p);
-  if (t === 'select' && !spaceDown) cv.style.cursor = xfCursor(X, Y) || imgCursor(X, Y) || 'default';
+  if (t === 'select' && !spaceDown) cv.style.cursor = (relSwHandleAt(X, Y) ? 'grab' : '') || xfCursor(X, Y) || imgCursor(X, Y) || 'default';
   cenHint = []; if (snapMark) { snapMark = null; draw(); }
   setCoords(p);
 });
@@ -203,6 +207,7 @@ function endPointer(e) {
   const D = drag; drag = null; if (!D) return;
   const [X, Y] = evPt(e);
   if (D.mode === 'pan') cv.style.cursor = restCursor();
+  else if (D.mode === 'swEnd') { cv.style.cursor = 'default'; relSwDragEnd(D); }
   else if (D.mode === 'guide') { if (X < RB || Y < RB || X > W || Y > H) guideDel(D.axis, D.i); renderGuides(); commit(false); }
   else if (D.mode === 'move') { if (D.moved) { commit(); renderSel(); } else if (D.wasSel) { S.xf = !xfOn(); S.xfKey = selKey(); draw(); } }
   else if (D.mode === 'pivot') { rotSync(); draw(); }
@@ -627,6 +632,7 @@ window.addEventListener('keydown', e => {
   if (k === ' ' && S.ui.tool === 'poly' && pen.length && !e.repeat) { e.preventDefault(); while (pen.length > 1 && Math.hypot(pen[pen.length - 1].x - pen[pen.length - 2].x, pen[pen.length - 1].y - pen[pen.length - 2].y) < 1e-6) pen.pop(); finishPen(false); ciClear(); toast(tr('Ligne terminée : cliquez pour en commencer une nouvelle.')); return; }
   if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
   if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (S.imgSel && !S.sel.size) { imgAct('imgDel'); return; } if (S.relSel && !S.sel.size && (document.activeElement === document.body || document.activeElement === cv || (document.activeElement && document.activeElement.id === 'rvc'))) { imgAct('relDel'); return; } if (S.ui.tool === 'nodes' && S.ne && (neSel().length || (S.ne.seg !== null && S.ne.seg !== undefined))) act('neDel'); else if (S.selDim) { S.dims = S.dims.filter(d => d.id !== S.selDim); S.selDim = null; commit(false); draw(); } else act('del'); return; }
+  if (k === 'Escape' && relSwPick) { relSwPick = null; relPanel(true); draw(); return; }
   if (k === 'Escape' && relClipPick) { act('relClipNo'); return; }
   if (k === 'Escape' && S.ui.tool === 'tabedit') { setTool('select'); return; }
   if (k === 'Escape' && S.ui.tool === 'extend' && extSt) { extSt = null; extHov = null; draw(); return; }
@@ -704,6 +710,8 @@ function layerMenu(l, li, x, y) {
   cmOpen([
     { label: 'Renommer', fn: () => { const t = li.querySelector('input[type=text]'); t.focus(); t.select(); } },
     { label: 'Dupliquer (avec ses vecteurs)', ico: 'dup', fn: () => layerDup(l) },
+    { label: 'Copier le calque', ico: 'copy', fn: () => clipCopyLayer(l), off: !mine.length },
+    { label: 'Coller', ico: 'paste', fn: () => clipPaste() },
     { label: 'Sélectionner ses vecteurs', fn: () => { S.sel.clear(); mine.forEach(s => { if (editable(s)) S.sel.add(s.id); }); renderSel(); draw(); }, off: !mine.length || l.locked || !l.visible },
     { label: 'Rendre actif', fn: () => { S.layerActive = l.id; renderLayers(); autosave(); }, off: S.layerActive === l.id },
     '-',
@@ -724,7 +732,18 @@ function layerDel(l) { const to = S.layers.find(x => x.id === S.layerActive && x
 function tpVis(tp, solo) { if (solo) { const so = soloVis(S.tps, tp); toast(so ? trf('Seul le parcours « {n} » est affiché et exporté (Alt+clic encore : tous).', { n: tp.name }) : tr('Tous les parcours sont affichés.')); } else tp.visible = !tp.visible; commit(false); gcDirty = true; renderTpList(); draw(); }
 function soloVis(list, it) { const alone = it.visible && list.every(x => x === it || !x.visible); for (const x of list) x.visible = alone ? true : x === it; return !alone; }
 const soloKey = e => !!(e && (e.altKey || e.ctrlKey || e.metaKey));
-function longPress(b, fn) { if (!b) return; let t = 0; b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; clearTimeout(t); t = setTimeout(() => { b._lp = fn(e) !== false; }, 550); }); /* fn renvoie false : appui long ignoré */ for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, () => clearTimeout(t)); b.addEventListener('contextmenu', e => { if (b._lp) e.preventDefault(); }); }
+function longPress(b, fn) { if (!b) return; let t = 0, x0 = 0, y0 = 0, lpT = 0, on = false;
+  /* au doigt : la ligne n'est pas glissable (sur iPad, le glisser natif annulait l'appui long), un petit tremblement ne l'annule pas, et le clic du relâchement ne rouvre pas l'élément sous le menu.
+     Safari (iPhone, iPad) lance son propre geste d'appui long vers 500 ms et annule alors le pointeur (pointercancel) : on déclenche avant (450 ms) et l'annulation n'arrête pas l'appui tant que le doigt n'a pas bougé (le défilement, lui, le fait bouger) */
+  const stop = () => { on = false; clearTimeout(t); if (b._dg) setTimeout(() => { b.draggable = true; b._dg = 0; }, 0); };
+  const moved = (x, y) => { if (on && Math.hypot(x - x0, y - y0) > 10) stop(); };
+  b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; if (b.draggable) { b._dg = 1; b.draggable = false; } x0 = e.clientX; y0 = e.clientY; on = true; clearTimeout(t); t = setTimeout(() => { on = false; b._lp = fn(e) !== false; if (b._lp) { lpT = Date.now(); setTimeout(() => { b._lp = false; }, 900); } }, 450); /* la marque ne vit que le temps du relâchement : sinon l'option choisie ensuite dans le menu (Supprimer, Modifier) était avalée */ }); /* fn renvoie false : appui long ignoré */
+  b.addEventListener('pointermove', e => moved(e.clientX, e.clientY));
+  b.addEventListener('touchmove', e => { const p = e.touches[0]; if (p) moved(p.clientX, p.clientY); }, { passive: true });
+  b.addEventListener('pointerup', stop); b.addEventListener('touchend', stop, { passive: true });
+  b.addEventListener('pointercancel', () => { if (b._dg) setTimeout(() => { b.draggable = true; b._dg = 0; }, 0); });
+  b.addEventListener('click', e => { if (Date.now() - lpT < 900) { lpT = 0; b._lp = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  b.addEventListener('contextmenu', e => { if (on || b._lp || Date.now() - lpT < 900) e.preventDefault(); }); }
 function layerVis(l, solo) { if (solo) { const so = soloVis(S.layers, l); toast(so ? trf('Seul le calque « {n} » est affiché (Alt+clic encore : tous).', { n: l.name }) : tr('Tous les calques sont affichés.')); } else l.visible = !l.visible; const hid = new Set(S.layers.filter(x => !x.visible).map(x => x.id)); S.shapes.filter(s => hid.has(s.layer)).forEach(s => S.sel.delete(s.id)); commit(false); renderLayers(); renderSel(); draw(); }
 /* pastille de chaque calque : « sélectionnés/total » encadrée quand une forme du calque est sélectionnée (indépendant de la couleur et du calque actif) */
 function layerSelSync() { const ul = document.getElementById('layerList'); if (!ul) return; const tot = new Map(), sel = new Map(), l0 = S.layers[0] && S.layers[0].id;
@@ -757,7 +776,7 @@ function renderLayers() { snapVer++;
     // clic droit (appui long sur tablette) : menu du calque ; glisser-déposer pour le ranger (les flèches font la même chose)
     li.addEventListener('contextmenu', e => { if (e.target === name && document.activeElement === name) return; /* nom en cours de saisie : menu du navigateur (copier, coller) */ e.preventDefault(); e.stopPropagation(); layerMenu(l, li, e.clientX, e.clientY); });
     longPress(li, e => { if (e.target !== name && e.target.closest('button, input') || document.activeElement === name) return false; const r = li.getBoundingClientRect(); layerMenu(l, li, r.left + 40, r.top + r.height / 2); });
-    li.draggable = true; li.addEventListener('pointerdown', e => { li.draggable = !e.target.closest('input'); });
+    li.draggable = true; li.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') li.draggable = !e.target.closest('input'); });
     li.addEventListener('dragstart', e => { layerDragId = l.id; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', l.id); } catch { } li.classList.add('dragging'); });
     li.addEventListener('dragend', () => { layerDragId = null; li.classList.remove('dragging'); $$('#layerList .dropb, #layerList .dropa').forEach(x => x.classList.remove('dropb', 'dropa')); });
     li.addEventListener('dragover', e => { if (!layerDragId || layerDragId === l.id) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const r = li.getBoundingClientRect(), af = e.clientY > r.top + r.height / 2; li.classList.toggle('dropa', af); li.classList.toggle('dropb', !af); });
@@ -886,21 +905,72 @@ function copyToLayer(ss, l) { const gm = new Map(), made = []; for (const s of s
 let CLIP = null, clipN = 0;
 function clipCopy(cut) {
   const ss = selShapes();
-  if (!ss.length && S.relSel) { CLIP = { kind: 'relief', id: S.relSel }; clipN = 0; toast(tr('Relief copié : Ctrl+V en colle une copie.')); return; }
+  if (!ss.length && !cut && curTab === 'parcours' && !S.relSel) { const tp = S.tps.find(t => t.id === S.activeTp); if (tp) return clipCopyTps([tp]); } /* onglet Parcours, aucun vecteur sélectionné : le parcours actif */
+  if (!ss.length && S.relSel) return clipCopyRel(S.relSel);
   if (!ss.length) return toast(tr('Sélectionnez des vecteurs à copier.'));
-  CLIP = { kind: 'shapes', items: ss.map(x => ({ nodes: x.nodes.map(cloneNode), closed: x.closed, layer: x.layer, g: x.g || null, rot: x.rot || 0 })) }; clipN = 0;
+  CLIP = { kind: 'shapes', src: WID, t: Date.now(), items: ss.map(x => ({ nodes: x.nodes.map(cloneNode), closed: x.closed, layer: x.layer, g: x.g || null, rot: x.rot || 0 })), layers: S.layers.filter(l => ss.some(x => x.layer === l.id)).map(l => ({ id: l.id, name: l.name, color: l.color })) }; clipN = 0;
   try { LS.set('copo.clip', JSON.stringify(CLIP)); } catch { }
   if (cut) { const ids = new Set(ss.map(x => x.id)); S.shapes = S.shapes.filter(x => !ids.has(x.id)); S.sel.clear(); S.ne = null; commit(); renderSel(); draw(); }
   toast(trf(cut ? '{n} vecteur(s) coupé(s) : Ctrl+V pour les coller.' : '{n} vecteur(s) copié(s) : Ctrl+V pour les coller.', { n: ss.length }));
 }
 function clipPaste() {
-  let C = CLIP; if (!C || C.kind === 'shapes') { try { const o = JSON.parse(LS.get('copo.clip') || 'null'); if (o && o.kind === 'shapes' && o.items) C = o; } catch { } }
+  let C = CLIP; { let o = null; try { o = JSON.parse(LS.get('copo.clip') || 'null'); } catch { } /* le presse-papiers du navigateur est commun aux fenêtres : le plus récent l'emporte */ if (o && (o.items || o.tps || o.kind === 'relief') && (!C || (o.t || 0) >= (C.t || 0))) C = o; }
   if (!C) return toast(tr('Rien à coller : copiez d’abord des vecteurs (Ctrl+C).'));
-  if (C.kind === 'relief') { if (!S.relief.items.some(i => i.id === C.id)) return toast(tr('Le relief copié n’existe plus.')); selectRel(C.id); relDup(); return; }
-  const d = 10 * ++clipN, gm = new Map(); S.sel.clear(); S.selDim = null; if (S.relSel) { S.relSel = null; relPanel(); }
+  if (C.kind === 'tps' || C.kind === 'layer') return clipPasteTps(C);
+  if (C.kind === 'relief') return clipPasteRel(C);
+  const other = C.src && C.src !== WID, d = other ? 0 : 10 * ++clipN, gm = new Map(); S.sel.clear(); /* depuis une autre fenêtre : collé au même endroit */ S.selDim = null; if (S.relSel) { S.relSel = null; relPanel(); }
   for (const it of C.items) { let g = null; if (it.g) { if (!gm.has(it.g)) gm.set(it.g, uid()); g = gm.get(it.g); }
-    const n = mkShape(it.nodes.map(cloneNode), it.closed, { layer: S.layers.some(l => l.id === it.layer) ? it.layer : S.layerActive, g }); if (!n) continue; transformShape(n, q => [q[0] + d, q[1] - d]); if (it.rot) n.rot = it.rot; S.sel.add(n.id); }
-  if (curTab !== 'dessin' && curTab !== 'parcours') setTab('dessin'); commit(); renderLayers(); renderSel(); draw(); toast(trf('{n} vecteur(s) collé(s), décalé(s) de {d} mm.', { n: S.sel.size, d }));
+    const n = mkShape(it.nodes.map(cloneNode), it.closed, { layer: other ? clipLayerFor(C, it.layer) : S.layers.some(l => l.id === it.layer) ? it.layer : S.layerActive, g }); if (!n) continue; transformShape(n, q => [q[0] + d, q[1] - d]); if (it.rot) n.rot = it.rot; S.sel.add(n.id); }
+  if (curTab !== 'dessin' && curTab !== 'parcours') setTab('dessin'); commit(); renderLayers(); renderSel(); draw(); toast(d ? trf('{n} vecteur(s) collé(s), décalé(s) de {d} mm.', { n: S.sel.size, d }) : trf('{n} vecteur(s) collé(s) au même endroit.', { n: S.sel.size }));
+}
+// ---- copier-coller de reliefs, aussi d'une fenêtre à l'autre : l'élément et sa grille de hauteurs passent par la mémoire du navigateur (trop gros pour le presse-papiers simple) ----
+async function clipCopyRel(id) { const it = S.relief.items.find(i => i.id === id); if (!it) return; const g = relGrid[id]; if (!g) return toast(tr('Relief encore en chargement.'));
+  const t = Date.now(); try { await idbPutImg('clip_rel', { t, it: JSON.parse(JSON.stringify(it)), g: relPack(g), mesh: relMesh[id] || null }); } catch { return toast(tr('Copie impossible : la mémoire du navigateur est pleine.')); }
+  clipSet({ kind: 'relief', src: WID, t, id, name: it.name }, trf('Relief « {n} » copié : Ctrl+V pour le coller (ici ou dans une autre fenêtre de COPO).', { n: it.name })); }
+async function clipPasteRel(C) {
+  let r = null; try { const db = await idb(); r = await new Promise((res, rej) => { const q = db.transaction('images').objectStore('images').get('clip_rel'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { }
+  const D = r && r.src && r.src.t === C.t ? r.src : null; if (!D) return toast(tr('Le relief copié n’a pas été retrouvé : copiez-le de nouveau.'));
+  const other = C.src !== WID, d = other ? 0 : 10 * ++clipN, c = JSON.parse(JSON.stringify(D.it)); delete c.id; c.name = other ? D.it.name : D.it.name + ' ' + tr('(copie)'); c.x = (+c.x || 0) + d; c.y = (+c.y || 0) - d; if (c.kind === 'image') c.linked = false;
+  const g = relUnpack(D.g); if (!g) return toast(tr('Le relief copié n’a pas été retrouvé : copiez-le de nouveau.'));
+  if (curTab !== 'relief') setTab('relief'); relAdd(c, g); if (D.mesh) { relMesh[c.id] = D.mesh; idbPutImg('relm_' + c.id, D.mesh).catch(() => { }); }
+  toast(d ? trf('Relief collé, décalé de {d} mm.', { d }) : tr('Relief collé au même endroit.')); }
+// ---- copier-coller de parcours et de calques, aussi d'une fenêtre de COPO à l'autre (issue 45) ----
+// calque d'arrivée d'un vecteur venu d'une autre fenêtre : le calque du même nom, sinon il est créé (même couleur)
+function clipLayerFor(C, lid) { const src = (C.layers || []).find(l => l.id === lid); if (!src) return S.layerActive; let l = S.layers.find(x => x.name === src.name); if (!l) { l = { id: uid(), name: src.name, visible: true, locked: false, ...(src.color ? { color: src.color } : {}) }; S.layers.push(l); } return l.id; }
+const TP_KEEP = ['id', 'name', 'nameAuto', 'type', 'toolId', 'shapeIds', 'relIds', 'p', 'visible', 'face', 'vclrOf', 'ownShapes'];
+function clipPack(tps, extraShapes) {
+  const set = new Set(tps), more = S.tps.filter(x => x.vclrOf && tps.some(t => t.id === x.vclrOf)); more.forEach(x => set.add(x)); /* dégagement lié d'un V-carving : copié avec lui */
+  const L = S.tps.filter(t => set.has(t)), sid = new Set(extraShapes ? extraShapes.map(s => s.id) : []), tid = new Set();
+  for (const t of L) { (t.shapeIds || []).forEach(i => sid.add(i)); ((t.p && t.p.ilFrames) || []).forEach(i => sid.add(i)); [t.toolId, t.p && t.p.toolId, t.p && t.p.roughTool, t.p && t.p.restTool, t.p && t.p.clrTool, ...((t.p && t.p.clrTools) || [])].forEach(i => i && tid.add(i)); }
+  const ss = S.shapes.filter(s => sid.has(s.id));
+  return { src: WID, t: Date.now(), tps: L.map(t => { const o = {}; for (const k of TP_KEEP) if (t[k] !== undefined) o[k] = JSON.parse(JSON.stringify(t[k])); return o; }),
+    shapes: ss.map(x => ({ id: x.id, nodes: x.nodes.map(cloneNode), closed: x.closed, layer: x.layer, g: x.g || null, rot: x.rot || 0 })), tools: S.tools.filter(t => tid.has(t.id)).map(t => JSON.parse(JSON.stringify(t))),
+    layers: S.layers.filter(l => ss.some(x => x.layer === l.id)).map(l => ({ id: l.id, name: l.name, color: l.color })) }; }
+function clipSet(C, msg) { CLIP = C; clipN = 0; try { LS.set('copo.clip', JSON.stringify(C)); } catch { toast(tr('Trop gros pour le presse-papiers de COPO.')); return; } toast(msg); }
+function clipCopyTps(tps) { const C = { kind: 'tps', ...clipPack(tps) }; clipSet(C, trf('{n} parcours copié(s), avec leurs vecteurs et leurs fraises : Ctrl+V pour les coller (ici ou dans une autre fenêtre de COPO).', { n: C.tps.length })); }
+function clipCopyLayer(l) { const ss = S.shapes.filter(s => s.layer === l.id), ids = new Set(ss.map(s => s.id)), tps = S.tps.filter(t => !t.vclrOf && t.shapeIds && t.shapeIds.length && t.shapeIds.every(i => ids.has(i)));
+  const C = { kind: 'layer', layer: { name: l.name, color: l.color }, ...clipPack(tps, ss) }; clipSet(C, trf('Calque « {l} » copié ({n} vecteur(s), {p} parcours) : Ctrl+V pour le coller.', { l: l.name, n: ss.length, p: C.tps.length })); }
+// même fraise : mêmes forme et réglages (sinon elle est ajoutée au projet)
+function toolSame(a, b) { const K = ['type', 'dia', 'angle', 'tipR', 'flat', 'flen', 'noCenter', 'flutes', 'rpm', 'feed', 'plunge', 'pass', 'over', 'num']; return K.every(k => String(a[k] ?? '') === String(b[k] ?? '')); }
+function clipPasteTps(C) {
+  const other = C.src !== WID, asLayer = C.kind === 'layer', useSel = !asLayer && S.sel.size > 0, d = other ? 0 : 10 * ++clipN;
+  /* fraises */ const tm = new Map(); let nt = 0; for (const t of C.tools || []) { let x = S.tools.find(q => q.id === t.id && toolSame(q, t)) || S.tools.find(q => toolSame(q, t)); if (!x) { x = { ...t, id: uid() }; S.tools.push(x); nt++; } tm.set(t.id, x.id); }
+  /* calque */ let lay = null; if (asLayer) { const nm = C.layer.name, taken = S.layers.some(l => l.name === nm); lay = { id: uid(), name: taken ? nm + ' ' + tr('(copie)') : nm, visible: true, locked: false, ...(C.layer.color ? { color: C.layer.color } : {}) }; S.layers.splice(S.layers.findIndex(l => l.id === S.layerActive) + 1, 0, lay); }
+  /* vecteurs */ const sm = new Map(), gm = new Map(), made = [];
+  if (!useSel) for (const it of C.shapes || []) { let g = null; if (it.g) { if (!gm.has(it.g)) gm.set(it.g, uid()); g = gm.get(it.g); }
+    const n = mkShape(it.nodes.map(cloneNode), it.closed, { layer: lay ? lay.id : other ? clipLayerFor(C, it.layer) : S.layers.some(l => l.id === it.layer) ? it.layer : S.layerActive, g }); if (!n) continue; if (d) transformShape(n, q => [q[0] + d, q[1] - d]); if (it.rot) n.rot = it.rot; sm.set(it.id, n.id); made.push(n); }
+  /* parcours */ const pm = new Map(), im = new Map(), names = new Set(S.tps.map(t => t.name)), out = [], sel = [...S.sel];
+  const nm = n => { if (!names.has(n)) { names.add(n); return n; } let k = 2; const b = String(n).replace(/ \(\d+\)$/, ''); let o = b + ' (' + k + ')'; while (names.has(o)) o = b + ' (' + ++k + ')'; names.add(o); return o; };
+  for (const t of C.tps || []) pm.set(t.id, uid());
+  for (const t0 of C.tps || []) { const t = JSON.parse(JSON.stringify(t0)), p = t.p || (t.p = {}); t.id = pm.get(t0.id); t.name = nm(t0.name); t.nameAuto = false; t.stale = true;
+    const T = id => (id && tm.get(id)) || ''; t.toolId = T(t0.toolId) || t0.toolId; if (p.toolId) p.toolId = t.toolId; if (p.roughTool) p.roughTool = T(p.roughTool); if (p.restTool) p.restTool = T(p.restTool); if (p.clrTool) p.clrTool = T(p.clrTool); if (p.clrTools) p.clrTools = p.clrTools.map(T).filter(Boolean);
+    if (useSel && !t0.vclrOf) { t.shapeIds = sel.slice(); if (p.ilFrames) p.ilFrames = []; } else { t.shapeIds = (t0.shapeIds || []).map(i => sm.get(i) || (useSel ? i : null)).filter(Boolean); if (p.ilFrames) p.ilFrames = p.ilFrames.map(i => sm.get(i)).filter(Boolean); }
+    if (t0.vclrOf) t.vclrOf = pm.get(t0.vclrOf) || undefined; if (p.ilId) { if (!im.has(p.ilId)) im.set(p.ilId, uid()); p.ilId = im.get(p.ilId); }
+    t.relIds = (t0.relIds || []).filter(i => S.relief.items.some(r => r.id === i)); out.push(t); }
+  S.tps.push(...out); if (out.length) S.activeTp = out[0].id; S.sel.clear(); made.forEach(n => S.sel.add(n.id));
+  commit(); gcDirty = true; renderLayers(); renderSel(); renderTools && renderTools(); renderTpList(); draw(); recomputeAll();
+  const where = useSel ? tr('sur les vecteurs sélectionnés') : d ? trf('décalés de {d} mm', { d }) : tr('au même endroit');
+  toast((asLayer ? trf('Calque « {l} » collé : {n} vecteur(s), {p} parcours, {w}.', { l: lay.name, n: made.length, p: out.length, w: where }) : trf('{p} parcours collé(s) {w}.', { p: out.length, w: where })) + (nt ? ' ' + trf('{n} fraise(s) ajoutée(s) au projet.', { n: nt }) : ''));
 }
 function copyShapes(ss, f, gmap) { return ss.map(s => { let g = null; if (s.g) { if (!gmap.has(s.g)) gmap.set(s.g, uid()); g = gmap.get(s.g); } const n = mkShape(s.nodes.map(cloneNode), s.closed, { layer: s.layer, g }); if (n) transformShape(n, f); return n; }).filter(Boolean); }
 function doArray() {
@@ -1026,7 +1096,7 @@ function act(a, btn) {
   switch (a) {
     case 'new': {
       const b = $('#btnNew'); if (Date.now() - newArm > 3000) { newArm = Date.now(); b.textContent = 'Tout effacer ?'; b.classList.add('armed'); setTimeout(() => { b.textContent = 'Nouveau'; b.classList.remove('armed'); }, 3000); return; }
-      newArm = 0; b.textContent = 'Nouveau'; b.classList.remove('armed'); closeMenus(); projKeep(null); setCurFile(''); S.shapes = []; S.tps = []; S.dims = []; S.images = []; S.imgSel = null; S.relief = { items: [], show: true, res: 0.3 }; S.relSel = null; relGrid = {}; relMesh = {}; relSm.clear(); relDirty = true; relCache = null; if (typeof RXF !== 'undefined') RXF = false; S.guides = { x: [], y: [] }; S.layers = DEFAULT_LAYERS(); S.layerActive = 'l1'; S.sel.clear(); S.editTp = null; S.activeTp = null; S.ne = null; S.form = newForm(); S.meta = {}; commit(); renderSel(); renderForm(); renderLayers(); renderGuides(); fit(); if (typeof RV !== 'undefined') { RV.fitted = false; RV.touched = false; } setTab('projet'); toast('Projet vide.'); return;
+      newArm = 0; b.textContent = 'Nouveau'; b.classList.remove('armed'); closeMenus(); projKeep(null); setCurFile(''); S.shapes = []; S.tps = []; S.dims = []; S.images = []; S.imgSel = null; S.relief = { items: [], show: true, res: 0.3 }; S.relSel = null; relGrid = {}; relMesh = {}; relSm.clear(); relDirty = true; relCache = null; if (typeof RXF !== 'undefined') RXF = false; S.guides = { x: [], y: [] }; S.layers = DEFAULT_LAYERS(); S.layerActive = 'l1'; S.sel.clear(); S.editTp = null; S.activeTp = null; S.ne = null; S.form = newForm(); S.meta = {}; commit(); renderSel(); renderForm(); renderLayers(); renderGuides(); fit(); if (typeof RV !== 'undefined') { RV.fitted = false; RV.touched = false; } setTab('projet'); { const dk = typeof tplDefKey === 'function' ? tplDefKey() : ''; if (dk) { tplGet(dk).then(e => { if (e) tplStart(e.text, e.name); else { LS.set('copo.tplDef', ''); toast('Projet vide.'); } }); return; } } toast('Projet vide.'); return; /* modèle par défaut : « Nouveau » part de lui */
     }
     case 'v3d': tpEnsure(() => busyRun(tr('Calcul de la simulation…'), v3Open), tr('la simulation')); return;
     case 'fpOpen': fpOpen(); return;
@@ -1076,6 +1146,7 @@ function act(a, btn) {
     case 'libOrig': { const t = libTool(libSel); if (!t) return; const mat = projMat(), o = libOrigCut(t, mat); if (!o) return; if (o.est) delete t.cut[mat]; else t.cut[mat] = o; libChanged(t); libRender(); toast(trf('Réglages d’origine rétablis pour {m}.', { m: libMatName(mat) })); return; }
     case 'libImport': $('#fLib').click(); return;
     case 'libExport': libExportSel(); return;
+    case 'gcNumAuto': gcNumAuto(); break;
     case 'libReset': { if (Date.now() - libResetArm > 3000) { libResetArm = Date.now(); toast(tr('Cliquez encore une fois pour revenir à la bibliothèque par défaut (vos modifications seront perdues).')); return; } libResetArm = 0; LIB = DEFAULT_LIB(); libSel = null; libSave(); libLinkProject(); libSyncProject(); libRender(); toast(tr('Bibliothèque par défaut rétablie.')); return; }
     case 'libMatAdd': { const nm = (window.prompt && window.prompt(tr('Nom du nouveau matériau'), '')) || ''; if (!nm.trim()) return; const id = 'm_' + uid(); LIB.materials.push({ id, name: nm.trim() }); libSave(); libSetMat(id); return; }
     case 'tabGcode': setTab('gcode'); return;
@@ -1142,6 +1213,10 @@ function act(a, btn) {
     case 'boxMake': boxMake(); return;
     case 'grOpen': grOpen(); return;
     case 'grClose': fwClose('grad'); return;
+    case 'sfOpen': sfOpen(); return;
+    case 'sfClose': fwClose('surfWin'); return;
+    case 'sfMake': sfMake(); return;
+    case 'sfStock': $('#sfW').value = S.stock.w; $('#sfH').value = S.stock.h; S.ui.sfAnc = 'mc'; sfInfo(); return;
     case 'pcbOpen': pcbOpen(); return;
     case 'pcbClose': fwClose('pcbWin'); return;
     case 'pcbPick': $('#fPcb').click(); return;
@@ -1189,6 +1264,9 @@ function act(a, btn) {
     case 'tourStart': cfgClose(); coWelClose(); coTour(); return;
     case 'kbResetAll': case 'kbExport': case 'kbImport': kbAct(a); return;
     case 'welcome': closeMenus(); coWelcome(); return;
+    case 'cloneWin': cloneWin(); return;
+    case 'tplSave': tplSaveAs(); return;
+    case 'tplNew': closeMenus(); coWelcome(); return;
     case 'tipsReset': coTipsReset(); return;
     case 'nestOpen': { setTab('dessin'); dSec('nest'); return; }
     case 'dsecGo': { setTab('dessin'); if (S.ui.tool !== 'select') setTool('select'); S.ui.dsec = btn.dataset.sec; dRefresh(); return; }
@@ -1333,12 +1411,12 @@ const DIM = (x1, y1, x2, y2) => { const a = Math.atan2(y2 - y1, x2 - x1), h = 2.
 const ARW = (x, y, ang) => { const c = Math.cos(ang), s = Math.sin(ang), p = (dx, dy) => (x + dx * c - dy * s).toFixed(1) + ' ' + (y + dx * s + dy * c).toFixed(1); return '<path class="aw" d="M' + p(-3.4, -2.6) + 'L' + p(1.4, 0) + 'L' + p(-3.4, 2.6) + 'z"/>'; };
 const FLUTE = (x0, x1, y0, y1) => { let d = ''; for (let y = y0 + 4; y < y1 - 1; y += 5) d += 'M' + x0 + ' ' + (y + 2) + 'L' + x1 + ' ' + (y - 1.5); return '<path class="fl" d="' + d + '"/>'; };
 const ICO = {
-  type_profile: "<svg class=\"tpi\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.4 15.4H18.8V19.3Q18.8 20.2 17.9 20.2H3.3Q2.4 20.2 2.4 19.3Z\" fill=\"#c46a2b\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M18.8 15.4 21.6 3.7V7.6L18.8 19.3Z\" fill=\"#a9541a\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M5.6 2.8H20.8Q21.7 2.8 21.5 3.7L18.9 14.6Q18.7 15.4 17.8 15.4H3.2Q2.3 15.4 2.5 14.5L5.1 3.6Q5.3 2.8 5.6 2.8Z\" fill=\"#e0a070\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><g transform=\"matrix(1 0 -0.24 1 5.7 0)\"><path d=\"M3.4 5.4Q3.4 4.6 4.2 4.6H11.8Q12.6 4.6 12.6 5.4V12.2Q12.6 13 11.8 13H4.2Q3.4 13 3.4 12.2Z\" fill=\"none\" stroke=\"#1a1a1a\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M3.4 5.4Q3.4 4.6 4.2 4.6H11.8Q12.6 4.6 12.6 5.4V12.2Q12.6 13 11.8 13H4.2Q3.4 13 3.4 12.2Z\" fill=\"none\" stroke=\"#e2560f\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/></g></svg>",
-  type_pocket: "<svg class=\"tpi\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.4 15.4H18.8V19.3Q18.8 20.2 17.9 20.2H3.3Q2.4 20.2 2.4 19.3Z\" fill=\"#c46a2b\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M18.8 15.4 21.6 3.7V7.6L18.8 19.3Z\" fill=\"#a9541a\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M5.6 2.8H20.8Q21.7 2.8 21.5 3.7L18.9 14.6Q18.7 15.4 17.8 15.4H3.2Q2.3 15.4 2.5 14.5L5.1 3.6Q5.3 2.8 5.6 2.8Z\" fill=\"#e0a070\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><g transform=\"matrix(1 0 -0.24 1 5.7 0)\"><path d=\"M3.8 4.8H12.2V12.8H3.8Z\" fill=\"#1f6fe0\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M3.8 4.8H12.2L11.1 5.9H4.9V11.7L3.8 12.8Z\" fill=\"#000\" opacity=\".3\"/></g></svg>",
-  type_vcarve: "<svg class=\"tpi\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.4 15.4H18.8V19.3Q18.8 20.2 17.9 20.2H3.3Q2.4 20.2 2.4 19.3Z\" fill=\"#c46a2b\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M18.8 15.4 21.6 3.7V7.6L18.8 19.3Z\" fill=\"#a9541a\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M5.6 2.8H20.8Q21.7 2.8 21.5 3.7L18.9 14.6Q18.7 15.4 17.8 15.4H3.2Q2.3 15.4 2.5 14.5L5.1 3.6Q5.3 2.8 5.6 2.8Z\" fill=\"#e0a070\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><g transform=\"matrix(1 0 -0.24 1 5.7 0)\"><path d=\"M3.6 4.8 8 12.8 12.4 4.8\" fill=\"none\" stroke=\"#1a1a1a\" stroke-width=\"2.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M3.6 4.8 8 12.8 12.4 4.8\" fill=\"none\" stroke=\"#9b3ad1\" stroke-width=\"1.9\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g></svg>",
-  type_drill: "<svg class=\"tpi\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.4 15.4H18.8V19.3Q18.8 20.2 17.9 20.2H3.3Q2.4 20.2 2.4 19.3Z\" fill=\"#c46a2b\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M18.8 15.4 21.6 3.7V7.6L18.8 19.3Z\" fill=\"#a9541a\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M5.6 2.8H20.8Q21.7 2.8 21.5 3.7L18.9 14.6Q18.7 15.4 17.8 15.4H3.2Q2.3 15.4 2.5 14.5L5.1 3.6Q5.3 2.8 5.6 2.8Z\" fill=\"#e0a070\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><g transform=\"matrix(1 0 -0.24 1 5.7 0)\"><circle cx=\"5.4\" cy=\"6.8\" r=\"1.75\" fill=\"#3a2414\" stroke=\"#12935a\" stroke-width=\"1\"/><circle cx=\"10.6\" cy=\"6.8\" r=\"1.75\" fill=\"#3a2414\" stroke=\"#12935a\" stroke-width=\"1\"/><circle cx=\"5.4\" cy=\"11.2\" r=\"1.75\" fill=\"#3a2414\" stroke=\"#12935a\" stroke-width=\"1\"/><circle cx=\"10.6\" cy=\"11.2\" r=\"1.75\" fill=\"#3a2414\" stroke=\"#12935a\" stroke-width=\"1\"/></g></svg>",
-  type_relief: "<svg class=\"tpi\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.4 15.4H18.8V19.3Q18.8 20.2 17.9 20.2H3.3Q2.4 20.2 2.4 19.3Z\" fill=\"#c46a2b\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M18.8 15.4 21.6 3.7V7.6L18.8 19.3Z\" fill=\"#a9541a\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M5.6 2.8H20.8Q21.7 2.8 21.5 3.7L18.9 14.6Q18.7 15.4 17.8 15.4H3.2Q2.3 15.4 2.5 14.5L5.1 3.6Q5.3 2.8 5.6 2.8Z\" fill=\"#e0a070\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><g transform=\"matrix(1 0 -0.24 1 5.7 0)\"><path d=\"M2.8 13V10.2C4.5 6.8 6 6.2 7.6 7.9S10 9.4 11.4 6.9 13 5 13.4 5.6V13Z\" fill=\"#0f9b8e\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></g></svg>",
-  type_thread: "<svg class=\"tpi\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.4 15.4H18.8V19.3Q18.8 20.2 17.9 20.2H3.3Q2.4 20.2 2.4 19.3Z\" fill=\"#c46a2b\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M18.8 15.4 21.6 3.7V7.6L18.8 19.3Z\" fill=\"#a9541a\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><path d=\"M5.6 2.8H20.8Q21.7 2.8 21.5 3.7L18.9 14.6Q18.7 15.4 17.8 15.4H3.2Q2.3 15.4 2.5 14.5L5.1 3.6Q5.3 2.8 5.6 2.8Z\" fill=\"#e0a070\" stroke=\"#1a1a1a\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><g transform=\"matrix(1 0 -0.24 1 5.7 0)\"><circle cx=\"8\" cy=\"8.8\" r=\"4.4\" fill=\"#3a2414\" stroke=\"#c2410c\" stroke-width=\"1.1\"/><path d=\"M8 6.2a2.6 2.6 0 1 1-2.5 3.3\" fill=\"none\" stroke=\"#c2410c\" stroke-width=\"1\" stroke-linecap=\"round\"/></g></svg>",
+  type_profile: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3.2\" y=\"3.2\" width=\"17.6\" height=\"17.6\" rx=\"2.6\" fill=\"none\" stroke=\"var(--pf)\" stroke-width=\"2.2\"/><rect x=\"7.6\" y=\"7.6\" width=\"8.8\" height=\"8.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/></svg>",
+  type_pocket: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3.2\" y=\"3.2\" width=\"17.6\" height=\"17.6\" rx=\"2.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><rect x=\"7.2\" y=\"7.2\" width=\"9.6\" height=\"9.6\" fill=\"var(--pk)\"/></svg>",
+  type_vcarve: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7.6 3H16.4L12 15Z\" fill=\"var(--vc)\"/><path d=\"M2 7.2H7L12 21L17 7.2H22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/></svg>",
+  type_drill: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"7.4\" fill=\"none\" stroke=\"var(--dr)\" stroke-width=\"1.5\"/><path d=\"M12 2.5V7.6M12 16.4V21.5M2.5 12H7.6M16.4 12H21.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><circle cx=\"12\" cy=\"12\" r=\"1.9\" fill=\"currentColor\"/></svg>",
+  type_relief: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 16.4A9 9.6 0 0 1 21 16.4Z\" fill=\"var(--rl)\"/><ellipse cx=\"12\" cy=\"16.4\" rx=\"9\" ry=\"2.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/></svg>",
+  type_thread: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 3V19.4L12 21.6L15 19.4V3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M7 9L17 5.6M7 13.6L17 10.2M7 18.2L17 14.8\" fill=\"none\" stroke=\"var(--th)\" stroke-width=\"2.3\" stroke-linecap=\"round\"/></svg>",
   side_out: SVG24('<rect class="sm" x="8" y="8" width="8" height="8"/><rect class="sp" x="4" y="4" width="16" height="16" rx="4"/>'),
   side_in: SVG24('<rect class="sm" x="4" y="4" width="16" height="16"/><rect class="sp" x="8" y="8" width="8" height="8" rx="1"/>'),
   side_on: SVG24('<rect class="sm" x="5" y="5" width="14" height="14" style="opacity:.45"/><rect class="sp sp2" x="5" y="5" width="14" height="14"/>'),
@@ -1948,7 +2026,7 @@ function xfHandlesRot(deg) { const F = oFrame(deg), H = [], pad = 7, rp = 18;
     if (cx && cy) H.push({ k: 'r', cx, cy, X: sx(w[0]) + dir[0] / dl * rp * 1.41, Y: sy(w[1]) - dir[1] / dl * rp * 1.41 }); }
   return H; }
 function xfHandleAt(X, Y) { if (!pivotShown()) return null; const P = pivotPt(); if (P && Math.hypot(sx(P[0]) - X, sy(P[1]) - Y) < 9) return { k: 'p' }; let best = null, bd = 8; for (const h of xfHandles()) { const d = Math.hypot(h.X - X, h.Y - Y); if (d < bd) { bd = d; best = h; } } return best; }
-function xfCursor(X, Y) { const h = xfHandleAt(X, Y); if (!h) return null; if (h.k === 'p') return 'move'; if (h.k === 'r') return ROT_CUR; return !h.cx ? 'ns-resize' : !h.cy ? 'ew-resize' : h.cx * h.cy > 0 ? 'nesw-resize' : 'nwse-resize'; }
+function xfCursor(X, Y) { const h = xfHandleAt(X, Y); if (!h) return null; if (h.k === 'p') return 'move'; if (h.k === 'r') return ROT_CUR; const hs = xfHandles().filter(q => q.k !== 'r' && q.k !== 'p'); if (hs.length > 2) { const cX = hs.reduce((s, q) => s + q.X, 0) / hs.length, cY = hs.reduce((s, q) => s + q.Y, 0) / hs.length; if (Math.hypot(h.X - cX, h.Y - cY) > 1) return resizeCur(h.X - cX, h.Y - cY); } return !h.cx ? 'ns-resize' : !h.cy ? 'ew-resize' : h.cx * h.cy > 0 ? 'nesw-resize' : 'nwse-resize'; }
 function drawXf(C) {
   if (!pivotShown()) return;
   const hs = xfHandles();

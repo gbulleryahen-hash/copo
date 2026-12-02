@@ -203,7 +203,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 .ill .tb{stroke:currentColor;stroke-width:2.5}.ill .vk{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}.ill .hide{display:none}.ill .zz{stroke:var(--accent);stroke-width:2}.ill .tx{fill:var(--ink);font:600 7px var(--f-mono)}
 .bico{width:16px;height:16px;flex:none}.bico .bf{fill:var(--accent);opacity:.75}.bico .bo{fill:none;stroke:currentColor;stroke-width:1.6}.bico .bs{stroke-width:2}.bico .bd{stroke:var(--accent);stroke-dasharray:3 2}
 .seg.ico button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 6px;line-height:1.15}
-.seg.ico svg{width:22px;height:22px;flex:none}.seg svg.tpi{width:24px;height:24px;flex:none}.seg.ico svg.tpi{width:28px;height:28px}/* icônes des parcours : tuile de bois gravée */.seg svg .sm{fill:none;stroke:currentColor;stroke-width:1.5}.seg svg .sp{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:2.6 2}
+.seg.ico svg{width:22px;height:22px;flex:none}.seg svg.tpi{width:24px;height:24px;flex:none}.seg.ico svg.tpi{width:24px;height:24px}/* icônes des parcours : à plat, couleur du type de parcours */.seg svg .sm{fill:none;stroke:currentColor;stroke-width:1.5}.seg svg .sp{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:2.6 2}
 .seg button[aria-pressed="true"] svg .sp{stroke:currentColor}.seg svg .sp2{stroke-width:2.4}.seg svg .dt{fill:currentColor}
 .seg{display:flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--raised)}
 .seg button{flex:1;border:0;background:transparent;padding:6px 4px;font-weight:500;font-size:13px}
@@ -274,7 +274,7 @@ textarea#gcOut{height:260px;font:12px/1.5 var(--f-mono);resize:vertical;white-sp
 @media (max-width:700px){.cfg{padding:0}.cfg-card{height:100%;border-radius:0}.cfg-main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.cfg-nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px}.cfg-nav button{white-space:nowrap;padding:7px 10px}.cfg-nav button.on{box-shadow:inset 0 -3px 0 var(--accent)}.cfg-body{padding:0 16px 60vh}}
 .cowel{position:fixed;inset:0;z-index:80;background:rgb(0 0 0 / .55);display:grid;place-items:center;padding:16px}
 .cowel .about-card{max-width:460px}
-.cowel .cw-card{max-width:720px;padding:22px 26px 18px;gap:12px;max-height:calc(100vh - 32px);overflow:auto}
+.cowel .cw-card{max-width:720px;padding:22px 26px 18px;gap:12px;max-height:calc(100vh - 32px);overflow:hidden;display:flex;flex-direction:column}.cowel .cw-card>*{flex:none}.cowel .cw-card>#cwRecSec{flex:0 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain;margin-right:-8px;padding-right:8px}.cowel #cwRec{flex-wrap:wrap;overflow-x:visible} /* écran d'accueil : seuls les fichiers récents défilent (vers le bas), le titre, les exemples et les boutons restent visibles */
 .cowel .cw-rule{height:2px;background:var(--accent);margin:2px auto 4px;position:relative;width:60%}
 .cowel .cw-rule::before,.cowel .cw-rule::after{content:"";position:absolute;top:-5px;width:2px;height:12px;background:var(--accent)}.cowel .cw-rule::before{left:0}.cowel .cw-rule::after{right:0}
 .cowel .cw-sec h5{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink)}
@@ -589,6 +589,7 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 .setfoot button{height:32px;padding:0 16px}
 /* relief */
 .pane[data-pane="relief"].setm>section.blk:first-of-type{display:none}
+.pane[data-pane="relief"].setm #relListH,.pane[data-pane="relief"].setm #relList{display:none} /* réglages d'un relief : sans le titre ni la ligne de l'élément, place gagnée */
 /* parcours */
 .pane[data-pane="parcours"].setm:not(.peek)>section.blk{display:none}
 .pane[data-pane="parcours"].setm.peek>section.blk:last-of-type{padding-bottom:10px;border-bottom:1px solid var(--line)}
@@ -650,3 +651,18 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 .kb-msg button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 #kbQ{width:100%}
 .cw-ask .about-card{max-width:440px;gap:10px}.cw-ask .cw-btns{grid-auto-flow:column;justify-content:end;gap:8px;margin-top:8px}
+#tpList li,#layerList li{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}#layerList li input[type=text]{-webkit-user-select:text;user-select:text} /* appui long : notre menu, pas celui d'iOS */
+.gctools{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}.gct{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gct label{display:flex;align-items:center;gap:4px;margin:0;font-weight:600}.gct input{width:4.2em}.gct .nm{flex:1;min-width:8em}.gct .w{color:var(--warn,#c2410c);font-size:.85em;flex-basis:100%;padding-left:2px}.gct.bad input{border-color:var(--warn,#c2410c)} /* outils du programme (onglet G-code) */
+.toast .toast-act{margin-left:8px;padding:3px 10px;border:1px solid currentColor;border-radius:5px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;pointer-events:auto}.toast:has(.toast-act){pointer-events:auto}.cowel .cw-def .cw-sub{color:var(--accent-text,var(--accent))}.cowel .cw-def{border-color:var(--accent)}
+.spfig{display:flex;gap:14px;align-items:flex-start;margin:4px 0 8px}.spsvg{width:118px;flex:none}.spf{flex:1;display:grid;gap:8px}.spf label b{display:inline-block;min-width:1.3em;color:#2f7df6}.spf input{max-width:160px}.sp-ext{fill:none;stroke:#2f7df6;stroke-width:1;stroke-dasharray:2 2}.sp-body{fill:url(#spMetal);stroke:#3d4249;stroke-width:1.2}.sp-nose{fill:#c3c8cf;stroke:#5a6068;stroke-width:1}.sp-nut{fill:#6f757e;stroke:#3d4249;stroke-width:1}.sp-tool{fill:#e6e8eb;stroke:#6a7078;stroke-width:1}.sp-dim{fill:none;stroke:#2f7df6;stroke-width:1.8}.sp-t{fill:#2f7df6;font:700 13px system-ui;text-anchor:middle}.lib-len label{font-size:inherit} /* broche et pince (réglages machine) */
+.v3coll{position:absolute;left:10px;bottom:46px;z-index:3;max-width:min(560px,70%);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:6px 10px;border-radius:8px;background:rgba(200,40,35,.92);color:#fff;font-size:12.5px}.v3coll button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:5px;padding:2px 8px;font:inherit;cursor:pointer;text-align:left}.v3coll button:hover{background:rgba(255,255,255,.3)} /* collisions queue / mandrin dans la simulation */
+.rlsw{display:grid;gap:4px;margin-top:6px}.rlsw-h{display:flex;justify-content:space-between;font-weight:600;margin-top:6px;font-size:.92em;color:var(--fg2,inherit)}.rlsw-row{display:flex;align-items:center;gap:6px;min-height:30px}.rlsw-row>button:not(.iconbtn){flex:1}.rlsw-n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#1a9e6a;color:#fff;font:700 11px system-ui;flex:none}.rlsw-r0{background:#2f7df6}.rlsw-r1{background:#e0702a}.rlsw-sec.bad .rlsw-n{background:#d63b30}.rlsw-sec.on{outline:2px solid var(--accent);border-radius:6px}.rlsw-st{flex:1;font-size:.9em}.rlsw-pos{width:3.2em;text-align:right;font-size:.9em;opacity:.8}.rlsw-sp{width:2.4em;text-align:right;opacity:.8;font-weight:400}.rlsw-h .rlsw-sp{width:auto;font-size:.9em}.rlsw-gap{width:28px;flex:none}.rlsw-ok{color:#1a9e6a;font-weight:700}.rlsw-ko{color:#d63b30;font-weight:700}.rlsw .iconbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.rlsw .iconbtn[aria-pressed=true]{color:var(--accent)}.rlsw label.off{opacity:.55}.rlsw-pick{color:var(--accent);font-weight:600}
+.rlsw input.rlsw-pc{width:4.2em;min-width:0;flex:none;padding:2px 4px;text-align:right;border-left:3px solid #2f7df6}
+.rlsw input.rlsw-in1{border-left-color:#e0702a}
+.rlsw-pu{flex:1;font-size:.9em;opacity:.8}
+.rlsw button:disabled{opacity:.5} /* lissage : rails et sections */
+/* boutons de création des reliefs : sur deux lignes (4 par ligne) */
+.seg.rseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg.rseg button{border-left:1px solid var(--line);border-top:1px solid var(--line);min-width:0}
+.seg.rseg button:nth-child(4n+1){border-left:0}
+.seg.rseg button:nth-child(-n+4){border-top:0}

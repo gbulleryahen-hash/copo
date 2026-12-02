@@ -144,6 +144,29 @@ function grMake() {
 }
 $$('#grRef button').forEach(b => b.onclick = () => { S.ui.grRef = b.dataset.a; grDraw(); });
 Object.values(GR_IDS).forEach(id => { const el = $(id); if (el) { el.addEventListener('input', () => grDraw()); el.addEventListener('change', () => grDraw()); } });
+// ---------- surfaçage : un rectangle et une poche, rien de plus (issue 48) ----------
+const SF_DEF = () => ({ anc: 'mc', w: S.stock.w, h: S.stock.h, over: true, D: 1, P: 1, step: 40, strat: 'zigzag', dir: 'climb', tool: '' });
+function sfLoad() { let o = SF_DEF(); try { o = { ...o, ...JSON.parse(LS.get('copo.surf') || '{}') }; } catch { } return o; }
+function sfRead() { return { anc: S.ui.sfAnc || 'mc', w: +$('#sfW').value, h: +$('#sfH').value, over: $('#sfOver').checked, D: +$('#sfD').value, P: +$('#sfP').value, step: +$('#sfStep').value, strat: $('#sfStrat').value, dir: $('#sfDir').value, tool: $('#sfTool').value }; }
+function sfTools(sel) { const L = S.tools.filter(t => t.type === 'flat').sort((a, b) => b.dia - a.dia), box = $('#sfTool'); box.innerHTML = ''; for (const t of L) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; box.appendChild(o); } if (!L.length) { const o = document.createElement('option'); o.value = ''; o.textContent = tr('Aucune fraise droite dans le projet : ajoutez-en une (onglet Projet › Outils)'); box.appendChild(o); } box.value = L.some(t => t.id === sel) ? sel : (L[0] ? L[0].id : ''); }
+function sfOpen() { closeMenus(); const o = sfLoad(); S.ui.sfAnc = o.anc; sfTools(o.tool); $('#sfW').value = o.w; $('#sfH').value = o.h; $('#sfOver').checked = o.over; $('#sfD').value = o.D; $('#sfP').value = o.P; $('#sfStep').value = o.step; $('#sfStrat').value = o.strat; $('#sfDir').value = o.dir; fwOpen('surfWin'); sfInfo(); }
+function sfRect(o, t) { const st = S.stock, m = o.over && t ? t.dia / 2 : 0, W = o.w + 2 * m, H = o.h + 2 * m, a = o.anc || 'mc', hx = a[1] === 'l' ? 0 : a[1] === 'r' ? 1 : 0.5, vy = a[0] === 'b' ? 0 : a[0] === 't' ? 1 : 0.5;
+  /* la zone (sans le débord) se place sur le brut au point choisi : coin, milieu d'un côté ou centre */ const x0 = hx * (st.w - o.w) - m, y0 = vy * (st.h - o.h) - m; return { x0, y0, x1: x0 + W, y1: y0 + H, W, H }; }
+function sfInfo() { const o = sfRead(), t = S.tools.find(x => x.id === o.tool), F = v => LANG === 'fr' ? fr(v, 1) : (+v).toFixed(1); $$('#sfAnc button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === o.anc));
+  if (!t || !(o.w > 0 && o.h > 0)) { $('#sfInfo').textContent = ''; return; } const r = sfRect(o, t), step = t.dia * Math.max(5, Math.min(95, o.step || 40)) / 100, n = Math.max(1, Math.ceil((o.D || 0) / Math.max(0.01, o.P || o.D || 1)));
+  $('#sfInfo').textContent = trf('Rectangle {w} × {h} mm · pas latéral {s} mm · {n} passe(s) · {f} mm/min, {r} tr/min (réglages de la fraise)', { w: F(r.W), h: F(r.H), s: F(step), n, f: Math.round(t.feed), r: Math.round(t.rpm) }); }
+function sfMake() { const o = sfRead(), t = S.tools.find(x => x.id === o.tool);
+  if (!t) return toast(tr('Choisissez une fraise droite.')); if (!(o.w > 0 && o.h > 0)) return toast(tr('Indiquez la taille de la zone.')); if (!(o.D > 0)) return toast(tr('Indiquez la profondeur.'));
+  try { LS.set('copo.surf', JSON.stringify(o)); } catch { }
+  const r = sfRect(o, t); let L = S.layers.find(l => l.name === tr('Surfaçage')); if (!L) { L = { id: uid(), name: tr('Surfaçage'), visible: true, locked: false, color: '#2f8f83' }; S.layers.push(L); }
+  const sh = mkShape([NODE(r.x0, r.y0), NODE(r.x1, r.y0), NODE(r.x1, r.y1), NODE(r.x0, r.y1)], true, { layer: L.id }); if (!sh) return;
+  const zz = o.strat !== 'rings', face = S.ui.faceView === '2' ? 2 : 1, tp = { id: uid(), name: tr('Surfaçage'), nameAuto: false, type: 'pocket', toolId: t.id, shapeIds: [sh.id], visible: true, face,
+    p: { ...newForm(), type: 'pocket', toolId: t.id, depth: +o.D, pass: o.P > 0 && o.P < o.D ? +o.P : '', stepPct: Math.max(5, Math.min(95, +o.step || 40)), dir: o.dir, strategy: zz ? 'zigzag' : 'ringsIn', rasterAng: o.strat === 'zigzag90' ? 90 : 0, allow: 0, surc: 0, finish: 'none', tabs: false } };
+  S.tps.unshift(tp); /* en tête : le surfaçage se fait avant le reste */ S.activeTp = tp.id; S.sel.clear(); S.sel.add(sh.id);
+  fwClose('surfWin'); commit(); gcDirty = true; renderLayers(); renderSel(); renderTpList(); draw(); recomputeAll();
+  toast(trf('Surfaçage créé : rectangle {w} × {h} mm sur le calque « {l} » et poche « {p} » en tête des parcours.', { w: LANG === 'fr' ? fr(r.W, 1) : r.W.toFixed(1), h: LANG === 'fr' ? fr(r.H, 1) : r.H.toFixed(1), l: L.name, p: tp.name })); }
+$$('#sfAnc button').forEach(b => b.onclick = () => { S.ui.sfAnc = b.dataset.a; sfInfo(); });
+['#sfW', '#sfH', '#sfOver', '#sfTool', '#sfD', '#sfP', '#sfStep', '#sfStrat', '#sfDir'].forEach(id => { const el = $(id); if (el) { el.addEventListener('input', sfInfo); el.addEventListener('change', sfInfo); } });
 // ---------- touche de guitare ----------
 const FB_DEF = () => ({ L: 648, N: 22, Wn: 43, ref: '12', Wr: 52, over: 6, m: 2, dots: '3, 5, 7, 9, 15, 17, 19, 21', dots2: '12, 24', dia: 6, scale: true, zf: false, zd: 5 });
 const FB_IDS = { L: '#fbL', N: '#fbN', Wn: '#fbWn', ref: '#fbRef', Wr: '#fbWr', over: '#fbOver', m: '#fbM', dots: '#fbDots', dots2: '#fbDots2', dia: '#fbDia', scale: '#fbScale', zf: '#fbZf', zd: '#fbZd' };
@@ -364,7 +387,7 @@ function ipMake() {
   toast(err ? err : tr(wantTp ? 'Incrustation créée : poche femelle et pièce rapportée (calque à part), les deux parcours sont visibles.' : 'Incrustation créée : contours de la poche et de la pièce rapportée, sans parcours (calques « Incrustation en poche »).') + (mb.x1 > S.stock.w ? ' ' + tr('La pièce rapportée dépasse du brut : déplacez-la si besoin.') : ''));
 }
 // ---------- signaler un bug ----------
-const COPO_VERSION = '1.507', BUG_REPO = 'https://github.com/gbulleryahen-hash/copo';
+const COPO_VERSION = '1.545', BUG_REPO = 'https://github.com/gbulleryahen-hash/copo';
 const ERRLOG = [];
 window.addEventListener('error', e => { ERRLOG.push((e.message || 'Erreur') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); if (ERRLOG.length > 5) ERRLOG.shift(); });
 window.addEventListener('unhandledrejection', e => { ERRLOG.push('Promise : ' + ((e.reason && e.reason.message) || e.reason)); if (ERRLOG.length > 5) ERRLOG.shift(); });
@@ -417,9 +440,9 @@ async function bugSend() {
 }
 // enregistrement du projet : après le premier « Enregistrer », le même fichier est réécrit sans redemander le dossier (Chrome, Edge, Brave, Vivaldi)
 var projHandle = null;
-function projKeep(h) { projHandle = h; if (h && h.name) setCurFile(h.name); try { idbPutImg('proj_handle', h || null).catch(() => { }); } catch { } } // mémorisé : Ctrl+S réécrit le même fichier même après avoir rechargé COPO
-(async () => { try { const db = await idb(); const r = await new Promise((res, rej) => { const q = db.transaction('images').objectStore('images').get('proj_handle'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); if (r && r.src && r.src.kind === 'file' && !projHandle) projHandle = r.src; } catch { } })();
-const COPO_TYPES = [{ description: 'Projet COPO', accept: { 'application/x-copo': ['.copo'] } }];
+function projKeep(h) { projHandle = h; if (h && h.name) setCurFile(h.name); try { idbPutImg(WKY('proj_handle'), h || null).catch(() => { }); } catch { } } // mémorisé : Ctrl+S réécrit le même fichier même après avoir rechargé COPO
+(async () => { try { const db = await idb(); const r = await new Promise((res, rej) => { const q = db.transaction('images').objectStore('images').get(WIN_LEGACY ? 'proj_handle' : WKY('proj_handle')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); if (r && r.src && r.src.kind === 'file' && !projHandle) projHandle = r.src; } catch { } })();
+const COPO_TYPES = [{ description: 'Projet COPO', accept: { 'application/x-copo': ['.copo'] } }], TPL_TYPE = { description: 'Modèle COPO', accept: { 'application/x-copo-template': ['.copotpl'] } };
 /* parcours calculés enregistrés dans le fichier (comme Vectric) : à l'ouverture, un parcours dont le dessin, l'outil, le brut et la machine n'ont pas changé est repris tel quel, sans recalcul */
 /* parcours dans le fichier, en binaire compact : par colonne (x, y, z…), écarts successifs en entiers (0,1 µm), codés en octets variables puis en base64 (3 à 4 fois plus petit que du texte) */
 const MV_Q = { x: 1e4, y: 1e4, z: 1e4, i: 1e4, j: 1e4, a: 1e4, b: 1e4, c: 1e4, f: 1e3, r: 1e4 };
@@ -441,7 +464,7 @@ const mvUnpack = P => { if (!P) return P;
   return M; };
 function tpPackAll() { const out = {}; for (const tp of S.tps) { if (!tp.moves || tp.err || !tp._sig || tp.stale || tp._sig !== tpSig(tp)) continue; const r = {}; for (const k of TPC_K) if (tp[k] !== undefined) r[k] = k === 'moves' || k === 'dmoves' ? mvPack(tp[k]) : tp[k]; out[tp.id] = { sig: tp._sig, r }; } return Object.keys(out).length ? out : null; }
 // parcours calculés gardés aussi par le navigateur avec le projet en cours (repris au prochain démarrage sans recalcul) ; écrits seulement s'ils ont changé
-function tpIdbSave() { if (tpBoot || TP_BUSY) return; const key = S.tps.map(t => t.id + ':' + (t.moves ? t.moves.length : 0) + ':' + (t._sig ? t._sig.length : 0) + ':' + (t.stale ? 1 : 0)).join('|'); if (key === tpIdbKey) return; tpIdbKey = key; clearTimeout(tpIdbSave.t); tpIdbSave.t = setTimeout(async () => { try { const d = tpPackAll() || {}; const db = await idb(); const tx = db.transaction('images', 'readwrite'); tx.objectStore('images').put({ id: 'tp_data', src: d, key }); } catch { } }, 1500); }
+function tpIdbSave() { if (tpBoot || TP_BUSY) return; const key = S.tps.map(t => t.id + ':' + (t.moves ? t.moves.length : 0) + ':' + (t._sig ? t._sig.length : 0) + ':' + (t.stale ? 1 : 0)).join('|'); if (key === tpIdbKey) return; tpIdbKey = key; clearTimeout(tpIdbSave.t); tpIdbSave.t = setTimeout(async () => { try { const d = tpPackAll() || {}; const db = await idb(); const tx = db.transaction('images', 'readwrite'); tx.objectStore('images').put({ id: WKY('tp_data'), src: d, key }); } catch { } }, 1500); }
 function tpUnpackAll(D) { if (!D) return; for (const [id, e] of Object.entries(D)) { if (!e || !e.r || !e.sig) continue; const r = {}; for (const k of TPC_K) r[k] = k === 'moves' || k === 'dmoves' ? mvUnpack(e.r[k]) : e.r[k]; TPC.set(id, { list: [{ sig: e.sig, r }], ms: 0 }); } }
 function projJSON() { const o = JSON.parse(snapState()); { const td = tpPackAll(); if (td) o.tpData = td; } const d = {}; for (const im of S.images) if (imgData[im.id]) d[im.id] = imgData[im.id]; if (Object.keys(d).length) o.imgData = d; { const rd = {}; for (const it of S.relief.items) if (relGrid[it.id] && !(it.kind === 'gen' && it.gen && it.gen.polys && it.gen.gv === REL_GEN_V)) rd[it.id] = relPack(relGrid[it.id]); /* dôme, raccord, extrusion, lissage : grille refaite à l'ouverture depuis les vecteurs (fichier plus léger) */ if (Object.keys(rd).length) o.relData = rd; const rm = {}; for (const it of S.relief.items) if (it.kind === 'stl' && relMesh[it.id]) rm[it.id] = f32ToB64(relMesh[it.id]); if (Object.keys(rm).length) o.relMesh = rm; } return JSON.stringify(o); } // le maillage STL voyage avec le projet
 async function projSave(as) {
@@ -457,7 +480,7 @@ async function projSave(as) {
 }
 async function projOpen() {
   if (typeof projGuard === 'function' && !(await projGuard())) return; // projet en cours non enregistré : l'enregistrer d'abord ?
-  if (window.showOpenFilePicker && !window.claude) { try { const [h] = await window.showOpenFilePicker({ types: COPO_TYPES.concat([{ description: 'JSON', accept: { 'application/json': ['.json'] } }]), multiple: false }); openProjectText(await (await h.getFile()).text()); projKeep(/\.copo$/i.test(h.name) ? h : null); setCurFile(h.name); recentAdd(h.name, h); } catch (e) { if (!(e && e.name === 'AbortError')) toast(e.message || tr('Fichier illisible.')); } return; }
+  if (window.showOpenFilePicker && !window.claude) { try { const [h] = await window.showOpenFilePicker({ types: [{ description: 'Projet ou modèle COPO', accept: { 'application/x-copo': ['.copo', '.copotpl'] } }, TPL_TYPE, { description: 'JSON', accept: { 'application/json': ['.json'] } }], multiple: false }); if (/\.copo-?tpl$/i.test(h.name)) { tplFromFile(await (await h.getFile()).text(), h.name); return; } openProjectText(await (await h.getFile()).text()); projKeep(/\.copo$/i.test(h.name) ? h : null); setCurFile(h.name); recentAdd(h.name, h); } catch (e) { if (!(e && e.name === 'AbortError')) toast(e.message || tr('Fichier illisible.')); } return; }
   projKeep(null); $('#fOpen').click();
 }
 // nom de base des fichiers exportés : nom du fichier projet ouvert ou enregistré, sinon nom du projet ; '' s'il n'y en a pas
@@ -477,7 +500,10 @@ async function saveFile(name, data, title) {
   if (!window.claude) { try { const url = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Fichier « ' + name + ' » téléchargé.'); return; } catch (e) { } }
   showText(title, data, 'Copiez ce contenu et collez-le dans un fichier « ' + name + ' ».');
 }
-const gcName = () => { const m = $('#gcFace') ? $('#gcFace').value : 'all', sfx = m === '1' ? '-face1' : m === '2' ? '-face2' : ''; const ex = S.machine.post === 'custom' ? ((S.machine.custom && S.machine.custom.ext) || 'nc') : postOf(S.machine).ext; return (projBase() || 'programme-copo') + sfx + (window.claude ? '.txt' : ex ? '.' + ex : ''); };
+// extension des fichiers G-code : celle du post-processeur, sauf si l'onglet G-code en impose une (issue 49)
+const gcPostExt = () => S.machine.post === 'custom' ? ((S.machine.custom && S.machine.custom.ext) || 'nc') : postOf(S.machine).ext;
+const gcExt = () => { const o = String(S.machine.extOv || '').replace(/[^\w]/g, ''); return o || gcPostExt(); };
+const gcName = () => { const m = $('#gcFace') ? $('#gcFace').value : 'all', sfx = m === '1' ? '-face1' : m === '2' ? '-face2' : ''; const ex = gcExt(); return (projBase() || 'programme-copo') + sfx + (window.claude ? '.txt' : ex ? '.' + ex : ''); };
 function showText(title, text, hint) { $('#dlgTitle').textContent = title; $('#dlgHint').textContent = hint || ''; $('#dlgText').value = text; $('#dlg').hidden = false; }
 $('#dlgClose').onclick = () => { $('#dlg').hidden = true; };
 $('#dlgCopy').onclick = () => copyText($('#dlgText'));
@@ -486,9 +512,9 @@ function readFile(input, cb, binary) { input.onchange = () => { const f = input.
 function f32ToB64(a) { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
 function b64ToF32(b) { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); }
 function openProjectText(txt) { if (typeof RV !== 'undefined') { RV.fitted = false; RV.touched = false; } const o = JSON.parse(txt); if (!o.shapes || !o.stock) throw new Error('Ce fichier n’est pas un projet COPO.'); if (o.imgData) { for (const [k, v] of Object.entries(o.imgData)) { imgData[k] = v; IMG.delete(k); idbPutImg(k, v).catch(() => { }); } delete o.imgData; txt = JSON.stringify(o); } if (o.relData) { for (const [k, v] of Object.entries(o.relData)) { relGrid[k] = relUnpack(v); relSm.delete(k); idbPutImg('rel_' + k, v).catch(() => { }); } delete o.relData; txt = JSON.stringify(o); } if (o.relMesh) { for (const [k, v] of Object.entries(o.relMesh)) { try { const T = b64ToF32(v); relMesh[k] = T; idbPutImg('relm_' + k, T).catch(() => { }); } catch { } } delete o.relMesh; txt = JSON.stringify(o); } let tpD = null; if (o.tpData) { tpD = o.tpData; delete o.tpData; txt = JSON.stringify(o); } S.imgSel = null; hist = []; hi = -1; S.sel.clear(); S.editTp = null; S.activeTp = null; S.ne = null; tpUnpackAll(tpD); { try { const o2 = JSON.parse(txt); for (const it of (o2.relief && o2.relief.items) || []) if (it.kind === 'gen' && it.gen && it.gen.polys && !(o.relData && o.relData[it.id]) && it.gen.gv === REL_GEN_V) { const R = relGenGrid(it.gen); relStore(it.id, R.g); } } catch (e) { console.warn(e); } } restore(txt); if (relRegenOld()) { S.tps.filter(t => t.type === 'relief' || (t.p && t.p.proj)).forEach(computeTP); renderTpList(); } commit(false); if (typeof projDirty === 'function') projDirty(false); /* projet tel qu'enregistré */ S.form = newForm(); renderForm(); fit(); toast('Projet ouvert.'); }
-readFile($('#fOpen'), (txt, f) => { projKeep(null); openProjectText(txt); setCurFile(f && f.name); recentAdd(f && f.name); });
+readFile($('#fOpen'), (txt, f) => { if (f && /\.copo-?tpl$/i.test(f.name)) return tplFromFile(txt, f.name); projKeep(null); openProjectText(txt); setCurFile(f && f.name); recentAdd(f && f.name); });
 // application installée : un double-clic sur un fichier .copo l'ouvre ici
-if ('launchQueue' in window) launchQueue.setConsumer(async lp => { const h = lp.files && lp.files[0]; if (!h) return; if (typeof projGuard === 'function' && !(await projGuard(h.name))) return; try { openProjectText(await (await h.getFile()).text()); projKeep(h); recentAdd(h.name, h); } catch (e) { toast(e.message || 'Fichier illisible.'); } });
+if ('launchQueue' in window) launchQueue.setConsumer(async lp => { const h = lp.files && lp.files[0]; if (!h) return; if (typeof projGuard === 'function' && !(await projGuard(h.name))) return; if (/\.copo-?tpl$/i.test(h.name)) { tplFromFile(await (await h.getFile()).text(), h.name); return; } try { openProjectText(await (await h.getFile()).text()); projKeep(h); recentAdd(h.name, h); } catch (e) { toast(e.message || 'Fichier illisible.'); } });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 let installEvt = null; addEventListener('beforeinstallprompt', e => { installEvt = e; });
 addEventListener('appinstalled', () => { installEvt = null; toast(tr('COPO est installé : les fichiers .copo s’ouvrent maintenant d’un double-clic.')); });

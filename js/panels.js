@@ -59,6 +59,8 @@ function tpMenu(tp, li, x, y) {
     { label: 'Modifier', fn: () => li.click() },
     { label: 'Recalculer', ico: 'recalc', fn: () => { tp.stale = true; tp._sig = null; TPC.delete(tp.id); recomputeAll.now = 1; try { recomputeAll(); } finally { recomputeAll.now = 0; } renderTpList(); draw(); } },
     { label: 'Dupliquer', ico: 'dup', fn: () => tpDuplicate(tp) },
+    { label: 'Copier', ico: 'copy', kbd: 'Ctrl+C', fn: () => clipCopyTps([tp]) },
+    { label: 'Coller', ico: 'paste', kbd: 'Ctrl+V', fn: () => clipPaste() },
     { label: 'Renommer', kbd: 'F2', fn: () => tpRenameInline(tp, li.querySelector('b')) },
     '-',
     { label: 'Mettre en premier', ico: 'top', fn: () => mv(0), off: i === 0 },
@@ -520,24 +522,29 @@ const pct = (a, b) => b > 0 ? Math.round(100 * a / b) : 0;
 function peckK(mat) { const m = (LIB.materials.find(x => x.id === mat) || {}).name || mat || '', s = (mat + ' ' + m).toLowerCase(); return /alu|cuivre|copper|laiton|brass|bronze|zamak/.test(s) ? 0.5 : /acier|steel|fonte|iron|inox|titan/.test(s) ? 1 : /acryl|pvc|plast|pmma|polyc|abs|nylon|delrin|pom|hdpe|pehd/.test(s) ? 1 : 2; }
 const peckDef = (dia, mat) => Math.max(0.5, Math.round(peckK(mat) * (+dia || 0) * 2) / 2);
 function libCut(t, mat) { if (t.cut && t.cut[mat]) return { ...t.cut[mat], src: 'lib' }; const es = libEstimate(t, mat, t.cut || {}); if (es) return { ...es, src: 'est' }; const k = Object.keys(t.cut || {}); const c = t.cut.softwood || (k.length ? t.cut[k[0]] : null); return c ? { ...c, src: 'other' } : { rpm: 18000, feed: 1000, plunge: 300, pass: +(t.dia / 2).toFixed(2), step: +(t.dia * 0.4).toFixed(2), src: 'none' }; }
-function libFlat(t, mat) { const c = libCut(t, mat), B = stepBase(t), step = +c.step > 0 && +c.step <= B ? +c.step : B * 0.4; /* pas ancien calculé sur la queue d'une fraise de gravure (plus grand que sa pointe) : remis à 40 % de la pointe */ return { tipR: t.tipR || '', flen: t.flen || '', name: t.name, type: t.type, dia: t.dia, angle: t.angle || (t.type === 'drill' ? 118 : 90), flat: t.flat || 0, flutes: t.flutes || 2, num: t.num || '', notes: t.notes || '', peck: c.peck ?? peckDef(t.dia, mat), rpm: c.rpm || 0, feed: c.feed || c.plunge || 0, plunge: c.plunge || Math.round((c.feed || 0) / 3), pass: c.pass || +(t.dia / 2).toFixed(2), step: +step.toFixed(3), stepPct: pct(step, B), over: Math.max(0, Math.min(95, Math.round(100 * (1 - step / B)))), src: c.src, est: !!c.est }; }
+function libFlat(t, mat) { const c = libCut(t, mat), B = stepBase(t), step = +c.step > 0 && +c.step <= B ? +c.step : B * 0.4; /* pas ancien calculé sur la queue d'une fraise de gravure (plus grand que sa pointe) : remis à 40 % de la pointe */ return { tipR: t.tipR || '', flen: t.flen || '', shank: t.shank || '', stick: t.stick || '', name: t.name, type: t.type, dia: t.dia, angle: t.angle || (t.type === 'drill' ? 118 : 90), flat: t.flat || 0, flutes: t.flutes || 2, num: t.num || '', notes: t.notes || '', peck: c.peck ?? peckDef(t.dia, mat), rpm: c.rpm || 0, feed: c.feed || c.plunge || 0, plunge: c.plunge || Math.round((c.feed || 0) / 3), pass: c.pass || +(t.dia / 2).toFixed(2), step: +step.toFixed(3), stepPct: pct(step, B), over: Math.max(0, Math.min(95, Math.round(100 * (1 - step / B)))), src: c.src, est: !!c.est }; }
 // outil de la bibliothèque → outil du projet (copie des réglages pour le matériau du projet)
-function libProjVals(t, mat) { const f = libFlat(t, mat), mx = (S.machine && +S.machine.maxFeed) || Infinity; return { ...(+t.num > 0 ? { num: +t.num } : {}), name: t.name, type: (t.type === 'engrave' || t.type === 'taper' || t.type === 'engball') ? 'v' : t.type, dia: t.dia, angle: t.angle || (t.type === 'drill' ? 118 : t.type === 'thread' ? 60 : 90), flen: +t.flen || 0, tipR: t.type === 'taper' || t.type === 'engball' ? +t.tipR || 0 : 0, flat: t.type === 'engrave' ? Math.min(+t.flat || 0, t.dia * 0.99) : 0, noCenter: !!t.noCenter && (t.type === 'flat' || t.type === 'ball'), flutes: f.flutes, rpm: f.rpm, feed: Math.min(f.feed, mx), plunge: Math.min(f.plunge, mx), pass: f.pass, over: f.over, peck: f.peck }; }
+function libProjVals(t, mat) { const f = libFlat(t, mat), mx = (S.machine && +S.machine.maxFeed) || Infinity; return { ...(+t.num > 0 ? { num: +t.num } : {}), name: t.name, type: (t.type === 'engrave' || t.type === 'taper' || t.type === 'engball') ? 'v' : t.type, dia: t.dia, angle: t.angle || (t.type === 'drill' ? 118 : t.type === 'thread' ? 60 : 90), flen: +t.flen || 0, tipR: t.type === 'taper' || t.type === 'engball' ? +t.tipR || 0 : 0, flat: t.type === 'engrave' ? Math.min(+t.flat || 0, t.dia * 0.99) : 0, noCenter: !!t.noCenter && (t.type === 'flat' || t.type === 'ball'), shank: +t.shank || 0, stick: +t.stick || 0, flutes: f.flutes, rpm: f.rpm, feed: Math.min(f.feed, mx), plunge: Math.min(f.plunge, mx), pass: f.pass, over: f.over, peck: f.peck }; }
 function libToProject(t, mat) {
   let pt = S.tools.find(x => x.libId === t.id); const v = libProjVals(t, mat || projMat());
   if (!pt) { let num = +t.num; if (!(num > 0)) { num = 1; while (S.tools.some(x => +x.num === num)) num++; } pt = { id: uid(), libId: t.id, num, ...v }; S.tools.push(pt); } else Object.assign(pt, v);
   return pt;
 }
-function libSyncProject() { const mat = projMat(); let ch = false; for (const pt of S.tools) { const t = pt.libId && libTool(pt.libId); if (t) { Object.assign(pt, libProjVals(t, mat)); ch = true; } } if (ch) { recomputeAll(); if (typeof renderForm === 'function') renderForm(); } }
-// relie les outils d'un projet à la bibliothèque (même type et même diamètre), sinon les y ajoute
+function libSyncProject() { const mat = projMat(); let ch = false; for (const pt of S.tools) { const t = pt.libId && libTool(pt.libId); if (t) { const nm = pt.num; Object.assign(pt, libProjVals(t, mat)); if (pt.numSet && +nm > 0) pt.num = nm; ch = true; } } /* numéro réglé dans l'onglet G-code : propre au projet (issue 43) */ if (ch) { recomputeAll(); if (typeof renderForm === 'function') renderForm(); } }
+// relie les outils d'un projet à la bibliothèque s'ils y sont identiques (forme et réglages de coupe), sinon les y ajoute tels quels :
+// on ouvre un projet comme il a été enregistré, ses outils ne prennent jamais les valeurs d'un autre outil (issue 46)
+function libSameTool(pt, m) { const v = libProjVals(m, projMat()), n = x => +x || 0, eq = (a, b, e) => Math.abs(n(a) - n(b)) <= e, rel = (a, b) => Math.abs(n(a) - n(b)) <= 0.005 * Math.max(1, Math.abs(n(a)));
+  return v.type === pt.type && eq(v.dia, pt.dia, 0.005) && (pt.type === 'flat' || pt.type === 'ball' || eq(v.angle, pt.angle, 0.05)) && eq(v.tipR, pt.tipR, 0.005) && eq(v.flat, pt.flat, 0.005) && (!n(pt.tipR) || eq(v.flen, pt.flen, 0.05)) && !!v.noCenter === !!pt.noCenter
+    && rel(v.rpm, pt.rpm) && rel(v.feed, pt.feed) && rel(v.plunge, pt.plunge) && rel(v.pass, pt.pass); }
 function libLinkProject() {
   let added = 0;
   for (const pt of S.tools) {
     if (pt.libId && libTool(pt.libId)) continue;
-    const m = LIB.tools.find(t => (t.type === pt.type || (pt.type === 'v' && (t.type === 'engrave' || t.type === 'engball'))) && Math.abs(t.dia - pt.dia) < 0.01 && (pt.type === 'flat' || pt.type === 'ball' || Math.abs((t.angle || 0) - (pt.angle || 0)) < 0.5));
-    if (m) { const nm = pt.num; pt.libId = m.id; Object.assign(pt, libProjVals(m, projMat())); if (+nm > 0) pt.num = nm; continue; } // outil relié : il prend les réglages de la bibliothèque (sinon « utilisé » mais avec d'autres valeurs), en gardant son numéro
+    const m = LIB.tools.find(t => libSameTool(pt, t));
+    if (m) { pt.libId = m.id; continue; } // identique : simplement relié, rien ne change dans le projet
     let g = LIB.groups.find(x => x.id === 'g_proj'); if (!g) { g = { id: 'g_proj', name: 'Outils des projets', parent: null, order: 99 }; LIB.groups.push(g); }
-    const step = stepBase(pt) * Math.max(0.05, 1 - (+pt.over || 40) / 100), t = { id: 'u' + uid(), group: g.id, order: LIB.tools.length, type: pt.type, units: 'mm', dia: pt.dia, angle: pt.angle || 0, flat: 0, flutes: pt.flutes || 2, num: pt.num || null, notes: '', name: pt.name, cut: { [projMat()]: { rpm: pt.rpm, feed: pt.feed, plunge: pt.plunge, pass: pt.pass, step: +step.toFixed(3) } } };
+    const tipR = pt.type === 'v' ? +pt.tipR || 0 : 0, fl = pt.type === 'v' && !tipR ? +pt.flat || 0 : 0, type = tipR > 0 ? 'taper' : fl > 0 ? 'engrave' : pt.type; // V à bout rond, V à méplat : la bibliothèque garde leur vraie forme
+    const step = stepBase(pt) * Math.max(0.05, 1 - (+pt.over || 40) / 100), t = { id: 'u' + uid(), group: g.id, order: LIB.tools.length, type, units: 'mm', dia: pt.dia, angle: pt.angle || 0, flat: fl, ...(tipR > 0 ? { tipR, flen: +pt.flen || 0 } : {}), ...(pt.noCenter ? { noCenter: true } : {}), flutes: pt.flutes || 2, num: pt.num || null, notes: '', name: pt.name, cut: { [projMat()]: { rpm: pt.rpm, feed: pt.feed, plunge: pt.plunge, pass: pt.pass, step: +step.toFixed(3), ...(pt.peck ? { peck: pt.peck } : {}) } } };
     LIB.tools.push(t); pt.libId = t.id; added++;
   }
   if (added) libSave();
@@ -592,7 +599,7 @@ function libChanged(t) { libSave(); const pt = S.tools.find(x => x.libId === t.i
 $('#toolForm').addEventListener('input', e => {
   const k = e.target.dataset.t, t = libTool(libSel); if (!k || !t) return; const mat = projMat(), v = e.target.value, num = +v;
   if (k === 'noCenter') { t.noCenter = e.target.checked; libChanged(t); libRender(); return; }
-  const geo = ['name', 'type', 'dia', 'angle', 'flat', 'tipR', 'flen', 'flutes', 'num', 'notes'];
+  const geo = ['name', 'type', 'dia', 'angle', 'flat', 'tipR', 'flen', 'shank', 'stick', 'flutes', 'num', 'notes'];
   if (geo.includes(k)) { const auto = t.name === libToolName(t); t[k] = (k === 'name' || k === 'type' || k === 'notes') ? v : num; if (t.type === 'taper') { if (!(t.tipR > 0)) t.tipR = 1; if (!(t.flen > 0)) t.flen = 20; t.angle = +(2 * taperHalfAngle(t.dia, t.tipR, t.flen)).toFixed(3); } if (auto && k !== 'name' && k !== 'notes') t.name = libToolName(t); }
   else { const c = t.cut[mat] = { ...libCut(t, mat) }; delete c.src; delete c.est; c.user = 1; libEditWarn(); if (k === 'stepPct') c.step = +(stepBase(t) * num / 100).toFixed(3); else c[k] = num; }
   if (t.type === 'engrave' && ['flat', 'dia'].includes(k) && !(+t.flat > 0 && +t.flat < +t.dia)) toast(tr('Le diamètre du plat doit être plus grand que 0 et plus petit que le diamètre de la fraise.'));
@@ -703,7 +710,8 @@ function syncMachine() {
   postSelFill(); tcSync();
   if (!POSTS[S.machine.post] && !(String(S.machine.post).startsWith('vpu:') && S.machine.vpText)) S.machine.post = 'grbl';
   const cp = { ...CUSTOM_POST(), ...(S.machine.custom || {}) }; $('#mcHead').value = cp.head; $('#mcTc').value = cp.tc; $('#mcFoot').value = cp.foot; $('#mcExt').value = cp.ext; $('#mcG911').checked = !!cp.g911; $('#mCustom').hidden = S.machine.post !== 'custom';
-  cycSync(); $('#mPost').value = S.machine.post; $('#mRapid').value = S.machine.rapid; $('#mMaxFeed').value = S.machine.maxFeed || 2000; $('#mSafe').value = S.machine.safeZ; $('#mClear').value = S.machine.clearZ; $('#mRetr').value = retrOf(S.machine); $('#mComments').checked = S.machine.comments; if (typeof posSync === 'function') posSync(); $('#mArcs').checked = S.machine.arcs !== false; $('#mTcZ').value = S.machine.tcZ === undefined ? -10 : S.machine.tcZ; $('#mTcRow').hidden = S.machine.post !== 'grblm' && S.machine.post !== 'custom'; $('#mTcOn').checked = !!S.machine.tcOn; $('#mTcZRow').hidden = !S.machine.tcOn; }
+  cycSync(); $('#mPost').value = S.machine.post; $('#mRapid').value = S.machine.rapid; $('#mMaxFeed').value = S.machine.maxFeed || 2000; $('#mSafe').value = S.machine.safeZ; $('#mSpD').value = +S.machine.spD || ''; $('#mNutH').value = +S.machine.nutH || ''; $('#mNutD').value = +S.machine.nutD || ''; $('#mClear').value = S.machine.clearZ; $('#mRetr').value = retrOf(S.machine); $('#mComments').checked = S.machine.comments; if (typeof posSync === 'function') posSync(); $('#mArcs').checked = S.machine.arcs !== false; $('#mTcZ').value = S.machine.tcZ === undefined ? -10 : S.machine.tcZ; $('#mTcRow').hidden = S.machine.post !== 'grblm' && S.machine.post !== 'custom'; $('#mTcOn').checked = !!S.machine.tcOn; $('#mTcZRow').hidden = !S.machine.tcOn; }
+[['#mSpD', 'spD'], ['#mNutH', 'nutH'], ['#mNutD', 'nutD']].forEach(([id, k]) => $(id).addEventListener('change', e => { const v = +e.target.value; S.machine[k] = v > 0 ? v : 0; autosave(); recomputeAll(); })); /* broche et pince : contrôle des collisions */
 [['#mPost', 'post', 0], ['#mRapid', 'rapid', 1], ['#mSafe', 'safeZ', 1], ['#mClear', 'clearZ', 1]].forEach(([id, k, n]) => $(id).addEventListener('change', e => { const v = n ? +e.target.value : e.target.value; if (n && !(v > 0)) return; S.machine[k] = v; autosave(); if (k === 'post') { $('#mTcRow').hidden = v !== 'grblm' && v !== 'custom'; $('#mCustom').hidden = v !== 'custom'; pjSummary(); gcDirty = true; renderGcode(); } else recomputeAll(); }));
 $('#mRetr').addEventListener('change', e => { const v = +e.target.value; if (!(v >= 0)) return; S.machine.retr = v; autosave(); recomputeAll(); });
 $('#gcFace').onchange = () => { gcDirty = true; renderGcode(); };
@@ -722,11 +730,11 @@ function gcTps() { const m = $('#gcFace').value, all = S.tps.filter(t => t.visib
 // deux outils différents du programme avec le même numéro : la machine prendrait le mauvais
 function gcTcWarn(tps) { const P = postOf(S.machine);
   if (S.machine.post === 'fluidnc' && S.machine.tcMode === 'cmd' && /M0?6/i.test(String(S.machine.tcB ?? ' M6') + String(S.machine.tcA ?? 'T')) && new Set(tps.filter(t => t.moves && t.moves.length).map(t => t.toolId)).size > 1) return ' · ⚠ ' + tr('FluidNC n’exécute M6 que si config.yaml déclare un changeur d’outil (atc_manual) ; sinon la machine continue sans s’arrêter : choisissez la pause M0');
-  if (S.machine.post === 'vp_carvera_mm') { const big = [...new Set(tps.filter(t => t.moves && t.moves.length).map(t => (S.tools.find(x => x.id === t.toolId) || {}).num || 1))].filter(n => n > 6).sort((a, b) => a - b); if (big.length) return ' · ⚠ ' + trf('La Carvera C1 n’a que 6 places (T1 à T6) : {l} hors du changeur. Donnez à ces outils un numéro de 1 à 6 dans la bibliothèque (Carvera Air : changement à la main, tout numéro convient)', { l: big.map(n => 'T' + n).join(', ') }); }
+  if (S.machine.post === 'vp_carvera_mm') { const big = [...new Set(tps.filter(t => t.moves && t.moves.length).map(t => (S.tools.find(x => x.id === t.toolId) || {}).num || 1))].filter(n => n > 6).sort((a, b) => a - b); if (big.length) return ' · ⚠ ' + trf('La Carvera C1 n’a que 6 places (T1 à T6) : {l} hors du changeur. Donnez à ces outils un numéro de 1 à 6 dans « Outils du programme » (Carvera Air : changement à la main, tout numéro convient)', { l: big.map(n => 'T' + n).join(', ') }); }
   if (!P.vp) return ''; const B = vpGet(P.vp).blocks; if (B.TOOLCHANGE) return ''; const ids = new Set(tps.filter(t => t.moves && t.moves.length).map(t => t.toolId)); if (ids.size < 2) return '';
   return ' · ⚠ ' + (vpGcodeLike(B) ? tr('Ce post-processeur ne gère pas le changement d’outil : COPO arrête la broche (M5) et met en pause (M0) à chaque nouvel outil') : tr('Ce post-processeur ne gère pas le changement d’outil : enregistrez un fichier par outil')); }
 function gcNumWarn(tps) { const by = new Map(); for (const tp of tps) { const t = S.tools.find(x => x.id === tp.toolId); if (!t) continue; const n = +t.num || 1; if (!by.has(n)) by.set(n, new Map()); by.get(n).set(t.id, t.name); }
-  const bad = [...by].filter(([, m]) => m.size > 1); return bad.length ? ' · ⚠ ' + bad.map(([n, m]) => trf('T{n} est utilisé par plusieurs outils ({l}) : la machine prendrait le mauvais. Changez le numéro dans la bibliothèque d’outils', { n, l: [...m.values()].join(', ') })).join(' · ') : ''; }
+  const bad = [...by].filter(([, m]) => m.size > 1); return bad.length ? ' · ⚠ ' + bad.map(([n, m]) => trf('T{n} est utilisé par plusieurs outils ({l}) : la machine prendrait le mauvais. Changez son numéro dans « Outils du programme »', { n, l: [...m.values()].join(', ') })).join(' · ') : ''; }
 // ---- un fichier G-code par parcours (ou par outil), d'un seul coup : dossier choisi (Chrome, Edge) ou ZIP (autres navigateurs) ----
 const fnSafe = t => String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
 function gcSplitOpen() {
@@ -747,7 +755,7 @@ function gcSplitOpen() {
 function gcSplitGroups(inc, byTool) {
   const all = S.tps.filter(t => (inc || t.visible) && !t.err && t.moves && t.moves.length), L = all.filter(t => t.face !== 2).concat(all.filter(t => t.face === 2)), G = [];
   for (const t of L) { const g = G[G.length - 1]; if (byTool && g && g.tps[0].toolId === t.toolId && (g.tps[0].face === 2) === (t.face === 2)) g.tps.push(t); else G.push({ tps: [t] }); }
-  const ex = S.machine.post === 'custom' ? ((S.machine.custom && S.machine.custom.ext) || 'nc') : postOf(S.machine).ext, base = projBase() || 'programme-copo', two = all.some(t => t.face === 2), nd = Math.max(2, String(G.length).length);
+  const ex = gcExt(), base = projBase() || 'programme-copo', two = all.some(t => t.face === 2), nd = Math.max(2, String(G.length).length);
   G.forEach((g, i) => { const t0 = g.tps[0], tool = S.tools.find(x => x.id === t0.toolId), tl = tool ? 'T' + (tool.num || '') + '-' + trTypo(tr(tool.name)) : ''; /* nom de la fraise dans la langue de l'interface (les noms de la bibliothèque sont en français) */
     g.name = fnSafe([base, String(i + 1).padStart(nd, '0'), two ? 'F' + (t0.face === 2 ? 2 : 1) : '', byTool ? '' : trTypo(tr(t0.name)), tl].filter(Boolean).join('_')) + (ex ? '.' + ex : ''); });
   return G;
@@ -772,6 +780,19 @@ async function gcSplitSave(inc, byTool) {
     return; }
   await saveFile(fnSafe((projBase() || 'programme-copo') + '_G-code') + '.zip', zipStore(files), 'ZIP');
 }
-function renderGcode() { if (!gcDirty) return; const tps = gcTps(); const g = makeGcode(tps, S.tools, S.stock, machineEff()); $('#gcOut').value = g; const lines = g.split('\n').length - 1, tot = tps.reduce((a, t) => a + ((t.stats && t.stats.min) || 0), 0); $('#gcStats').textContent = lines + ' lignes · ' + fmtTime(tot) + gcNumWarn(tps) + gcTcWarn(tps) + (vpJetWarn() && S.tps.some(t => t.visible && (t.type === 'profile' || t.type === 'pocket') && (t.p.entry || 'plunge') !== 'plunge') ? ' · ⚠ ' + vpJetWarn() : ''); gcDirty = false; }
+// outils du programme, dans l'ordre d'usinage, avec leur numéro T modifiable pour ce projet (issue 43)
+function gcUsedTools(tps) { const out = []; for (const tp of tps) { const t = S.tools.find(x => x.id === tp.toolId); if (t && !out.includes(t)) out.push(t); } return out; }
+function gcToolsRender(tps) { const blk = $('#gcToolsBlk'), box = $('#gcTools'); if (!blk || !box) return; const L = gcUsedTools(tps); blk.hidden = !L.length; if (!L.length) { box.innerHTML = ''; return; }
+  if (box.contains(document.activeElement)) return; /* saisie en cours : on ne reconstruit pas sous les doigts */
+  const cnt = new Map(); for (const t of L) { const n = +t.num || 1; cnt.set(n, (cnt.get(n) || 0) + 1); } const carv = S.machine.post === 'vp_carvera_mm';
+  box.innerHTML = L.map(t => { const n = +t.num || 1, w = cnt.get(n) > 1 ? tr('même numéro qu’un autre outil') : carv && n > 6 ? tr('hors du changeur de la Carvera (T1 à T6)') : '';
+    return '<div class="gct' + (w ? ' bad' : '') + '"><label>T<input type="number" min="1" max="999" step="1" data-tid="' + t.id + '" value="' + n + '" aria-label="' + escHtml(trf('Numéro d’outil de {n}', { n: t.name })) + '"></label><span class="nm">' + escHtml(t.name) + '</span>' + (w ? '<span class="w">⚠ ' + escHtml(w) + '</span>' : '') + '</div>'; }).join(''); }
+function gcNumSet(t, n) { n = Math.round(+n); if (!(n >= 1) || n > 999) return false; if (+t.num === n && t.numSet) return false; t.num = n; t.numSet = true; return true; }
+function gcNumApply() { commit(false); gcDirty = true; const ae = document.activeElement; if (ae && $('#gcTools').contains(ae)) ae.blur(); renderGcode(); }
+$('#gcTools').addEventListener('change', e => { const i = e.target.closest('input[data-tid]'); if (!i) return; const t = S.tools.find(x => x.id === i.dataset.tid); if (t && gcNumSet(t, i.value)) gcNumApply(); else i.value = +t.num || 1; });
+function gcNumAuto() { let ch = false; gcUsedTools(gcTps()).forEach((t, k) => { if (gcNumSet(t, k + 1)) ch = true; }); if (ch) { gcNumApply(); toast(tr('Outils numérotés dans l’ordre d’usinage.')); } }
+function gcExtRender() { const d = $('#gcExtDef'), s = $('#gcExtSel'); if (!d || !s) return; const pe = gcPostExt(); d.textContent = trf('Celle du post-processeur ({e})', { e: pe ? '.' + pe : tr('aucune') }); if (document.activeElement !== s) s.value = S.machine.extOv || ''; }
+$('#gcExtSel').addEventListener('change', e => { S.machine.extOv = e.target.value; commit(false); gcExtRender(); });
+function renderGcode() { if (!gcDirty) return; const tps = gcTps(); gcToolsRender(tps); gcExtRender(); const g = makeGcode(tps, S.tools, S.stock, machineEff()); $('#gcOut').value = g; const lines = g.split('\n').length - 1, tot = tps.reduce((a, t) => a + ((t.stats && t.stats.min) || 0), 0); $('#gcStats').textContent = lines + ' lignes · ' + fmtTime(tot) + gcNumWarn(tps) + gcTcWarn(tps) + (vpJetWarn() && S.tps.some(t => t.visible && (t.type === 'profile' || t.type === 'pocket') && (t.p.entry || 'plunge') !== 'plunge') ? ' · ⚠ ' + vpJetWarn() : ''); gcDirty = false; }
 
 
