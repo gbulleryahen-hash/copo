@@ -302,13 +302,13 @@ function intersParams(s, others) {
   const P = s.pts, U = s.map, n = P.length, ns = nseg(s), m = s.closed ? n : n - 1, res = [], bs = bbOf(P);
   for (const o of others) {
     const Q = o.pts, mq = o.closed ? Q.length : Q.length - 1, bo = bbOf(Q);
-    if (bo.x0 > bs.x1 || bo.x1 < bs.x0 || bo.y0 > bs.y1 || bo.y1 < bs.y0) continue;
+    const e = 0.006; if (bo.x0 > bs.x1 + e || bo.x1 < bs.x0 - e || bo.y0 > bs.y1 + e || bo.y1 < bs.y0 - e) continue; /* 1.607 : marge de la tolérance des traits superposés (un trait à 0,0015 mm de l'autre était écarté d'office) */
     for (let i = 0; i < m; i++) {
       const a = P[i], b = P[(i + 1) % n], sx0 = Math.min(a[0], b[0]), sx1 = Math.max(a[0], b[0]), sy0 = Math.min(a[1], b[1]), sy1 = Math.max(a[1], b[1]);
-      if (sx0 > bo.x1 || sx1 < bo.x0 || sy0 > bo.y1 || sy1 < bo.y0) continue;
+      if (sx0 > bo.x1 + e || sx1 < bo.x0 - e || sy0 > bo.y1 + e || sy1 < bo.y0 - e) continue;
       for (let j = 0; j < mq; j++) {
         const c = Q[j], d = Q[(j + 1) % Q.length];
-        if (Math.max(c[0], d[0]) < sx0 || Math.min(c[0], d[0]) > sx1 || Math.max(c[1], d[1]) < sy0 || Math.min(c[1], d[1]) > sy1) continue;
+        if (Math.max(c[0], d[0]) < sx0 - e || Math.min(c[0], d[0]) > sx1 + e || Math.max(c[1], d[1]) < sy0 - e || Math.min(c[1], d[1]) > sy1 + e) continue;
         const t = segInt(a, b, c, d), Ui = U[i], Un = (i + 1 < n ? U[i + 1] : ns); if (t !== null) res.push(Ui + (Un - Ui) * t);
         else { const ov = segOverlap(a, b, c, d); if (ov) for (const tt of ov) res.push(Ui + (Un - Ui) * tt); } /* 1.606 : traits superposés (même droite) : coupure aux deux bouts du recouvrement */
       }
