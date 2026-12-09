@@ -83,5 +83,22 @@
    0
   ],
   "empreinte": "8b2133a9"
+ },
+ {
+  "nom": "Extérieur, dernière passe en profondeur séparée",
+  "type": "profile",
+  "erreur": "",
+  "resume": "4 passes",
+  "mouvements": 1512,
+  "longueur": 246,
+  "encombrement": [
+   135.41,
+   165.41,
+   -5,
+   154.59,
+   184.59,
+   0
+  ],
+  "empreinte": "ce60af66"
  }
 ]

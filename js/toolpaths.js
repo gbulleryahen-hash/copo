@@ -30,7 +30,7 @@ function buildProfile(p, tool, shapes, M) {
   const AL = allowOf(p), coneW = !!p.coneW && tool.type === 'v' && p.side !== 'on', R = Math.max(1e-3, (coneW ? coneGeom(tool).r(Math.max(0, +p.depth || 0)) : tool.dia / 2) + (p.side === 'on' ? 0 : AL.surc)), allow = p.side === 'on' ? 0 : AL.fin, o = commonOpts(p, tool), warns = []; /* surépaisseur négative : la fraise passe plus près, comme une fraise plus petite (fraise réaffûtée) */
   if (!(+p.depth >= 0) || p.depth === '') throw new Error('Indiquez une profondeur.');
   if (!(+p.depth > 0)) p = { ...p, depth: 0.001 }; // profondeur 0 : une passe à la profondeur de départ (surfaçage, ou fraise posée sur le relief projeté)
-  const levels = depthLevels(+p.depth, +p.pass > 0 ? +p.pass : tool.pass);
+  const levels = depthLevelsP(+p.depth, +p.pass > 0 ? +p.pass : tool.pass, p);
   const mb = new MB(M); let groups = [];
   if (p.side === 'on') {
     for (const s of shapes) if (s.closed) groups.push({ nom: s.pts, rough: s.pts, hole: false });
@@ -87,7 +87,7 @@ function buildProfile(p, tool, shapes, M) {
     else { if (p.tabMode === 'manual' && Array.isArray(p.tabPts)) { const lp = groups.map(g => g.nom0 || g.nom); for (const q of p.tabPts) { const pr = projectOnLoops(lp, q); if (pr) tabs.push({ x: pr.x, y: pr.y, a: pr.a }); } } else for (const g of groups.filter(g => !g.extra)) tabs.push(...placeTabs(g.nom0 || g.nom, tN)); mb.m = applyTabs(mb.m, tabs, (Math.max(0, +p.tabL || 0) + tool.dia) / 2, -(+p.depth), tH, p.tabShape === 'tri', tool.plunge); }
   }
   mb.up(M.safeZ);
-  return { moves: mb.m, warns, tabs, loops: groups.map(g => g.nom0 || g.nom), info: (coneW ? trf('largeur de coupe {w} mm', { w: LANG === 'fr' ? fr(2 * R, 3) : (2 * R).toFixed(3) }) + ' · ' : '') + levels.length + ' passe' + (levels.length > 1 ? 's' : '') + (tabs.length ? ' · ' + tabs.length + ' pont' + (tabs.length > 1 ? 's' : '') : '') + (crn.n ? ' · ' + crn.n + ' ' + (cmode === 'tbone' ? 'T-bone' : 'dogbone') : '') };
+  return { moves: zFinFeed(mb.m, levels, p), warns, tabs, loops: groups.map(g => g.nom0 || g.nom), info: (coneW ? trf('largeur de coupe {w} mm', { w: LANG === 'fr' ? fr(2 * R, 3) : (2 * R).toFixed(3) }) + ' · ' : '') + levels.length + ' passe' + (levels.length > 1 ? 's' : '') + (tabs.length ? ' · ' + tabs.length + ' pont' + (tabs.length > 1 ? 's' : '') : '') + (crn.n ? ' · ' + crn.n + ' ' + (cmode === 'tbone' ? 'T-bone' : 'dogbone') : '') };
 }
 
 // ---------- POCHE ----------
@@ -184,7 +184,7 @@ function buildPocket(p, tool, shapes, M) {
   if (!(+p.depth > 0)) p = { ...p, depth: 0.001 }; // profondeur 0 : une passe à la profondeur de départ (surfaçage, ou fraise posée sur le relief projeté)
   const rest = !!p.rest && +p.restDia > tool.dia + 1e-6, raster = (p.strategy === 'raster' || p.strategy === 'zigzag') && !rest, contour = p.strategy !== 'zigzag', inward = p.strategy === 'ringsIn', allow = raster && !contour ? 0 : AL.fin;
   if (p.rest && !rest) warns.push('Reprise ignorée : les coins ne seront pas repris. Choisissez une fraise précédente plus grosse que celle-ci.');
-  const levels = depthLevels(+p.depth, +p.pass > 0 ? +p.pass : tool.pass), last = levels.length - 1;
+  const levels = depthLevelsP(+p.depth, +p.pass > 0 ? +p.pass : tool.pass, p), last = levels.length - 1;
   const step = +p.stepPct > 0 ? stepBase(tool) * Math.max(5, Math.min(95, +p.stepPct)) / 100 : stepBase(tool) * Math.max(0.05, 1 - (+tool.over || 0) / 100); // pas latéral du parcours, sinon celui de l'outil
   const base = baseLoops(shapes); if (!base.length) throw new Error('Sélectionnez au moins une forme fermée.');
   const fix = l => o.climb ? l : l.slice().reverse();
@@ -235,7 +235,7 @@ function buildPocket(p, tool, shapes, M) {
   }
   if (rest && !mb.m.length) warns.push('Aucune matière à reprendre : la fraise précédente atteint déjà tous les coins.');
   mb.up(M.safeZ);
-  return { moves: mb.m, warns, info: levels.length + ' passe' + (levels.length > 1 ? 's' : '') + (rest ? ' · reprise de ' + nRest + ' zone(s)' : raster ? ' · aller-retour ' + (+p.rasterAng || 0) + '°' + (contour ? ' + contour' : '') : inward ? ' · spirale ext. → int.' : p.strategy === 'adaptive' ? ' · adaptative' : ' · spirale int. → ext.') + ' · pas latéral ' + step.toFixed(2).replace('.', ',') + ' mm' + (crn.n ? ' · ' + crn.n + ' ' + (cmode === 'tbone' ? 'T-bone' : 'dogbone') : '') };
+  return { moves: zFinFeed(mb.m, levels, p), warns, info: levels.length + ' passe' + (levels.length > 1 ? 's' : '') + (rest ? ' · reprise de ' + nRest + ' zone(s)' : raster ? ' · aller-retour ' + (+p.rasterAng || 0) + '°' + (contour ? ' + contour' : '') : inward ? ' · spirale ext. → int.' : p.strategy === 'adaptive' ? ' · adaptative' : ' · spirale int. → ext.') + ' · pas latéral ' + step.toFixed(2).replace('.', ',') + ' mm' + (crn.n ? ' · ' + crn.n + ' ' + (cmode === 'tbone' ? 'T-bone' : 'dogbone') : '') };
 }
 
 // ---------- V-CARVING (repli par décalages) ----------

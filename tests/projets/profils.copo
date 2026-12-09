@@ -241,6 +241,66 @@
    "closed": false,
    "layer": "l1",
    "g": null
+  },
+  {
+   "id": "c3",
+   "closed": true,
+   "layer": "l1",
+   "g": null,
+   "nodes": [
+    {
+     "x": 153,
+     "y": 175,
+     "i": [
+      0,
+      -4.4182779986463485
+     ],
+     "o": [
+      0,
+      4.4182779986463485
+     ],
+     "sm": true
+    },
+    {
+     "x": 145,
+     "y": 183,
+     "i": [
+      4.4182779986463485,
+      0
+     ],
+     "o": [
+      -4.4182779986463485,
+      0
+     ],
+     "sm": true
+    },
+    {
+     "x": 137,
+     "y": 175,
+     "i": [
+      0,
+      4.4182779986463485
+     ],
+     "o": [
+      0,
+      -4.4182779986463485
+     ],
+     "sm": true
+    },
+    {
+     "x": 145,
+     "y": 167,
+     "i": [
+      -4.4182779986463485,
+      0
+     ],
+     "o": [
+      4.4182779986463485,
+      0
+     ],
+     "sm": true
+    }
+   ]
   }
  ],
  "tools": [
@@ -597,6 +657,66 @@
     "thD": 0,
     "thHand": "R",
     "thPasses": 2
+   },
+   "visible": true,
+   "face": 1
+  },
+  {
+   "id": "tp11",
+   "name": "Extérieur, dernière passe en profondeur séparée",
+   "nameAuto": false,
+   "type": "profile",
+   "toolId": "t1",
+   "shapeIds": [
+    "c3"
+   ],
+   "relIds": [],
+   "p": {
+    "side": "out",
+    "depth": 5,
+    "pass": 2,
+    "allow": 0,
+    "finish": "last",
+    "dir": "climb",
+    "entry": "plunge",
+    "rlEntry": "plunge",
+    "rampLen": "",
+    "arcR": 5,
+    "vstep": 0.1,
+    "clrTools": [],
+    "clrTool": "",
+    "clrExt": false,
+    "vstart": 0,
+    "zrel": 1,
+    "peck": 0,
+    "dwell": 0,
+    "openSide": "on",
+    "tabs": false,
+    "proj": false,
+    "tabN": 4,
+    "tabL": 8,
+    "tabH": 2,
+    "tabShape": "rect",
+    "tabMode": "auto",
+    "tabPts": null,
+    "strategy": "rings",
+    "rasterAng": 0,
+    "rest": false,
+    "roughTool": "",
+    "restFrom": "",
+    "restTool": "",
+    "restDia": 0,
+    "helixPitch": "",
+    "helixD": "",
+    "helixHoles": true,
+    "thSide": "in",
+    "thPitch": 1.25,
+    "thD": 0,
+    "thHand": "R",
+    "thPasses": 2,
+    "zFin": true,
+    "zFinT": 0.4,
+    "zFinF": 50
    },
    "visible": true,
    "face": 1

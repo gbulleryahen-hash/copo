@@ -69,13 +69,14 @@ const PROJETS = {
   // profils : côtés, ponts, entrées, surépaisseur, ligne ouverte
   profils: projet('Profils', { w: 300, h: 200, t: 12 }, [
     rect('r1', 20, 20, 100, 70), cercle('c1', 200, 55, 35), rect('r2', 20, 120, 100, 60), cercle('c2', 200, 150, 30),
-    ligne('l1', [[250, 20], [280, 60], [250, 100], [280, 140]]),
+    ligne('l1', [[250, 20], [280, 60], [250, 100], [280, 140]]), cercle('c3', 145, 175, 8),
   ], [
     tp('Extérieur, ponts', 'profile', 't2', ['r1'], { side: 'out', depth: 12, tabs: true, tabN: 4, tabL: 8, tabH: 2 }),
     tp('Intérieur, entrée en arc', 'profile', 't2', ['c1'], { side: 'in', depth: 6, entry: 'arc', arcR: 5 }),
     tp('Sur la ligne, rampe continue', 'profile', 't1', ['r2'], { side: 'on', depth: 3, entry: 'ramp', rampLen: 20 }),
     tp('Extérieur, surépaisseur et finition', 'profile', 't2', ['c2'], { side: 'out', depth: 8, allow: 0.5, finish: 'last' }),
     tp('Ligne ouverte, à gauche', 'profile', 't1', ['l1'], { side: 'on', openSide: 'left', depth: 2 }),
+    tp('Extérieur, dernière passe en profondeur séparée', 'profile', 't1', ['c3'], { side: 'out', depth: 5, pass: 2, zFin: true, zFinT: 0.4, zFinF: 50 }),
   ]),
   // perçages : d'un trait, débourrage, temporisation, trous en hélice à la fraise
   percages: projet('Perçages', { w: 200, h: 100, t: 18 }, [
