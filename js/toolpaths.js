@@ -670,9 +670,24 @@ function buildRelief(p, tool, shapes, M) {
     for (let k = 0; k <= n; k++) { const t = L * k / n, x = A[0] + (B[0] - A[0]) * t / L, y = A[1] + (B[1] - A[1]) * t / L, i = Math.round(x / cx), j = Math.round(y / cy), on = i >= 0 && j >= 0 && i < nx && j < ny && Bm[j * nx + i] === 1; if (on && t0 === null) t0 = t; if ((!on || k === n) && t0 !== null) { out.push([t0, on ? t : Math.max(t0, t - L / n)]); t0 = null; } }
     return out.filter(iv => iv[1] - iv[0] > 1e-6);
   };
+  /* 1.604 : bouts des passes sur un contour lisse de la limite (comme Aspire) : contour de la grille tracé en courbe (à mi-chemin entre cases dedans et dehors), et chaque passe coupée
+     exactement sur ce contour ; avant, chaque passe s'arrêtait sur la dernière case « dedans » qu'elle croisait en biais : bouts en dents de scie. Un bout qui tomberait
+     hors d'une case de la limite est ramené dedans (jamais de dépassement) ; sans contour exploitable, découpage case par case comme avant */
+  const spansC = spans; let BLo = null;
+  const bLoops = () => { if (BLo) return BLo; BLo = []; try { const g = new Float32Array(N); for (let q = 0; q < N; q++) g[q] = Bm[q] === 1 ? 1 : 0; let L = vzTrace({ W: nx, H: ny, g, blur: new Map() }, 0.5, true, 2, true).map(l => l.map(q => [(q[0] - 0.5) * cx, (q[1] - 0.5) * cy])).filter(l => l.length > 2); BLo = L; } catch { BLo = []; } return BLo; };
+  const inBc = (x, y) => { const i = Math.round(x / cx), j = Math.round(y / cy); return i >= 0 && j >= 0 && i < nx && j < ny && Bm[j * nx + i] === 1; };
+  const spansP = (A, B) => { const Lp = bLoops(); if (!Lp.length) return spansC(A, B); const L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (!(L > 0)) return []; const ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L, ts = [];
+    for (const l of Lp) for (let k = 0; k < l.length; k++) { const P = l[k], Q = l[(k + 1) % l.length], ex = Q[0] - P[0], ey = Q[1] - P[1], den = ux * ey - uy * ex; if (Math.abs(den) < 1e-12) continue; const wx = P[0] - A[0], wy = P[1] - A[1], t = (wx * ey - wy * ex) / den, sg = (wx * uy - wy * ux) / den; if (sg >= 0 && sg < 1 && t >= 0 && t <= L) ts.push(t); }
+    if (ts.length % 2) return spansC(A, B); ts.sort((a, b) => a - b); const out = [], at = t => [A[0] + ux * t, A[1] + uy * t], ok = t => { const q = at(t); return inBc(q[0], q[1]); };
+    for (let k = 0; k + 1 < ts.length; k += 2) { let a = ts[k], b = ts[k + 1]; if (b - a < 1e-6) continue;
+      if (!ok(a)) { let lo = a, hi = Math.min(b, a + 2 * c); if (!ok(hi)) continue; for (let it = 0; it < 8; it++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; } a = hi; }
+      if (!ok(b)) { let hi = b, lo = Math.max(a, b - 2 * c); if (!ok(lo)) continue; for (let it = 0; it < 8; it++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } b = lo; }
+      if (b - a > 1e-6) out.push([a, b]); }
+    for (const iv of spansC(A, B)) if (!out.some(o => o[1] > iv[0] - c && o[0] < iv[1] + c)) out.push(iv); /* morceau que le contour lissé a manqué (pointe) : gardé case par case */
+    return out.sort((a, b) => a[0] - b[0]); };
   // lignes de balayage à l'angle donné, couvrant le brut
   const lines = ang => { const a = ang * Math.PI / 180, u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], cs = [[0, 0], [st.w, 0], [st.w, st.h], [0, st.h]], pu = cs.map(q => q[0] * u[0] + q[1] * u[1]), pv = cs.map(q => q[0] * v[0] + q[1] * v[1]), u0 = Math.min(...pu) - 1, u1 = Math.max(...pu) + 1, v0 = Math.min(...pv), v1 = Math.max(...pv), L = [];
-    for (let w = v0 + step / 2; w < v1; w += step) { const A = [u[0] * u0 + v[0] * w, u[1] * u0 + v[1] * w], B = [u[0] * u1 + v[0] * w, u[1] * u1 + v[1] * w], sp = spans(A, B); if (sp.length) L.push({ A, B, u, sp }); } return L; };
+    for (let w = v0 + step / 2; w < v1; w += step) { const A = [u[0] * u0 + v[0] * w, u[1] * u0 + v[1] * w], B = [u[0] * u1 + v[0] * w, u[1] * u1 + v[1] * w], sp = spansP(A, B); if (sp.length) L.push({ A, B, u, sp }); } return L; };
   // échantillonnage d'un intervalle (pas c) -> points [x, y, zSurface]
   const sampleR = (ln, t0, t1) => { const n = Math.max(1, Math.ceil(Math.abs(t1 - t0) / c)), P = []; for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n, x = ln.A[0] + ln.u[0] * t, y = ln.A[1] + ln.u[1] * t; P.push([x, y, Math.max(floor, Math.min(0, zAt(x, y)))]); } return P; }, sample = sampleR;
   // simplification (Douglas-Peucker en 3D, tolérance 0,005 mm)
@@ -699,7 +714,11 @@ function buildRelief(p, tool, shapes, M) {
     for (let k = fw.length - 2; k >= 0; k--) mb.g1(fw[k][0], fw[k][1], fw[k][3], feed); return true; };
   const link = (from, to, zf, zStart, path) => { const L = from ? Math.hypot(to[0] - from[0], to[1] - from[1]) : Infinity;
     if (from && L <= Lmax) { const n = Math.max(1, Math.ceil(L / c)), tol = Math.max(2, Math.ceil(step / c)); let outN = 0; for (let i = 1; i < n && outN <= tol; i++) if (!inB(from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n)) outN++; const ok = outN <= tol; // quelques points hors limite tolérés (bord en biais)
-      if (ok) { for (let i = 1; i <= n; i++) { const x = from[0] + (to[0] - from[0]) * i / n, y = from[1] + (to[1] - from[1]) * i / n; mb.g1(x, y, i === n ? to[2] : zf(x, y), feed); } return; } }
+      if (ok) { for (let i = 1; i <= n; i++) { const x = from[0] + (to[0] - from[0]) * i / n, y = from[1] + (to[1] - from[1]) * i / n; mb.g1(x, y, i === n ? to[2] : zf(x, y), feed); } return; } 
+    /* 1.604 : bouts exacts sur un bord en biais : le trajet direct d'un bout au suivant frôle l'extérieur ; détour par un point un peu à l'intérieur (en coin) plutôt que remonter */
+    if (from && L <= 3 * step) { const inside = (P, Q) => { const m = Math.max(1, Math.ceil(Math.hypot(Q[0] - P[0], Q[1] - P[1]) / c)); for (let i = 1; i < m; i++) if (!inB(P[0] + (Q[0] - P[0]) * i / m, P[1] + (Q[1] - P[1]) * i / m)) return false; return true; }, nx2 = -(to[1] - from[1]) / L, ny2 = (to[0] - from[0]) / L, mx2 = (from[0] + to[0]) / 2, my2 = (from[1] + to[1]) / 2;
+      for (let k = 1; k <= 6; k++) for (const sg of [1, -1]) { const d = k * 0.25 * step, M2 = [mx2 + sg * nx2 * d, my2 + sg * ny2 * d]; if (!inB(M2[0], M2[1]) || !inside(from, M2) || !inside(M2, to)) continue;
+        for (const [P, Q, last] of [[from, M2, false], [M2, to, true]]) { const m = Math.max(1, Math.ceil(Math.hypot(Q[0] - P[0], Q[1] - P[1]) / c)); for (let i = 1; i <= m; i++) { const x = P[0] + (Q[0] - P[0]) * i / m, y = P[1] + (Q[1] - P[1]) * i / m; mb.g1(x, y, last && i === m ? to[2] : zf(x, y), feed); } } return; } } }
     if (zStart !== undefined && zStart < to[2]) zStart = to[2]; // jamais de descente sous le début de la passe (passe remontée sur le relief : trou sinon)
     if (from) { mb.up(M.clearZ); nlift++; } if (rampL > 0 && zStart !== undefined && zStart > to[2] + 1e-6 && path && path.length > 1 && ((rlEnt === 'helix' && helixIn(path, zStart, zf)) || rampIn(path, zStart))) return; mb.approach(to[0], to[1], zStart ?? to[2], plunge); if (zStart !== undefined && zStart !== to[2]) mb.g1(to[0], to[1], to[2], plunge); };
   const zSurf = (x, y) => Math.max(floor, Math.min(0, zAt(x, y)));
