@@ -294,6 +294,9 @@ function segInt(a, b, c, d) {
   const t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
   return (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) ? null : t;
 }
+/* 1.606 : recouvrement de deux segments sur la même droite (à 0,005 mm près) : paramètres (sur a-b) du début et de la fin du recouvrement, ou null */
+function segOverlap(a, b, c, d) { const r = [b[0] - a[0], b[1] - a[1]], L2 = r[0] * r[0] + r[1] * r[1]; if (L2 < 1e-18) return null; const L = Math.sqrt(L2), tol = 0.005, dist = p => Math.abs((p[0] - a[0]) * r[1] - (p[1] - a[1]) * r[0]) / L; if (dist(c) > tol || dist(d) > tol) return null;
+  const tc = ((c[0] - a[0]) * r[0] + (c[1] - a[1]) * r[1]) / L2, td = ((d[0] - a[0]) * r[0] + (d[1] - a[1]) * r[1]) / L2, t0 = Math.max(0, Math.min(tc, td)), t1 = Math.min(1, Math.max(tc, td)); if (t1 < t0 - 1e-9) return null; return t1 - t0 < 1e-9 ? [t0] : [t0, t1]; } /* bout contre bout : un point de contact */
 const bbOf = pts => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } return { x0, y0, x1, y1 }; };
 function intersParams(s, others) {
   const P = s.pts, U = s.map, n = P.length, ns = nseg(s), m = s.closed ? n : n - 1, res = [], bs = bbOf(P);
@@ -306,7 +309,8 @@ function intersParams(s, others) {
       for (let j = 0; j < mq; j++) {
         const c = Q[j], d = Q[(j + 1) % Q.length];
         if (Math.max(c[0], d[0]) < sx0 || Math.min(c[0], d[0]) > sx1 || Math.max(c[1], d[1]) < sy0 || Math.min(c[1], d[1]) > sy1) continue;
-        const t = segInt(a, b, c, d); if (t !== null) res.push(U[i] + ((i + 1 < n ? U[i + 1] : ns) - U[i]) * t);
+        const t = segInt(a, b, c, d), Ui = U[i], Un = (i + 1 < n ? U[i + 1] : ns); if (t !== null) res.push(Ui + (Un - Ui) * t);
+        else { const ov = segOverlap(a, b, c, d); if (ov) for (const tt of ov) res.push(Ui + (Un - Ui) * tt); } /* 1.606 : traits superposés (même droite) : coupure aux deux bouts du recouvrement */
       }
     }
   }

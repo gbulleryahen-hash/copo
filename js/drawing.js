@@ -27,7 +27,7 @@ const HINTS = {
   text: 'Réglez le texte, la police et le placement ci-dessous ; le pointillé montre où le texte sera placé.',
   dogbone: 'Cliquez près d’un coin vif entre deux segments droits : dogbone en diagonale, T-bone le long du côté le plus long',
   chamfer: 'Cliquez près d’un coin vif (entre droites, arcs ou courbes)', fillet: 'Cliquez près d’un coin vif (entre droites, arcs ou courbes)',
-  trim: 'Cliquez sur la portion de vecteur à supprimer entre deux intersections',
+  trim: 'Cliquez sur la portion à supprimer entre deux intersections (traits superposés : l’un puis l’autre) ; glissez pour en supprimer plusieurs ; Maj+clic : supprimer un contour fermé qui ne croise rien',
   cut: 'Cliquez sur un vecteur pour le couper à cet endroit',
   extend: ['Cliquez le trait ouvert à prolonger, puis un croisement (rond) sur son prolongement en pointillés', 'Approchez la souris d’une extrémité pour voir son prolongement et ses croisements ; le trait est prolongé jusqu’au croisement cliqué. Échap : choisir un autre trait.'],
   tabedit: ['Clic sur le parcours : ajouter un pont · clic sur un pont : le retirer · glisser : le déplacer', 'Un pont glissé reste sur le parcours. Échap ou « Terminer » pour finir.'],
@@ -47,6 +47,7 @@ function rightClick() {
   S.sel.clear(); S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } renderSel(); dRefresh(); draw();
 }
 function setTool(t) {
+  if (S.ui.tool === 'trim' && t !== 'trim' && typeof trimJoinNow === 'function') trimJoinNow(); /* 1.606 : option « rejoindre les morceaux » de l'outil Ajuster */
   if (pen.length && t !== 'poly') finishPen(false);
   if (t !== 'text') { textPick = null; S.ui.liveTxt = null; txGhost = null; }
   arcSt = []; dimSt = []; extSt = null; extHov = null; if (t !== 'measure') S.measure = null;
@@ -57,6 +58,7 @@ function setTool(t) {
   if (t === 'polygon') extra = '<label>Côtés ou branches<input type="number" data-k="polyN" step="1" min="3" max="100"></label><label class="chk"><input type="checkbox" data-k="polyStar"> Étoile</label><label>Rayon intérieur (%)<input type="number" data-k="polyInner" step="5" min="5" max="95"></label>';
   if (t === 'chamfer') extra = '<label>Distance (mm)<input data-u="len" type="number" data-k="chamfer" step="0.5" min="0"></label><button data-act="chamferAll">Tous les coins de la sélection</button>';
   if (t === 'fillet') extra = '<label>Rayon (mm)<input data-u="len" type="number" data-k="fillet" step="0.5" min="0"></label><button data-act="filletAll">Tous les coins de la sélection</button>';
+  if (t === 'trim') extra = '<label class="chk" title="En quittant l’outil, les morceaux laissés par l’ajustement dont les bouts se touchent sont réunis en un seul vecteur (fermé s’il fait le tour)"><input type="checkbox" data-k="trimJoin"> Rejoindre les morceaux en quittant l’outil</label>';
   if (t === 'dogbone') extra = '<label>Type<select data-k="dogKind"><option value="dogbone">Dogbone</option><option value="tbone">T-bone</option></select></label><label>Diamètre de la fraise (mm)<input data-u="len" type="number" data-k="dogDia" step="0.1" min="0.1"></label>';
   if (t === 'text') extra = '';
   if (t === 'poly') extra = '<div class="ptnext"><b>Point suivant</b><div class="ptg"><label>X<input data-u="len" type="number" id="ciX" step="0.1"></label><label>Y<input data-u="len" type="number" id="ciY" step="0.1"></label><label>Angle<input type="number" id="ciAng" step="1" title="Angle en degrés depuis le dernier point (0° = vers la droite, 90° = vers le haut)"></label><label>L<input data-u="len" type="number" id="ciLen" step="0.1" min="0" title="Longueur depuis le dernier point"></label><label>dx<input data-u="len" type="number" id="ciDx" step="0.1"></label><label>dy<input data-u="len" type="number" id="ciDy" step="0.1"></label></div><div class="ptb"><button data-act="ciAdd" class="primary" id="ciAddB" disabled>Ajouter</button><button data-act="ciUndo" data-en="Undo">Annuler</button><button data-act="ciClose">Fermer</button><button data-act="ciEnd">Terminer</button></div></div>';

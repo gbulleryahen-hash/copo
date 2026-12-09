@@ -9,6 +9,24 @@ const rotStep = e => { const c = e.ctrlKey || e.metaKey || (typeof ctrlHeld !== 
 let lastPtrType = 'mouse', shiftHeld = false, ctrlHeld = false; window.addEventListener('keydown', e => { if (e.key === 'Control' || e.key === 'Meta') ctrlHeld = true; }, true); window.addEventListener('keyup', e => { if (e.key === 'Control' || e.key === 'Meta') ctrlHeld = false; }, true); window.addEventListener('blur', () => { ctrlHeld = false; }); window.addEventListener('keydown', e => { if (e.key === 'Shift') shiftHeld = true; }, true); window.addEventListener('keyup', e => { if (e.key === 'Shift') shiftHeld = false; }, true); window.addEventListener('blur', () => { shiftHeld = false; }); const downHist = [];
 const evPt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const restCursor = () => S.ui.tool === 'pan' ? 'grab' : (S.ui.tool === 'select' || S.ui.tool === 'nodes') ? 'default' : 'crosshair';
+/* 1.606 : Ajuster (issue 66, comme la « Section interactive des tracés » d'Aspire) : un clic supprime la portion entre deux intersections, traits superposés compris
+   (on supprime l'un puis l'autre) ; glisser supprime chaque portion survolée ; Maj+clic supprime un contour fermé qui ne croise rien ; option : rejoindre les morceaux en quittant l'outil */
+let trimDrag = null; const trimMade = new Set();
+function trimAt(p, quiet, shift) { const s = hitEdge(p, 8); if (!s) { if (!quiet) toast(tr('Cliquez sur un vecteur.')); return false; }
+  const others = S.shapes.filter(o => o !== s && shown(o));
+  if (s.closed && !intersParams(s, others).length) { if (!shift) { if (!quiet) toast(tr('Ce contour fermé ne croise rien : Maj+clic pour le supprimer.')); return false; } replaceShape(s, []); hoverEdge = null; renderSel(); draw(); return true; }
+  const pieces = trimPieces(s, others, p);
+  if (pieces === null) { if (!quiet) toast(tr('Il faut au moins deux intersections pour ajuster un contour fermé.')); return false; }
+  const made = replaceShape(s, pieces.map(n => ({ nodes: n, closed: false }))); (made || []).forEach(m => trimMade.add(m.id)); trimMade.delete(s.id); hoverEdge = null; renderSel(); draw(); return true; }
+/* rejoindre les morceaux laissés par Ajuster (bouts qui se touchent à 0,01 mm près), en quittant l'outil si l'option est cochée */
+function trimJoinNow() { const ids = new Set([...trimMade].filter(id => S.shapes.some(x => x.id === id))); trimMade.clear(); if (!ids.size || !S.ui.trimJoin) return 0;
+  const open = S.shapes.filter(x => !x.closed && x.nodes.length > 1 && shown(x) && editable(x)), tol = 0.01, E = x => [[x.nodes[0].x, x.nodes[0].y], [x.nodes[x.nodes.length - 1].x, x.nodes[x.nodes.length - 1].y]], par = open.map((_, i) => i), f = i => par[i] === i ? i : (par[i] = f(par[i]));
+  for (let a = 0; a < open.length; a++) for (let b = a + 1; b < open.length; b++) { if (open[a].layer !== open[b].layer) continue; const A = E(open[a]), B = E(open[b]); if (A.some(u => B.some(v => Math.hypot(u[0] - v[0], u[1] - v[1]) <= tol))) par[f(a)] = f(b); }
+  const G = new Map(); open.forEach((x, i) => { const r = f(i); if (!G.has(r)) G.set(r, []); G.get(r).push(x); }); let n = 0;
+  for (const g of G.values()) { if (g.length < 2 || !g.some(x => ids.has(x.id))) continue; const r = joinNodes(g.map(x => x.nodes), tol, 'line'), gid = new Set(g.map(x => x.id)), at = S.shapes.indexOf(g[0]);
+    const ns = refresh({ id: uid(), nodes: r.nodes, closed: r.closed, layer: g[0].layer, g: g[0].g }); if (ns.pts.length < 2) continue; S.shapes = S.shapes.filter(x => !gid.has(x.id)); S.shapes.splice(Math.min(at, S.shapes.length), 0, ns);
+    for (const tp of S.tps) if (tp.shapeIds.some(id => gid.has(id))) tp.shapeIds = [...tp.shapeIds.filter(id => !gid.has(id)), ns.id]; gid.forEach(id => S.sel.delete(id)); n++; }
+  if (n) { commit(); toast(trf('{n} vecteur(s) rejoint(s) après l’ajustement.', { n })); } return n; }
 cv.addEventListener('pointerdown', e => {
   cv.focus({ preventScroll: true }); cv.setPointerCapture(e.pointerId); const [X, Y] = evPt(e); pointers.set(e.pointerId, [X, Y]); lastPtrType = e.pointerType;
   if (e.button === 0) { downHist.push({ xf: xfOn(), key: selKey(), tool: S.ui.tool }); if (downHist.length > 3) downHist.shift(); }
@@ -95,10 +113,7 @@ cv.addEventListener('pointerdown', e => {
     else {
     if (!applyCorner(c.s, c.i, t, v, 0.999)) { toast(t === 'fillet' ? 'Rayon trop grand pour ce coin : réduisez-le.' : 'Distance trop grande pour ce coin : réduisez-la.'); return; } hoverCorner = null; commit(); }
   } else if (t === 'trim') {
-    const s = hitEdge(p, 8); if (!s) { toast('Cliquez sur un vecteur.'); return; }
-    const pieces = trimPieces(s, S.shapes.filter(o => o !== s && shown(o)), p);
-    if (pieces === null) { toast('Il faut au moins deux intersections pour ajuster un contour fermé.'); return; }
-    replaceShape(s, pieces.map(n => ({ nodes: n, closed: false }))); hoverEdge = null; renderSel(); commit();
+    trimDrag = { n: trimAt(p, false, e.shiftKey) ? 1 : 0 }; /* 1.606 : glisser sur d'autres portions les supprime aussi (une seule annulation pour le geste) */
   } else if (t === 'extend') { extClick(p); return;
   } else if (t === 'cut') {
     const s = hitEdge(p, 8); if (!s) { toast('Cliquez sur un vecteur.'); return; }
@@ -200,14 +215,14 @@ cv.addEventListener('pointermove', e => {
     draw(); return;
   }
   if (t === 'chamfer' || t === 'fillet' || t === 'dogbone') { hoverCorner = findCorner(p) || (t !== 'dogbone' ? findJunction(p) : null); draw(); }
-  if (t === 'trim') { const s = hitEdge(p, 8); hoverEdge = s ? edgePortion(s, p) : null; draw(); }
+  if (t === 'trim') { if (trimDrag && (e.buttons & 1)) { if (trimAt(p, true, e.shiftKey)) trimDrag.n++; return; } const s = hitEdge(p, 8); hoverEdge = s ? edgePortion(s, p) : null; draw(); }
   if (t === 'extend') extHover(p);
   if (t === 'select' && !spaceDown) cv.style.cursor = (relSwHandleAt(X, Y) ? 'grab' : '') || xfCursor(X, Y) || imgCursor(X, Y) || 'default';
   cenHint = []; if (snapMark) { snapMark = null; draw(); }
   setCoords(p);
 });
 function endPointer(e) {
-  pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null;
+  pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (trimDrag) { if (trimDrag.n) commit(); trimDrag = null; }
   const D = drag; drag = null; if (!D) return;
   const [X, Y] = evPt(e);
   if (D.mode === 'pan') cv.style.cursor = restCursor();

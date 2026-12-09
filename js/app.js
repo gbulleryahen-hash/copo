@@ -56,7 +56,7 @@ const S = {
   machine: { ...MACH_DEF },
   ui: {
     tool: 'select', chamfer: 3, fillet: 5, offDist: 3, offSide: 'out', offSharp: true, offDel: false, text: 'COPO', textH: 30, textOff: 0, showTP: true, showCut: true, showOver: true, showEnds: true, snapGrid: true, gridStep: 1, snapVert: true, snapEnd: true, snapMid: true, snapInt: true, snapCen: true, snapTan: true, snapOn: true, textMode: 'line', textSide: 'up', textSpace: 0,
-    rectCorner: 'none', rectR: 5, polyN: 6, slotMode: 'cc', polyStar: false, polyInner: 50, joinTol: 0.5, joinMode: 'line', fitType: 'arc', fitTol: 0.1, fitCorner: true, fitAng: 60, fitRepl: true, dsec: null, alignRef: 'sel', distGap: 10, dogKind: 'dogbone', dogDia: 6,
+    rectCorner: 'none', rectR: 5, polyN: 6, slotMode: 'cc', polyStar: false, polyInner: 50, joinTol: 0.5, joinMode: 'line', trimJoin: false, fitType: 'arc', fitTol: 0.1, fitCorner: true, fitAng: 60, fitRepl: true, dsec: null, alignRef: 'sel', distGap: 10, dogKind: 'dogbone', dogDia: 6,
     selAnchor: 'bl', arrMode: 'grid', arrNx: 3, arrNy: 2, arrGx: 10, arrGy: 10, arrN: 6, arrAng: 360, arrCx: 150, arrCy: 100, arrRot: true, arrPN: 5, arrPOff: 0, arrPFit: true, arrPGap: 20, arrPRot: true, arrPKeep: false, nestN: 1, nestGap: 8, nestMargin: 10, nestRot: '90', nestQ: 'normal', nestTp: true,
   },
   view: { s: 2, ox: 0, oy: 0 },
