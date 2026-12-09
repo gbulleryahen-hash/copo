@@ -209,7 +209,7 @@ function makeSim(stock, tps, tools, rapid, target) {
   const segs = [], cum = [], kern = new Map(), thr = [], hold = new Map(); let T = 0;
   for (const tp of tps) {
     const tool = tools.find(x => x.id === tp.toolId); if (!tool || !tp.moves) continue;
-    if (!kern.has(tool.id)) kern.set(tool.id, toolKernel(tool, cx, cy, -0.03)); /* 1.609 (issue 65) : 0,03 mm de plus : deux coupes qui se touchent pile sur un trait (bord de poche contre profil) ne laissent plus de tranche d'épaisseur nulle dans la simulation */
+    if (!kern.has(tool.id)) kern.set(tool.id, toolKernel(tool, cx, cy, -(0.5 * Math.max(cx, cy) + 0.01))); /* 1.610 : chaque tampon est posé sur la maille la plus proche (jusqu'à une demi-maille d'écart) : l'empreinte est élargie d'une demi-maille pour que deux coupes jointives se rejoignent toujours ; 1.609 (issue 65) : deux coupes qui se touchent pile sur un trait (bord de poche contre profil) ne laissent plus de tranche d'épaisseur nulle dans la simulation */
     if (!hold.has(tool.id)) hold.set(tool.id, simHolder(tool)); const K = kern.get(tool.id), C = hold.get(tool.id), face = tp.face === 2 ? 2 : 1; let p = null;
     for (const m of (tp.dmoves || tp.moves)) {
       if (m.g === 4) { T += (m.p || 0) / 60; continue; }
