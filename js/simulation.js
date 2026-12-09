@@ -418,7 +418,7 @@ precision highp float; in vec3 vC; in float vT; in float vL; in float vR; out ve
 void main(){ if (vT > uNow) discard; if (vR > 0.5) { if (fract(vL / 3.0) > 0.5) discard; o = vec4(mix(vC, vec3(0.6), 0.45), 1.0); } else o = vec4(vC, 1.0); }`;
 // trajectoires 3D : une paire de sommets par segment (position, couleur, temps, longueur cumulée, rapide)
 function v3BuildPaths() {
-  const gl = V3.gl, S3 = V3.S3, one = $('#v3One').checked && S.activeTp, col = { profile: hex3(tok('--pf')), pocket: hex3(tok('--pk')), vcarve: hex3(tok('--vc')), drill: hex3(tok('--dr')), thread: hex3(tok('--th')), relief: hex3(tok('--rl')) };
+  const gl = V3.gl, S3 = V3.S3, one = $('#v3One').checked && S.activeTp, col = { profile: hex3(tok('--pf')), pocket: hex3(tok('--pk')), vcarve: hex3(tok('--vc')), drill: hex3(tok('--dr')), thread: hex3(tok('--th')), chamfer: hex3(tok('--ch')), relief: hex3(tok('--rl')) };
   /* sommets écrits directement dans un tableau de nombres (mêmes valeurs, même ordre qu'avant ; beaucoup plus rapide pour les gros parcours) */
   let vb = new Float32Array(Math.max(1024, S3.segs.length * 18 + 18)), nv = 0; let L = 0, last = null;
   const grow = k => { if (nv + k > vb.length) { const o = vb; vb = new Float32Array(Math.max(o.length * 2, nv + k)); vb.set(o); } };
@@ -737,7 +737,7 @@ function sheetSvg2D(face, tps) {
   shapes.forEach(s => s.pts.forEach(q => all.push(P(q))));
   let x0 = Math.min(...all.map(q => q[0])), x1 = Math.max(...all.map(q => q[0])), y0 = Math.min(...all.map(q => q[1])), y1 = Math.max(...all.map(q => q[1]));
   const sz = Math.max(x1 - x0, y1 - y0), pad = sz * 0.1, fs = sz * 0.042, X = x => (x - x0 + pad), Y = y => (y1 - y + pad), Wv = x1 - x0 + 2 * pad, Hv = y1 - y0 + 2 * pad;
-  const col = { profile: tok('--pf'), pocket: tok('--pk'), vcarve: tok('--vc'), drill: tok('--dr'), thread: tok('--th'), relief: tok('--rl') };
+  const col = { profile: tok('--pf'), pocket: tok('--pk'), vcarve: tok('--vc'), drill: tok('--dr'), thread: tok('--th'), chamfer: tok('--ch'), relief: tok('--rl') };
   const poly = (pts, closed) => pts.length ? 'M' + pts.map(q => X(q[0]).toFixed(2) + ' ' + Y(q[1]).toFixed(2)).join('L') + (closed ? 'Z' : '') : '';
   let g = '<rect x="' + X(0) + '" y="' + Y(st.h) + '" width="' + st.w + '" height="' + st.h + '" fill="#f4eee2" stroke="#a8977a" stroke-width="1.2" vector-effect="non-scaling-stroke"/>';
   for (const tp of tps.filter(t => (t.face === 2) === f2)) {
@@ -784,7 +784,7 @@ function sheetData() {
     if (!order.length || order[order.length - 1].tool.id !== tool.id || order[order.length - 1].face !== (tp.face === 2 ? 2 : 1)) order.push({ tool, face: tp.face === 2 ? 2 : 1, names: [tp.name] }); else order[order.length - 1].names.push(tp.name);
     if (-zl > st.t + 1e-6) warns.push(trf('« {n} » traverse le brut de {d} mm : l’outil entamera la table. Posez une planche martyr.', { n: tp.name, d: fn(-zl - st.t, 2) }));
     if (tp.type === 'profile' && p.side !== 'on' && -zl >= st.t - 1e-6 && !p.tabs) warns.push(trf('« {n} » détoure sans ponts d’attache : la pièce peut bouger en fin de coupe. Ajoutez des ponts ou bridez la pièce.', { n: tp.name }));
-    if (pass > (+tool.dia || 0) * 1.5 && tp.type !== 'vcarve' && tp.type !== 'drill' && tp.type !== 'thread' && !(tp.type === 'relief' && p.rlOp === 'finish')) warns.push(trf('« {n} » : risque de casser la fraise, la profondeur de passe ({d} mm) dépasse 1,5 fois son diamètre. Réduisez la profondeur de passe.', { n: tp.name, d: fn(pass, 2) }));
+    if (pass > (+tool.dia || 0) * 1.5 && tp.type !== 'vcarve' && tp.type !== 'drill' && tp.type !== 'thread' && tp.type !== 'chamfer' && !(tp.type === 'relief' && p.rlOp === 'finish')) warns.push(trf('« {n} » : risque de casser la fraise, la profondeur de passe ({d} mm) dépasse 1,5 fois son diamètre. Réduisez la profondeur de passe.', { n: tp.name, d: fn(pass, 2) }));
   });
   if (isFinite(ex.x0) && (ex.x0 < -ox - 1e-3 || ex.y0 < -oy - 1e-3 || ex.x1 > st.w - ox + 1e-3 || ex.y1 > st.h - oy + 1e-3)) warns.push(tr('Une partie de l’usinage sort du brut : l’outil peut toucher les brides. Vérifiez les dimensions et le bridage.'));
   const hidden = S.tps.filter(t => !t.visible).length, errs = S.tps.filter(t => t.visible && t.err).length;

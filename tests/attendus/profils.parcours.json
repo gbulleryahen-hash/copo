@@ -100,5 +100,39 @@
    0
   ],
   "empreinte": "ce60af66"
+ },
+ {
+  "nom": "Chanfrein du bord de la pièce",
+  "type": "chamfer",
+  "erreur": "",
+  "resume": "chanfrein 2,00 mm · pointe à 2,50 mm",
+  "mouvements": 25,
+  "longueur": 346,
+  "encombrement": [
+   19.5,
+   19.5,
+   -2.5,
+   120.5,
+   90.5,
+   0
+  ],
+  "empreinte": "5c120d13"
+ },
+ {
+  "nom": "Chanfrein d’un trou",
+  "type": "chamfer",
+  "erreur": "",
+  "resume": "chanfrein 1,50 mm · pointe à 1,80 mm",
+  "mouvements": 953,
+  "longueur": 220,
+  "encombrement": [
+   165.3,
+   20.3,
+   -1.8,
+   234.7,
+   89.7,
+   0
+  ],
+  "empreinte": "dc91b4b4"
  }
 ]

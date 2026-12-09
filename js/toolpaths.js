@@ -25,6 +25,20 @@ function cornerRelief(loop, d, R, mode, cnt) {
    Anciens fichiers (une seule « surépaisseur ») : négative ou « ne pas enlever » → surcote ; positive → écart de dernière passe. */
 function allowNorm(p) { if (!p || p.surc !== undefined) return p; const a = +p.allow || 0; if (a < 0 || p.finish === 'none') { p.surc = a; p.allow = 0; p.finish = 'none'; } else { p.surc = 0; if (a <= 0) p.finish = 'none'; } return p; }
 function allowOf(p) { const q = allowNorm({ surc: p.surc, allow: p.allow, finish: p.finish }); return { surc: +q.surc || 0, fin: q.finish === 'none' ? 0 : Math.max(0, +q.allow || 0) }; }
+/* 1.615 : chanfrein à la fraise en V. Largeur W (sur le dessus) et dégagement G de la pointe sous le bas du chanfrein.
+   Profondeur de la pointe = W / tan(α/2) + G ; l'axe de la fraise passe à r(G) du bord (rayon du cône à la hauteur G), côté extérieur
+   de la pièce ou dans le trou : le cône touche le bord au bas du chanfrein et coupe W sur le dessus. Calcul par le profil. */
+const CH_TOOLS = ['v', 'engrave', 'taper', 'engball'];
+function chamferGeom(p, tool) { const g = coneGeom(tool), W = Math.max(0, +p.chW || 0), G = Math.max(0, +p.chClr || 0), C = W / g.th, R = g.r(G); return { g, W, G, C, D: C + G, R, maxW: Math.max(0, g.R0 - R) }; }
+function buildChamfer(p, tool, shapes, M) {
+  if (!tool || !CH_TOOLS.includes(tool.type)) throw new Error('Choisissez une fraise en V pour le chanfrein.');
+  const K = chamferGeom(p, tool); if (!(K.W > 0)) throw new Error('Indiquez la largeur du chanfrein.');
+  const cl = shapes.filter(s => s.closed); if (!cl.length) throw new Error('Le chanfrein demande des vecteurs fermés.');
+  const warns = []; if (K.W > K.maxW + 1e-6) warns.push(trf('Fraise trop petite pour ce chanfrein : avec ce dégagement, elle coupe au plus {m} mm de large. Prenez une fraise en V plus grosse, ou réduisez le dégagement.', { m: K.maxW.toFixed(2).replace('.', ',') }));
+  if (shapes.length > cl.length) warns.push('Les vecteurs ouverts sont ignorés par ce parcours.');
+  const r = buildProfile({ ...p, side: p.chSide === 'in' ? 'in' : 'out', depth: K.D, surc: K.R - tool.dia / 2, allow: 0, finish: 'none', coneW: false, tabs: false, npass: 1, zFin: false, entry: 'plunge', proj: false }, tool, cl, M);
+  return { ...r, warns: warns.concat(r.warns || []), tabs: [], info: trf('chanfrein {w} mm · pointe à {d} mm', { w: K.W.toFixed(2).replace('.', ','), d: K.D.toFixed(2).replace('.', ',') }) };
+}
 function buildProfile(p, tool, shapes, M) {
   /* fraise conique (option) : décalage de la demi-largeur de coupe à la profondeur, et non du rayon de la queue (isolation de circuit, chanfrein) */
   const AL = allowOf(p), coneW = !!p.coneW && tool.type === 'v' && p.side !== 'on', R = Math.max(1e-3, (coneW ? coneGeom(tool).r(Math.max(0, +p.depth || 0)) : tool.dia / 2) + (p.side === 'on' ? 0 : AL.surc)), allow = p.side === 'on' ? 0 : AL.fin, o = commonOpts(p, tool), warns = []; /* surépaisseur négative : la fraise passe plus près, comme une fraise plus petite (fraise réaffûtée) */

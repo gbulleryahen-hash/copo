@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/machine.css?v=1.614">
-<link rel="stylesheet" href="css/copo.css?v=1.614">
+<link rel="stylesheet" href="css/machine.css?v=1.615">
+<link rel="stylesheet" href="css/copo.css?v=1.615">
 <script>/* Compteur de visites GoatCounter (sans cookie), seulement sur copo-cnc.fr */
 if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('script'); gcs.async = true; gcs.src = 'https://gc.zgo.at/count.js'; gcs.setAttribute('data-goatcounter', 'https://copo-cnc.goatcounter.com/count'); document.head.appendChild(gcs); }</script>
 </head>
@@ -555,8 +555,8 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
       <div class="pane" data-pane="parcours" hidden>
         <div class="peekrow"><button type="button" class="setx" data-act="tpCancel" title="Fermer (ou clic droit dans le dessin)" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <section class="blk"><h3>Nouveau parcours</h3>
-          <div class="seg ico tpnew" id="tpNew"><button data-newtp="profile">Profil</button><button data-newtp="pocket">Poche</button><button data-newtp="vcarve">V-carve</button><button data-newtp="drill">Perçage</button><button data-newtp="thread">Filetage</button><button data-newtp="relief">Relief</button></div>
-          <p class="hint">Sélectionnez les vecteurs dans la vue 2D, puis choisissez l'opération : ses réglages s'affichent dans ce panneau.</p>
+          <div class="seg ico tpnew" id="tpNew"><button data-newtp="profile">Profil</button><button data-newtp="pocket">Poche</button><button data-newtp="vcarve">V-carve</button><button data-newtp="drill">Perçage</button><button data-newtp="thread">Filetage</button><button data-newtp="chamfer">Chanfrein</button><button data-newtp="relief">Relief</button></div>
+          <p class="hint">Sélectionnez les vecteurs dans la vue 2D, puis choisissez l'opération : ses réglages s'affichent dans ce panneau. Survolez une opération pour voir à quoi elle sert.</p>
         </section>
         <section class="blk"><h3>Outils</h3>
           <button type="button" class="libcard" data-act="libOpen"><span class="lc-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h4v5l-2 2-2-2z"/><path d="M9 10v11"/><path d="M15 3h3v9l-1.5 3-1.5-3z"/><path d="M16.5 15v6"/></svg></span><span class="lc-t"><b>Bibliothèque d’outils</b><small id="libCardSub"></small></span><span class="lc-go" aria-hidden="true">›</span></button>
@@ -785,7 +785,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.614</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.615</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -821,13 +821,21 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
   <div class="fwin-head"><span class="grip" aria-hidden="true"></span><b id="tpFormTitle">Nouveau parcours</b><button class="iconbtn fwin-x" data-act="tpCancel" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <section class="fwin-body" id="tpForm">
           <p class="tptype" id="tpTypeLine"></p>
-          <div class="seg" data-f="type"><button value="profile">Profil</button><button value="pocket">Poche</button><button value="vcarve">V-carve</button><button value="drill">Perçage</button><button value="thread">Filetage</button><button value="relief">Relief</button></div>
+          <div class="seg" data-f="type"><button value="profile">Profil</button><button value="pocket">Poche</button><button value="vcarve">V-carve</button><button value="drill">Perçage</button><button value="thread">Filetage</button><button value="chamfer">Chanfrein</button><button value="relief">Relief</button></div>
           <div class="g2">
             <label>Nom<input type="text" data-f="name" placeholder="automatique"></label>
             <label>Face<select data-f="face"><option value="auto">Selon le calque</option><option value="1">Face 1 (dessus)</option><option value="2">Face 2 (dessous)</option></select></label>
             <label>Outil<button type="button" class="toolpick" id="fToolBtn" data-act="tpToolPick"><span id="fToolName"></span><small>Changer…</small></button></label>
           </div>
           <div class="seg" data-f="side" data-show="profile"><button value="out">Extérieur / droite</button><button value="in">Intérieur / gauche</button><button value="on">Sur la ligne</button></div>
+          <div data-show="chamfer"><div class="seg" data-f="chSide"><button value="out">Bord de la pièce</button><button value="in">Bord d’un trou</button></div></div>
+          <div class="figrow fdepth" data-show="chamfer"><span class="ill" data-ill="chamfer"></span><div class="ipf">
+            <label title="Début de l’usinage : 0 = dessus du brut, positive = dessous, négative = au-dessus">Prof. départ (D) (mm)<input data-u="len" type="number" data-f="vstart" step="0.1" placeholder="0"></label>
+            <label title="Largeur du chanfrein, mesurée sur le dessus de la pièce">Largeur du chanfrein (W) (mm)<input data-u="len" type="number" data-f="chW" step="0.1" min="0.1"></label>
+            <label title="La pointe de la fraise descend de cette valeur sous le bas du chanfrein : la face chanfreinée sort nette, sans marche en bas">Dégagement de la pointe (G) (mm)<input data-u="len" type="number" data-f="chClr" step="0.1" min="0"></label>
+            <label>Profondeur de passe (mm)<input data-u="len" type="number" data-f="pass" step="0.1" min="0.05" placeholder="celle de l'outil"></label>
+          </div></div>
+          <p class="hint" data-show="chamfer" id="chInfo"></p>
           <label data-show="profile" id="openSideRow">Lignes ouvertes<select data-f="openSide"><option value="on">Sur la ligne</option><option value="left">À gauche du tracé</option><option value="right">À droite du tracé</option></select></label>
           <div class="figrow fdepth" data-show="profile pocket vcarve drill thread"><span class="ill" data-ill="depth"></span><div class="ipf">
             <label title="Début de l’usinage : 0 = dessus du brut, positive = dessous, négative = au-dessus">Prof. départ (D) (mm)<input data-u="len" type="number" data-f="vstart" step="0.1" placeholder="0"></label>
@@ -887,7 +895,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
             </div>
             <p class="hint" id="thInfo"></p>
           </div>
-          <div class="figrow" data-show="profile pocket vcarve"><span class="ill" data-ill="dir"></span><div class="g2">
+          <div class="figrow" data-show="profile pocket vcarve chamfer"><span class="ill" data-ill="dir"></span><div class="g2">
             <label>Sens de coupe<select data-f="dir"><option value="climb">Avalant</option><option value="conv">Opposition</option></select></label>
           </div></div>
           <details class="tpadv" id="tpAdv" data-show="profile pocket vcarve drill"><summary>Options avancées</summary><div class="tpadv-b">
@@ -1244,28 +1252,28 @@ if (!window.d3) document.write('<script src="https://cdn.jsdelivr.net/npm/d3-del
 window.COPO_LANGS = [
   { k: 'fr', name: 'Français', short: 'FR', ok: 'Interface en français.' },
   { k: 'en', name: 'English', short: 'EN', ok: 'Interface in English.' },
-  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.614', html: 'zh-CN', plur: false },
+  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.615', html: 'zh-CN', plur: false },
 ];
 window.LDICT = {}; window.COPO_LANG = (k, d) => { LDICT[k] = d; };
 (() => { let v = null; try { v = localStorage.getItem('copo.lang'); } catch (e) { } const nav = (navigator.language || '').toLowerCase();
   const L = COPO_LANGS.find(l => l.k === v) || COPO_LANGS.find(l => nav.startsWith(l.k)); if (L && L.file) document.write('<script src="' + L.file + '"><\/script>'); })();
 </script>
-<script src="lang/en.js?v=1.614"></script>
-<script src="js/core.js?v=1.614"></script>
-<script src="js/geometry.js?v=1.614"></script>
-<script src="js/toolpaths.js?v=1.614"></script>
-<script src="js/gcode.js?v=1.614"></script>
-<script src="js/shapes.js?v=1.614"></script>
-<script src="js/app.js?v=1.614"></script>
-<script src="js/drawing.js?v=1.614"></script>
-<script src="js/pcb.js?v=1.614"></script>
-<script src="js/ui.js?v=1.614"></script>
-<script src="js/gadgets.js?v=1.614"></script>
-<script src="js/panels.js?v=1.614"></script>
-<script src="js/simulation.js?v=1.614"></script>
-<script src="js/relief.js?v=1.614"></script>
-<script src="js/startup.js?v=1.614"></script>
-<script src="js/machine.js?v=1.614"></script>
+<script src="lang/en.js?v=1.615"></script>
+<script src="js/core.js?v=1.615"></script>
+<script src="js/geometry.js?v=1.615"></script>
+<script src="js/toolpaths.js?v=1.615"></script>
+<script src="js/gcode.js?v=1.615"></script>
+<script src="js/shapes.js?v=1.615"></script>
+<script src="js/app.js?v=1.615"></script>
+<script src="js/drawing.js?v=1.615"></script>
+<script src="js/pcb.js?v=1.615"></script>
+<script src="js/ui.js?v=1.615"></script>
+<script src="js/gadgets.js?v=1.615"></script>
+<script src="js/panels.js?v=1.615"></script>
+<script src="js/simulation.js?v=1.615"></script>
+<script src="js/relief.js?v=1.615"></script>
+<script src="js/startup.js?v=1.615"></script>
+<script src="js/machine.js?v=1.615"></script>
 
 </body>
 </html>

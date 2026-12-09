@@ -1443,6 +1443,7 @@ const ICO = {
   type_vcarve: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7.6 3H16.4L12 15Z\" fill=\"var(--vc)\"/><path d=\"M2 7.2H7L12 21L17 7.2H22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/></svg>",
   type_drill: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"7.4\" fill=\"none\" stroke=\"var(--dr)\" stroke-width=\"1.5\"/><path d=\"M12 2.5V7.6M12 16.4V21.5M2.5 12H7.6M16.4 12H21.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><circle cx=\"12\" cy=\"12\" r=\"1.9\" fill=\"currentColor\"/></svg>",
   type_relief: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 16.4A9 9.6 0 0 1 21 16.4Z\" fill=\"var(--rl)\"/><ellipse cx=\"12\" cy=\"16.4\" rx=\"9\" ry=\"2.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/></svg>",
+  type_chamfer: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.5 21.5V9.5H10.5L17.5 16.5V21.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M10.5 9.5L17.5 16.5\" fill=\"none\" stroke=\"var(--ch)\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M13.2 2.5H22.2L17.7 9.2Z\" fill=\"var(--ch)\"/></svg>",
   type_thread: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 3V19.4L12 21.6L15 19.4V3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M7 9L17 5.6M7 13.6L17 10.2M7 18.2L17 14.8\" fill=\"none\" stroke=\"var(--th)\" stroke-width=\"2.3\" stroke-linecap=\"round\"/></svg>",
   side_out: SVG24('<rect class="sm" x="8" y="8" width="8" height="8"/><rect class="sp" x="4" y="4" width="16" height="16" rx="4"/>'),
   side_in: SVG24('<rect class="sm" x="4" y="4" width="16" height="16"/><rect class="sp" x="8" y="8" width="8" height="8" rx="1"/>'),
@@ -1507,6 +1508,13 @@ const FIG = {
     [24, 36, 48, 60].forEach(y => f.dash(+(xl(y) + 2).toFixed(1), y, +(xr(y) - 2).toFixed(1)));
     f.ln(84 + G, 8, 116, 8).ln(84 + G, 24, 116, 24).ln((open ? 45 : 52) + G, 70, 116, 70).dv(112, 8, 24).dv(112, 24, 70).tx(124, 21, 'D').tx(124, 52, 'C');
     f.ln(+(xr(36) + G).toFixed(1), 36, 96, 36).ln(+(xr(48) + G).toFixed(1), 48, 96, 48).dv(92, 36, 48).tx(102, 47, 'P');
+    return f.svg();
+  },
+  chamfer() { // 1.615 : chanfrein à la fraise en V : largeur W sur le dessus, dégagement G de la pointe sous le bas du chanfrein
+    const G = 4, f = FB(132, 96).poly('M8 30H66L86 50V92H8Z', FGC.mat);
+    f.raw('<g opacity=".55"><path d="M74 4H118V26H74Z" fill="' + FGC.tool + '" stroke="' + FGC.out + '" stroke-width="1.2"/><path d="M62 26H130L96 60Z" fill="' + FGC.tool + '" stroke="' + FGC.out + '" stroke-width="1.2"/></g>').path('M66 30L86 50');
+    f.ln(66, 30 + G, 66, 76).ln(86, 50 + G, 86, 76).dh(72, 66, 86).tx(76, 89, 'W');
+    f.ln(100, 60, 126, 60).ln(108, 50, 126, 50).dv(122, 50, 60).tx(122, 76, 'G');
     return f.svg();
   },
   drill(peck) { // perçage : départ D, longueur percée C (la pointe dépasse)
@@ -1714,7 +1722,8 @@ const ILL = {
     if (F.strategy === 'raster') { let d = 'M10 9'; for (let k = 0; k < 6; k++) { const y = 9 + k * 5.2; d += (k ? 'L' + (k % 2 ? 54 : 10) + ' ' + y.toFixed(1) : '') + 'L' + (k % 2 ? 10 : 54) + ' ' + y.toFixed(1); } return SVG64('<rect class="sh" x="5" y="4" width="54" height="36"/><path class="ac" d="' + d + '"/>' + ARW(32, 9, climb ? 0 : Math.PI) + '<circle class="tc" cx="54" cy="9" r="4"/>'); }
     return SVG64('<rect class="sh" x="5" y="4" width="54" height="36"/><rect class="ac" x="9.5" y="8.5" width="45" height="27" rx="1.5"/><rect class="ac" x="16" y="15" width="32" height="14"/><path class="ac" d="M22.5 21.5h19"/>' + ARW(32, 8.5, climb ? 0 : Math.PI) + '<circle class="tc" cx="9.5" cy="8.5" r="4"/>');
   },
-  dir(F) { return F.type === 'profile' ? FIG.dir(F) : F.type === 'pocket' ? FIG.dir({ ...F, side: 'in' }) : ''; },
+  chamfer(F) { return FIG.chamfer(); },
+  dir(F) { return F.type === 'chamfer' ? FIG.dir({ ...F, side: F.chSide === 'in' ? 'in' : 'out' }) : F.type === 'profile' ? FIG.dir(F) : F.type === 'pocket' ? FIG.dir({ ...F, side: 'in' }) : ''; },
   entry(F) { return FIG.entry(F); },
   tabs() { return FIG.tabs(); },
   stock() { return FIG.stock(); },
@@ -2207,7 +2216,27 @@ function tpNew(type) {
   if (type === 'thread') { const t = S.tools.find(t => t.type === 'thread'); if (t) f.toolId = t.id; f.depth = 10; }
   if (type === 'relief') { const fl = relToolDef(false); if (fl) f.toolId = fl.id; }
   if (type === 'vcarve') { f.depth = 0; const v = S.tools.find(t => t.type === 'v'); if (v) f.toolId = v.id; }
+  if (type === 'chamfer') { const v = S.tools.find(t => t.type === 'v') || S.tools.find(t => CH_TOOLS.includes(t.type)); if (v) f.toolId = v.id; }
   if (type === 'profile' && S.tpRels.size) { const d = tpRelDepth(S.tpRels); if (d) f.depth = d; }
   S.form = f; renderForm(); renderTpList(); draw(); fwOpen('tpWin');
 }
+/* 1.615 : fiche de chaque opération (survol des boutons « Nouveau parcours ») : schéma, à quoi elle sert, ce qu'il faut, fraise conseillée, mode d'emploi, astuce. Textes en français, traduits par l'observateur de la page. */
+const TPINFO = {
+  profile: { n: 'Profil', fig: () => FIG.profDepth(), d: 'Découpe ou contourne les vecteurs : à l’extérieur pour garder la pièce, à l’intérieur pour évider, ou sur la ligne.', need: 'Vecteurs fermés ou ouverts.', tool: 'Fraise droite ; fraise en V pour graver sur la ligne.', how: 'Sélectionnez les vecteurs, choisissez le côté et la profondeur, et des ponts d’attache pour détourer.', tip: 'Détourez en dernier : la pièce reste tenue pendant les autres usinages.' },
+  pocket: { n: 'Poche', fig: () => FIG.strat('rings'), d: 'Vide l’intérieur des formes fermées jusqu’à la profondeur choisie, en spirale ou en lignes parallèles.', need: 'Vecteurs fermés ; une forme dans une autre fait un îlot.', tool: 'Fraise droite.', how: 'Sélectionnez les formes, choisissez la stratégie, la profondeur et le pas latéral.', tip: 'Videz à la grosse fraise, puis reprenez les coins à la petite : bien plus rapide.' },
+  vcarve: { n: 'V-carve', fig: () => FIG.vDepth(true), d: 'Grave en V : la profondeur suit la largeur du tracé, pour des lettres et des motifs aux angles vifs.', need: 'Vecteurs fermés (lettres, motifs).', tool: 'Fraise en V (60° ou 90°).', how: 'Sélectionnez les formes, choisissez la fraise en V et, au besoin, une profondeur maximale.', tip: 'Avec une profondeur maximale, ajoutez une fraise de dégagement : les fonds plats sont vidés plus vite.' },
+  drill: { n: 'Perçage', fig: () => FIG.drill(true), d: 'Perce un trou au centre de chaque forme fermée, d’un trait ou avec débourrage.', need: 'Cercles ou formes fermées aux emplacements des trous.', tool: 'Foret ; ou fraise droite pour percer en hélice.', how: 'Sélectionnez les cercles, réglez la profondeur et le débourrage.', tip: 'Pour un trou débouchant, ajoutez la longueur de la pointe du foret.' },
+  thread: { n: 'Filetage', fig: () => FIG.thread(false), d: 'Taraude un trou ou file une vis autour d’un cylindre.', need: 'Cercles au diamètre nominal (8 pour M8).', tool: 'Fraise à fileter.', how: 'Sélectionnez les cercles, choisissez intérieur ou extérieur, le pas et la longueur filetée.', tip: 'Dans le bois, un petit jeu radial aide la vis à entrer sans forcer.' },
+  chamfer: { n: 'Chanfrein', fig: () => FIG.chamfer(), d: 'Chanfreine le bord supérieur des pièces ou des trous, avec la largeur de votre choix.', need: 'Vecteurs fermés : bords des pièces ou des trous.', tool: 'Fraise en V.', how: 'Sélectionnez les vecteurs, choisissez le bord (pièce ou trou), la largeur du chanfrein et le dégagement de la pointe.', tip: 'Le dégagement fait passer la pointe sous le bas du chanfrein : la face sort nette, sans marche en bas.' },
+  relief: { n: 'Relief', fig: () => FIG.relf('rlFinish'), d: 'Usine les reliefs 3D (images en niveaux de gris, STL) : ébauche, finition ou détourage.', need: 'Un relief, ajouté dans l’onglet Relief.', tool: 'Fraise droite pour l’ébauche ; hémisphérique ou en V pour la finition.', how: 'Choisissez l’opération et les reliefs, puis la stratégie.', tip: 'Laissez une surépaisseur à l’ébauche : la finition enlève alors une épaisseur régulière.' },
+};
+(function tpCardInit() {
+  const card = document.createElement('div'); card.className = 'tpcard'; card.hidden = true; card.setAttribute('role', 'tooltip'); document.body.appendChild(card); let tm = 0;
+  const sec = (h, t) => '<h5>' + h + '</h5><p>' + t + '</p>', hide = () => { clearTimeout(tm); card.hidden = true; };
+  const show = b => { const k = b.dataset.newtp, I = TPINFO[k]; if (!I) return;
+    card.innerHTML = '<div class="tpc-h">' + (ICO['type_' + k] || '') + '<b>' + I.n + '</b></div><div class="tpc-fig">' + I.fig() + '</div><p>' + I.d + '</p>' + sec('Ce qu’il faut', I.need) + sec('Fraise conseillée', I.tool) + sec('Mode d’emploi', I.how) + '<p class="tpc-tip"><b>Astuce</b> : ' + I.tip + '</p>';
+    card.hidden = false; const pr = (b.closest('.pane') || b).getBoundingClientRect(), br = b.getBoundingClientRect(), h = card.offsetHeight, w = card.offsetWidth;
+    let x = pr.right + 10; if (x + w > innerWidth - 8) x = Math.max(8, br.left - w - 10); card.style.left = x + 'px'; card.style.top = Math.max(8, Math.min(innerHeight - h - 8, br.top - 30)) + 'px'; };
+  document.querySelectorAll('#tpNew [data-newtp]').forEach(b => { b.addEventListener('pointerenter', e => { if (e.pointerType === 'touch') return; clearTimeout(tm); tm = setTimeout(() => show(b), card.hidden ? 350 : 60); }); b.addEventListener('pointerleave', hide); b.addEventListener('click', hide); });
+})();
 document.querySelectorAll('#tpNew [data-newtp]').forEach(b => { b.insertAdjacentHTML('afterbegin', ICO['type_' + b.dataset.newtp] || ''); b.onclick = () => tpNew(b.dataset.newtp); });

@@ -77,6 +77,8 @@ const PROJETS = {
     tp('Extérieur, surépaisseur et finition', 'profile', 't2', ['c2'], { side: 'out', depth: 8, allow: 0.5, finish: 'last' }),
     tp('Ligne ouverte, à gauche', 'profile', 't1', ['l1'], { side: 'on', openSide: 'left', depth: 2 }),
     tp('Extérieur, dernière passe en profondeur séparée', 'profile', 't1', ['c3'], { side: 'out', depth: 5, pass: 2, zFin: true, zFinT: 0.4, zFinF: 50 }),
+    tp('Chanfrein du bord de la pièce', 'chamfer', 't3', ['r1'], { chW: 2, chClr: 0.5, chSide: 'out' }),
+    tp('Chanfrein d’un trou', 'chamfer', 't3', ['c1'], { chW: 1.5, chClr: 0.3, chSide: 'in', dir: 'conv' }),
   ]),
   // perçages : d'un trait, débourrage, temporisation, trous en hélice à la fraise
   percages: projet('Perçages', { w: 200, h: 100, t: 18 }, [
