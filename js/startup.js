@@ -234,7 +234,7 @@ const coL = o => (Array.isArray(o.fr) ? o.fr.map(coT) : coT(o.fr));
 const coOn = k => LS.get(k) === '1';
 const CO_TOUR = [
   { sel: ['.tabs'], fr: ['Les étapes', 'Le travail se fait de gauche à droite : <b>Projet</b> (le brut et la machine), <b>Dessin</b>, <b>Relief</b>, <b>Parcours</b>, puis <b>G-code</b>.'] },
-  { sel: ['.viewsw', '.splitsw'], fr: ['Les vues 2D et 3D', 'Affichez la vue 2D, la vue 3D ou les deux. Ces boutons les mettent côte à côte ou l’une au-dessus de l’autre.'] },
+  { sel: ['.viewsw'], fr: ['Les vues 2D et 3D', 'Affichez la vue 2D, la vue 3D ou les deux. Le bouton du milieu les met côte à côte ; cliquez encore pour les mettre l’une au-dessus de l’autre.'] },
   { sel: ['#cw .stbar', '#rv3 .rvtools', '#rv3 .rvxf'], fr: ['Les barres d’outils', 'Sous chaque vue : l’accroche, la grille et l’affichage en 2D ; l’orientation, le déplacement, la rotation et la taille en 3D.'] },
   { sel: ['#views'], fr: ['Le clic droit', 'Faites un clic droit sur un vecteur ou dans une vue : les actions utiles (copier, miroir, aligner, supprimer…) sont là.'] },
   { sel: ['#views'], fr: ['Ctrl et Maj', 'En redimensionnant ou en tournant à la souris : <b>Ctrl</b> arrondit à 1 mm ou à 15° (0, 15, 30…), <b>Ctrl + Maj</b> tourne par 1°, <b>Maj</b> libère les proportions. Avec les flèches : <b>Ctrl</b> déplace par petits pas, adaptés au zoom.'] },

@@ -1091,7 +1091,6 @@ function viewsApply() {
   const v = $('#views'); if (!v) return; if (!VIEWS.d2 && !VIEWS.d3) VIEWS.d2 = true;
   $('#cw').hidden = !VIEWS.d2; $('#rv3').hidden = !VIEWS.d3; v.classList.toggle('both', VIEWS.d2 && VIEWS.d3); v.classList.toggle('v', VIEWS.split === 'v'); v.classList.toggle('h', VIEWS.split === 'h');
   const b2 = document.querySelector('[data-act="view2d"]'), b3 = document.querySelector('[data-act="view3d"]'); const bb = document.querySelector('[data-act="viewBoth"]'), both = VIEWS.d2 && VIEWS.d3; if (b2) b2.classList.toggle('on', VIEWS.d2 && !both); if (b3) b3.classList.toggle('on', VIEWS.d3 && !both); if (bb) { bb.classList.toggle('on', both); const l = bb.querySelector('.vbl'); if (l) l.setAttribute('d', VIEWS.split === 'h' ? 'M3.5 12h17' : 'M12 5v14'); bb.setAttribute('aria-pressed', both); }
-  for (const [k, on] of [['splitV', VIEWS.split === 'v'], ['splitH', VIEWS.split === 'h']]) { const b = document.querySelector('[data-act="' + k + '"]'); if (b) { b.disabled = !(VIEWS.d2 && VIEWS.d3); b.setAttribute('aria-pressed', on && !b.disabled); } }
   vsplitApply();
   try { LS.set('copo.views', JSON.stringify({ d2: VIEWS.d2, d3: VIEWS.d3, split: VIEWS.split, f: VIEWS.f })); } catch { }
   if (VIEWS.d2) requestAnimationFrame(() => { resize(); }); if (VIEWS.d3) { if (!RV.gl) rvInit(); RV.sig = ''; RV.lsig = ''; rvSync(); rvReq(); }

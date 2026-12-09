@@ -1400,8 +1400,7 @@ function act(a, btn) {
     }
     case 'tpApply': if (!WK.off) applyForm(); else busyRun(tr('Calcul du parcours…'), applyForm); return;
     case 'view2d': case 'view3d': if (act.shift) viewToggle(a === 'view2d' ? 'd2' : 'd3'); else viewSet(a === 'view2d' ? 'd2' : 'd3'); return; // 1.593 : un clic = cette vue seule ; Maj + clic : l'ajouter ou la retirer (issue 25)
-    case 'viewBoth': viewSet('both'); return;
-    case 'splitV': case 'splitH': VIEWS.split = a === 'splitV' ? 'v' : 'h'; viewsApply(); return;
+    case 'viewBoth': if (VIEWS.d2 && VIEWS.d3) VIEWS.split = VIEWS.split === 'h' ? 'v' : 'h'; else VIEWS.split = 'v'; viewSet('both'); return; /* 1.611 : vue scindée : 1er clic côte à côte, clic suivant l'une au-dessus de l'autre, puis de nouveau côte à côte */
     case 'rvDraw': RV.showDraw = !RV.showDraw; rvSave(); rvReq(); return;
     case 'rvAxes': RV.showAxes = !RV.showAxes; rvSave(); rvReq(); return;
     case 'rvStock': RV.showStock = !RV.showStock; rvSave(); rvReq(); return;
