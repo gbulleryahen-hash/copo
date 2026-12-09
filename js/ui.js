@@ -154,10 +154,11 @@ function nodesDown(p, e, X, Y) {
   if (h) { S.ne = { sid: h.id, ni: null, seg: null }; S.sel.clear(); S.sel.add(h.id); renderSel(); }
   else { S.ne = null; S.sel.clear(); renderSel(); }
 }
+let NE_HOV = null; cv.addEventListener('pointerleave', () => { NE_HOV = null; });
 cv.addEventListener('pointermove', e => {
   const [X, Y] = evPt(e); if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [X, Y]);
   if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]), c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const s = Math.max(0.05, Math.min(200, pinch.s * d / pinch.d)); const wx0 = (pinch.c[0] - pinch.ox) / pinch.s, wy0 = (pinch.oy - pinch.c[1]) / pinch.s; S.view.s = s; S.view.ox = c[0] - wx0 * s; S.view.oy = c[1] + wy0 * s; draw(); return; }
-  const p = [wx(X), wy(Y)], t = S.ui.tool, D = drag;
+  const p = [wx(X), wy(Y)], t = S.ui.tool, D = drag; NE_HOV = t === 'nodes' ? p : null; // 1.613 : point sous la souris (raccourcis de l'outil Nœuds, comme Aspire)
   if (!D && t === 'text') txGhostReq(p);
   if (D) {
     if (D.mode === 'pan') { S.view.ox = D.ox + X - D.X; S.view.oy = D.oy + Y - D.Y; draw(); return; }
@@ -1774,7 +1775,7 @@ function dgInit() {
     const grp = document.createElement('div'); grp.className = 'dg-group'; grp.style.gridArea = area; grp.innerHTML = '<span>' + title + '</span><div class="dg-icons"></div>'; const box = grp.lastChild; box.style.setProperty('--n', cols);
     for (const [kind, key, label, need] of items) {
       const b = document.createElement('button'); b.type = 'button';
-      if (kind === 't') { const pb = document.querySelector('.palette button[data-tool="' + key + '"]'); if (!pb) continue; b.dataset.tool = key; b.title = pb.title || pb.dataset.tip || ''; b.setAttribute('aria-label', pb.getAttribute('aria-label') || pb.title); b.innerHTML = pb.querySelector('svg').outerHTML; b.onclick = () => { S.ui.dsec = null; setTool(key); }; }
+      if (kind === 't') { const pb = document.querySelector('.palette button[data-tool="' + key + '"]'); if (!pb) continue; b.dataset.tool = key; b.title = pb.title || pb.dataset.tip || ''; b.setAttribute('aria-label', pb.getAttribute('aria-label') || pb.title); b.innerHTML = pb.querySelector('svg').outerHTML; b.onclick = () => { S.ui.dsec = null; setTool(key); }; } if (kind === 't' && typeof kbTips === 'function') kbTips();
       else if (kind === 's') { b.dataset.sec = key; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = (DI[key] || BICO[key] || '').replace('<svg', '<svg class="bico"'); b.onclick = () => dSec(key); }
       else { b.dataset.dact = key; b.dataset.need = need || 0; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = ((BICO[key] || DI[{ fbOpen: 'fb', ilOpen: 'il', ipOpen: 'ip', boxOpen: 'box', grOpen: 'gr' }[key] || key]) || '').replace('<svg', '<svg class="bico"'); b.onclick = () => act(key); }
       box.appendChild(b);

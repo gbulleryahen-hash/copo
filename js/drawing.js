@@ -72,7 +72,7 @@ function setTool(t) {
   else {
     ob.hidden = true; ob.innerHTML = '';
     const pb = document.querySelector('.palette button[data-tool="' + t + '"]'); $('#tbIco').innerHTML = pb ? (pb.querySelector('svg') || {}).outerHTML || '' : '';
-    $('#tbName').textContent = TNAME[t] || t; $('#tbBody').innerHTML = extra; { const h = HINTS[t]; Array.isArray(h) ? hintSet('tbHint', h[0], h[1]) : hintSet('tbHint', h || ''); } bindK($('#tbBody'));
+    $('#tbName').textContent = TNAME[t] || t; $('#tbBody').innerHTML = extra; if (typeof kbTips === 'function') kbTips(); { const h = HINTS[t]; Array.isArray(h) ? hintSet('tbHint', h[0], h[1]) : hintSet('tbHint', h || ''); } bindK($('#tbBody'));
     if (!['select', 'pan'].includes(t)) { S.ui.dsec = null; setTab('dessin'); }
     illRefresh();
   }
