@@ -674,7 +674,12 @@ function buildRelief(p, tool, shapes, M) {
   const lines = ang => { const a = ang * Math.PI / 180, u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], cs = [[0, 0], [st.w, 0], [st.w, st.h], [0, st.h]], pu = cs.map(q => q[0] * u[0] + q[1] * u[1]), pv = cs.map(q => q[0] * v[0] + q[1] * v[1]), u0 = Math.min(...pu) - 1, u1 = Math.max(...pu) + 1, v0 = Math.min(...pv), v1 = Math.max(...pv), L = [];
     for (let w = v0 + step / 2; w < v1; w += step) { const A = [u[0] * u0 + v[0] * w, u[1] * u0 + v[1] * w], B = [u[0] * u1 + v[0] * w, u[1] * u1 + v[1] * w], sp = spans(A, B); if (sp.length) L.push({ A, B, u, sp }); } return L; };
   // échantillonnage d'un intervalle (pas c) -> points [x, y, zSurface]
-  const sample = (ln, t0, t1) => { const n = Math.max(1, Math.ceil(Math.abs(t1 - t0) / c)), P = []; for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n, x = ln.A[0] + ln.u[0] * t, y = ln.A[1] + ln.u[1] * t; P.push([x, y, Math.max(floor, Math.min(0, zAt(x, y)))]); } return P; };
+  /* 1.602 : bouts des passes affinés sous la case de la grille (limite lue en bilinéaire, seuil 0,5, sans quitter une case de la limite) : les passes finissent
+     sur un bord lisse comme dans Aspire, au lieu d'un escalier d'une case ; le découpage des passes et leur ordre ne changent pas */
+  const bvB = (x, y) => { const fx = x / cx, fy = y / cy, i0 = Math.floor(fx), j0 = Math.floor(fy), ax = fx - i0, ay = fy - j0, g = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && Bm[j * nx + i] === 1 ? 1 : 0; return (g(i0, j0) * (1 - ax) + g(i0 + 1, j0) * ax) * (1 - ay) + (g(i0, j0 + 1) * (1 - ax) + g(i0 + 1, j0 + 1) * ax) * ay; };
+  const edgeT = (ln, tin, tout) => { const ok = t => { const x = ln.A[0] + ln.u[0] * t, y = ln.A[1] + ln.u[1] * t; return inB(x, y) && bvB(x, y) >= 0.5; }; if (ok(tout)) return tin; for (let it = 0; it < 7; it++) { const m = (tin + tout) / 2; if (ok(m)) tin = m; else tout = m; } return tin; };
+  const sample0 = (ln, t0, t1) => { const d = Math.sign(t1 - t0) || 1, a = edgeT(ln, t0, t0 - d * c), b = edgeT(ln, t1, t1 + d * c); return sampleR(ln, a, b); };
+  const sampleR = (ln, t0, t1) => { const n = Math.max(1, Math.ceil(Math.abs(t1 - t0) / c)), P = []; for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n, x = ln.A[0] + ln.u[0] * t, y = ln.A[1] + ln.u[1] * t; P.push([x, y, Math.max(floor, Math.min(0, zAt(x, y)))]); } return P; }, sample = sample0;
   // simplification (Douglas-Peucker en 3D, tolérance 0,005 mm)
   const simp = P => { if (P.length < 3) return P; const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st2 = [[0, P.length - 1]]; while (st2.length) { const [a, b] = st2.pop(); let md = 0, mi = -1; const A = P[a], B = P[b], d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] || 1e-12; for (let i = a + 1; i < b; i++) { const q = P[i], t = Math.max(0, Math.min(1, ((q[0] - A[0]) * d[0] + (q[1] - A[1]) * d[1] + (q[2] - A[2]) * d[2]) / dd)), e = Math.hypot(q[0] - A[0] - d[0] * t, q[1] - A[1] - d[1] * t, q[2] - A[2] - d[2] * t); if (e > md) { md = e; mi = i; } } if (md > 0.005) { keep[mi] = 1; st2.push([a, mi], [mi, b]); } } return P.filter((q, i) => keep[i]); };
   const mb = new MB(M), feed = tool.feed, plunge = tool.plunge; let nl = 0, nlev = 0, nlift = 0;
@@ -698,7 +703,7 @@ function buildRelief(p, tool, shapes, M) {
     for (let k = 1; k < fw.length; k++) mb.g1e(fw[k][0], fw[k][1], Math.max(fw[k][3], z0 + (zE - z0) * fw[k][2] / s0), rfE);
     for (let k = fw.length - 2; k >= 0; k--) mb.g1(fw[k][0], fw[k][1], fw[k][3], feed); return true; };
   const link = (from, to, zf, zStart, path) => { const L = from ? Math.hypot(to[0] - from[0], to[1] - from[1]) : Infinity;
-    if (from && L <= Lmax) { const n = Math.max(1, Math.ceil(L / c)), tol = Math.max(2, Math.ceil(step / c)); let outN = 0; for (let i = 1; i < n && outN <= tol; i++) if (!inB(from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n)) outN++; const ok = outN <= tol; // quelques points hors limite tolérés (bord en biais)
+    if (from && L <= Lmax) { const n = Math.max(1, Math.ceil(L / c)), tol = Math.max(2, Math.ceil(step / c)); let outN = 0; for (let i = 1; i < n && outN <= tol; i++) { const x = from[0] + (to[0] - from[0]) * i / n, y = from[1] + (to[1] - from[1]) * i / n; if (!inB(x, y) && bvB(x, y) < 0.25) outN++; } /* 1.602 : bouts affinés : un point sur le bord lisse compte dedans */ const ok = outN <= tol; // quelques points hors limite tolérés (bord en biais)
       if (ok) { for (let i = 1; i <= n; i++) { const x = from[0] + (to[0] - from[0]) * i / n, y = from[1] + (to[1] - from[1]) * i / n; mb.g1(x, y, i === n ? to[2] : zf(x, y), feed); } return; } }
     if (zStart !== undefined && zStart < to[2]) zStart = to[2]; // jamais de descente sous le début de la passe (passe remontée sur le relief : trou sinon)
     if (from) { mb.up(M.clearZ); nlift++; } if (rampL > 0 && zStart !== undefined && zStart > to[2] + 1e-6 && path && path.length > 1 && ((rlEnt === 'helix' && helixIn(path, zStart, zf)) || rampIn(path, zStart))) return; mb.approach(to[0], to[1], zStart ?? to[2], plunge); if (zStart !== undefined && zStart !== to[2]) mb.g1(to[0], to[1], to[2], plunge); };
@@ -1093,6 +1098,11 @@ function mergeLines(mv, tol) {
   return out;
 }
 const gcTol = M => +M.smooth > 0 ? Math.min(0.5, +M.smooth) : 0.002;
+/* 1.602 : parcours 3D (relief, mâle d'incrustation sur relief, projection sur relief) : points regroupés à 0,02 mm par défaut, comme Aspire et FreeCAD (1 point / 1 à 1,6 mm en finition) ;
+   une ligne de G-code tous les 0,1 à 0,9 mm saturait la mémoire d'anticipation des contrôleurs (GRBL : 16 blocs) et la machine saccadait. Un réglage « Lissage du G-code » choisi garde la main. */
+const tp3D = tp => !!(tp && (tp.type === 'relief' || (tp.p && (tp.p.ilRel || tp.p.proj))));
+const gcTolTp = (M, tp) => +M.smooth > 0 ? Math.min(0.5, +M.smooth) : tp3D(tp) ? 0.02 : 0.002;
+function tpStatsOf(tp) { const M = S.machine, acc = M.acc == null || M.acc === '' ? 400 : +M.acc; return moveStats(acc > 0 ? mergeLines(tp.moves, gcTolTp(M, tp)) : tp.moves, M.rapid, acc); } // temps estimé sur les mouvements envoyés à la machine (points regroupés), avec l'accélération
 function fitArcs(mv, tol) {
   const out = []; let i = 0;
   while (i < mv.length) {
@@ -1260,7 +1270,7 @@ function ilRelMale(tp, tool, M) {
   for (let j = 0, r = 0, rr = 0; j < ny; j += sj, rr++) { const full = rough || rr % kc === 0, spans = []; let a = -1; for (let i = 0; i <= nx; i++) { const q = j * nx + i, ins = i < nx && inReg[q] && (full || band[q]); if (ins && a < 0) a = i; if (!ins && a >= 0) { spans.push([a, i - 1]); a = -1; } } r++;
     if (!spans.length) continue; const pts = spans.map(([a0, a1]) => { const L = []; for (let i = a0; i <= a1; i++) { const z = Math.min(0, hc(i, j)); if (z < zmin) zmin = z; const zr = hR ? hR(i, j) : 0; L.push([XM(i), YM(j), z, zr, !hR || (!rough && KEEP[j * nx + i]) || zr > z + (!rough && inMot[j * nx + i] ? tolM : tolF)]); } return L; }); const R2 = r % 2 ? pts.reverse().map(L => L.reverse()) : pts; R2.rr = rr; rows.push(R2); }
   if (!rows.length) throw new Error(tr('Incrustation sur relief : le cadre du mâle est vide.'));
-  const mb = new MB(M), feed = tool.feed, plunge = tool.plunge, ps = +tool.pass > 0 ? +tool.pass : 2;
+  const mb = new MB(M), feed = tool.feed, plunge = tool.plunge, ps = +P.pass > 0 ? +P.pass : +tool.pass > 0 ? +tool.pass : 2; /* 1.602 : profondeur de passe du parcours d'abord (elle était ignorée : celle de la fraise seule comptait) */
   // liaison directe vers le début de la ligne suivante quand elle est proche : à la hauteur de la fraise la plus haute sur le trajet (pas de remontée à chaque ligne)
   const zLine = (a, b) => { const n = Math.max(1, Math.ceil(hyp(a, b) / c)); let z = -Infinity; for (let k = 0; k <= n; k++) { const t = k / n, i = Math.round((a[0] + (b[0] - a[0]) * t - X0) / c), j = Math.round((a[1] + (b[1] - a[1]) * t - Y0) / c); if (i >= 0 && j >= 0 && i < nx && j < ny) z = Math.max(z, hc(i, j)); } return Math.min(0, z); };
   const run = (L, zf, link, ztop) => { let on = false; for (const p of L) { const z = zf(p); if (!on) { if (link && mb.x !== null && mb.z < 0 && Math.hypot(p[0] - mb.x, p[1] - mb.y) <= 2.5 * st) { const zl = Math.max(zLine([mb.x, mb.y], p), z, mb.z); mb.g1(mb.x, mb.y, zl, feed); mb.g1(p[0], p[1], zl, feed); mb.g1(p[0], p[1], z, plunge); } else { const zs = ztop ? Math.max(z, Math.min(0, ztop(p))) : Math.max(z, 0); mb.approach(p[0], p[1], zs, plunge); if (z < zs) mb.g1(p[0], p[1], z, plunge); } on = true; } else mb.g1(p[0], p[1], z, feed); } };
@@ -1298,7 +1308,10 @@ function ilRelMale(tp, tool, M) {
   // passe finale : la cible, seulement sur le motif, la bande des parois et là où le dégagement a laissé de la matière (p[4])
   const IJ = q => [Math.max(0, Math.min(nx - 1, Math.round((q[0] - X0) / c))), Math.max(0, Math.min(ny - 1, Math.round((q[1] - Y0) / c)))];
   const wallW = !rough && mb0.length; /* 1.579 : parois du motif suivies en tours (comme sans projection) au lieu d'être balayées en lignes */
-  for (const R2 of rows) for (const L of R2) { let seg = []; const flush = () => { if (seg.length) run(seg, p => p[2], true, q => { const [i, j] = IJ(q); return (lv.length ? Math.min(hR ? hR(i, j) : 0, q[2] + ps) : (hR ? hR(i, j) : 0)) + 0.2; }); seg = []; }; for (const p of L) { if (p[4] && !(wallW && band[IJ(p)[1] * nx + IJ(p)[0]])) seg.push(p); else flush(); } flush(); }
+  /* 1.602 : dégagement : la passe finale ne repasse que là où les paliers ont laissé plus que la tolérance (marche entre deux paliers), et pas dans la bande des parois,
+     que la fraise en V finit de toute façon ; avant, elle balayait tout le cadre au pas fin (temps doublé) */
+  const tolSkF = Math.max(0.08, 0.5 * E), roughNeed = p => { const [i, j] = IJ(p), q = j * nx + i; if (KEEP[q]) return false; const z = p[2]; let top = 0; for (const zl of lv) if (zl > z + 1e-3 && zl < top) top = zl; top = Math.min(top, p[3]); return top - z > (inMot[q] ? tolM : tolSkF); };
+  for (const R2 of rows) for (const L of R2) { let seg = []; const flush = () => { if (seg.length) run(seg, p => p[2], true, q => { const [i, j] = IJ(q); return (lv.length ? Math.min(hR ? hR(i, j) : 0, q[2] + ps) : (hR ? hR(i, j) : 0)) + 0.2; }); seg = []; }; let gap = [], gl = 0; for (const p of L) { if ((rough ? roughNeed(p) : p[4]) && !(wallW && band[IJ(p)[1] * nx + IJ(p)[0]])) { if (gap.length && seg.length) seg.push(...gap); gap = []; gl = 0; seg.push(p); } else if (rough && seg.length && !(wallW && band[IJ(p)[1] * nx + IJ(p)[0]]) && (gl += gap.length ? hyp(p, gap[gap.length - 1]) : 0) < 10) gap.push(p); else { gap = []; gl = 0; flush(); } } flush(); } /* dégagement : trous de moins de 10 mm traversés sur la cible plutôt que remonter */
   if (wallW) {
     /* tours décalés du contour du motif, de l'intérieur (haut de la paroi) vers l'extérieur (pied), écartés d'une profondeur de passe (écart = passe × tan du demi-angle) ;
        la pointe suit la cible hc le long du tour : la paroi a la pente du flanc de la fraise, chaque tour la finit d'un coup. Seulement là où il reste de la matière
@@ -1314,7 +1327,7 @@ function ilRelMale(tp, tool, M) {
     if (!groups.length) groups.push({ l: mb0[0], bb: bbox([{ pts: mb0.flat() }]) }), tours.push([]);
     for (let gk = 0; gk < groups.length; gk++) { let bi = -1, bd = Infinity; groups.forEach((G, k) => { if (done[k]) return; const d = Math.hypot((G.bb.x0 + G.bb.x1) / 2 - cur[0], (G.bb.y0 + G.bb.y1) / 2 - cur[1]); if (d < bd) { bd = d; bi = k; } }); done[bi] = 1;
       for (const P of tours[bi]) { let seg = []; const emitW = () => { if (seg.length < 2) { seg = []; return; } const p0 = seg[0];
-          if (mb.x !== null && mb.z < 0 && Math.hypot(p0[0] - mb.x, p0[1] - mb.y) <= 8) { const zt = wlink([mb.x, mb.y], p0); if (zt < 0) { const zu = Math.max(mb.z, zt); if (zu > mb.z) mb.g1(mb.x, mb.y, zu, plunge); mb.g1(p0[0], p0[1], zu, feed); mb.g1(p0[0], p0[1], p0[2], plunge); for (const q of seg.slice(1)) mb.g1(q[0], q[1], q[2], feed); seg = []; return; } }
+          if (mb.x !== null && mb.z < 0 && Math.hypot(p0[0] - mb.x, p0[1] - mb.y) <= 25) { const zt = wlink([mb.x, mb.y], p0); /* 1.602 : jusqu'à 25 mm (hermine voisine) : passage juste au-dessus de la matière au lieu de remonter */ if (zt < 0) { const zu = Math.max(mb.z, zt); if (zu > mb.z) mb.g1(mb.x, mb.y, zu, plunge); mb.g1(p0[0], p0[1], zu, feed); mb.g1(p0[0], p0[1], p0[2], plunge); for (const q of seg.slice(1)) mb.g1(q[0], q[1], q[2], feed); seg = []; return; } }
           mb.up(M.clearZ); const [i0, j0] = IJ(p0), zs = Math.max(p0[2], Math.min(0, (hR ? hR(i0, j0) : 0))); mb.approach(p0[0], p0[1], zs, plunge); if (p0[2] < zs) mb.g1(p0[0], p0[1], p0[2], plunge); for (const q of seg.slice(1)) mb.g1(q[0], q[1], q[2], feed); seg = []; };
         for (const q of P) { if (mat(q)) seg.push([q[0], q[1], zAt3(q)]); else emitW(); } emitW(); cur = mb.x === null ? cur : [mb.x, mb.y]; } }
   }

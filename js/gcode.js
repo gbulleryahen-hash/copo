@@ -65,7 +65,7 @@ function makeGcodeVP(tps, tools, stock, M, d) {
         L.push('M5'); if (M.comments !== false) L.push('(' + String(typeof tr === 'function' ? tr('Changer l’outil') : 'Changer l’outil').replace(/[()]/g, '') + ' : T' + (tool.num || 1) + ' ' + String(tool.name || '').replace(/[()]/g, '') + ')'); L.push('M0'); lastCore = null;
         if (spin && !(B.NEW_SEGMENT || []).some(t => /\[S\]|\bM0?3\b/i.test(t))) L.push('S' + Math.round(+tool.rpm || 0) + ' M3'); emit('NEW_SEGMENT'); } else emit('NEW_SEGMENT'); reset(); } else emit('NEW_SEGMENT'); prev = null; }
     lastTool = tool.id; lastFace = fc;
-    const moves = mergeLines(arcsOK ? fitArcs(tp.moves, 0.015) : tp.moves, gcTol(M)); let jetOn = false, jetTool = null;
+    const moves = mergeLines(arcsOK ? fitArcs(tp.moves, 0.015) : tp.moves, gcTolTp(M, tp)); let jetOn = false, jetTool = null;
     const jet = on => { if (!(B.JET_TOOL_ON || B.JET_TOOL_OFF) || spin) return; if (on && !jetOn) { emit('JET_TOOL_ON'); if (jetTool !== tool.id) { emit('JET_TOOL_POWER'); jetTool = tool.id; } jetOn = true; } else if (!on && jetOn) { emit('JET_TOOL_OFF'); jetOn = false; } };
     const one = (m, x, y, z) => {
       const xyS = pos && Math.hypot(x - pos[0], y - pos[1]) < 1e-6, dz = pos ? z - pos[2] : 0; let blk;
@@ -215,7 +215,7 @@ function makeGcode(tps, tools, stock, M, faceMode) {
     }
     cm('Parcours : ' + tp.name);
     const PG = tp.p && tp.p.follow && !ROT && tp.face !== 2 ? probeGrid() : null, FM = PG ? followMoves(tp.moves, PG, ox, oy) : null; if (PG) { cm('Suit la surface palpée « ' + PG.name + ' » (zéro Z à faire sur la pièce en X0 Y0)'); if (FM.outN) cm('ATTENTION : ' + FM.outN + ' point(s) hors de la zone palpée (surface prolongée à plat)'); }
-    for (const m of mergeLines(FM || (M.arcs === false || ROT ? tp.moves : fitArcs(tp.moves, 0.015)), gcTol(M))) {
+    for (const m of mergeLines(FM || (M.arcs === false || ROT ? tp.moves : fitArcs(tp.moves, 0.015)), gcTolTp(M, tp))) {
       if (pendH !== null && m.g !== 4) { const X = (m.cy ? m.cy.x : m.x) - ox, Y = (m.cy ? m.cy.y : m.y) - oy, Zs = M.safeZ + oz; L.push('G0 G90 G54 ' + cX(X) + ' ' + cY(Y)); L.push('S' + pendS + ' M3'); L.push('G43 H' + String(pendH).padStart(2, '0') + ' Z' + nx(Zs)); if (ISOP.cool) L.push(ISOP.cool); st = { g: 0, x: X, y: Y, z: Zs, f: null }; pendH = null; }
       if (CYC && m.cy) {
         if (m.cy === lastCy) continue;
@@ -301,6 +301,19 @@ function makeHeid(tps, tools, stock, M) {
   const all = [...H, ...O, 'END PGM ' + name + ' MM'];
   return all.map((l, i) => i + ' ' + l).join('\n') + '\n';
 }
-function moveStats(moves, rapid) { let t = 0, cut = 0, px = null, py, pz; for (const m of moves) { if (m.g === 4) { t += (m.p || 0) / 60; continue; } if (px !== null) { const d = Math.hypot(m.x - px, m.y - py, m.z - pz); if (m.g === 0) t += d / rapid; else { t += d / m.f; cut += d; } } px = m.x; py = m.y; pz = m.z; } return { min: t, cut }; }
+/* 1.602 : temps avec l'accélération de la machine (mm/s²) : vitesse limitée aux jonctions (déviation de jonction 0,01 mm, comme GRBL) puis rampes trapézoïdales
+   sur chaque segment ; sans accélération (0) : à avance pleine, comme avant */
+function moveStats(moves, rapid, acc) { if (!(acc > 0)) return moveStatsFlat(moves, rapid);
+  const a = acc, jd = 0.01, seg = []; let t = 0, cut = 0, px = null, py, pz;
+  const flush = () => { const n = seg.length; if (!n) return; const ve = new Float64Array(n + 1); /* ve[k] : vitesse à l'entrée du segment k ; arrêt au début et à la fin */
+    for (let k = 1; k < n; k++) { const A = seg[k - 1], B = seg[k], cs = -(A.ux * B.ux + A.uy * B.uy + A.uz * B.uz); let v = Math.min(A.v, B.v); if (cs > 0.999999) v = 0; else if (cs > -0.999999) { const sn = Math.sqrt(0.5 * (1 - cs)); v = Math.min(v, Math.sqrt(a * jd * sn / (1 - sn))); } ve[k] = v; }
+    for (let k = n - 1; k >= 0; k--) ve[k] = Math.min(ve[k], Math.sqrt(ve[k + 1] * ve[k + 1] + 2 * a * seg[k].d));
+    for (let k = 0; k < n; k++) ve[k + 1] = Math.min(ve[k + 1], Math.sqrt(ve[k] * ve[k] + 2 * a * seg[k].d));
+    for (let k = 0; k < n; k++) { const { d, v } = seg[k], v0 = ve[k], v1 = ve[k + 1], vp = Math.sqrt((2 * a * d + v0 * v0 + v1 * v1) / 2);
+      if (vp <= v) t += ((vp - v0) + (vp - v1)) / a; else t += (v - v0) / a + (v - v1) / a + (d - (v * v - v0 * v0) / (2 * a) - (v * v - v1 * v1) / (2 * a)) / v; }
+    seg.length = 0; };
+  for (const m of moves) { if (m.g === 4) { flush(); t += (m.p || 0); continue; } if (px !== null) { const dx = m.x - px, dy = m.y - py, dz = m.z - pz, d = Math.hypot(dx, dy, dz); if (d > 1e-9) { const f = m.g === 0 ? rapid : m.f; if (m.g !== 0) cut += d; seg.push({ d, v: Math.max(1, f) / 60, ux: dx / d, uy: dy / d, uz: dz / d }); } } px = m.x; py = m.y; pz = m.z; }
+  flush(); return { min: t / 60, cut }; }
+function moveStatsFlat(moves, rapid) { let t = 0, cut = 0, px = null, py, pz; for (const m of moves) { if (m.g === 4) { t += (m.p || 0) / 60; continue; } if (px !== null) { const d = Math.hypot(m.x - px, m.y - py, m.z - pz); if (m.g === 0) t += d / rapid; else { t += d / m.f; cut += d; } } px = m.x; py = m.y; pz = m.z; } return { min: t, cut }; }
 /*CORE-END*/
 /*NODES-START*/
