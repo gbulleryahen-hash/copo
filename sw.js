@@ -4,9 +4,14 @@ const CORE = ['./', 'index.html', 'manifest.webmanifest', 'css/machine.css', 'cs
   'lib/fonts/SourceSans3.ttf', 'lib/fonts/SourceSans3-Italic.ttf', 'lib/fonts/JetBrainsMono.ttf', 'lib/fonts/BarlowCondensed-Bold.ttf', 'lib/fonts/BarlowCondensed-SemiBold.ttf',
   'img/icon-192.png', 'img/icon-512.png', 'img/doc-copo-256.png', 'exemples/corps-basse.copo'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => { }).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// Chaque fichier est rangé sous son adresse sans « ?v=… » : la copie de la dernière version remplace la précédente.
+// Avant, chaque version ajoutait sa propre copie, et hors ligne COPO revenait à la version du jour de l'installation.
+const KEY = u => { u = new URL(u); return u.origin + u.pathname; };
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+  .then(() => caches.open(CACHE)).then(c => c.keys().then(ks => Promise.all(ks.filter(q => new URL(q.url).search).map(q => c.delete(q))))) // copies « ?v=… » des anciennes versions
+  .then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
-  e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; })
-    .catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
+  e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(KEY(r.url), cp))); } return res; })
+    .catch(() => caches.match(KEY(r.url)).then(m => m || caches.match(r, { ignoreSearch: true })).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
