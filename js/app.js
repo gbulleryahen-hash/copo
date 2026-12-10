@@ -820,6 +820,7 @@ function computeTP(tp) {
     if (tp.p.ilId && tp.type === 'vcarve') { const o = S.tps.find(x => x !== tp && x.type === 'vcarve' && x.p && x.p.ilId === tp.p.ilId), t2 = o && S.tools.find(x => x.id === o.toolId), sig = t => [+t.angle || 0, +t.flat || 0, +t.tipR || 0, +t.dia || 0].map(v => v.toFixed(3)).join('|');
       if (t2 && sig(t2) !== sig(tool)) tp.warns = (tp.warns || []).concat([trf('Incrustation : la femelle et le mâle doivent utiliser la même fraise conique (même angle, même bout) ; « {n} » utilise une autre fraise.', { n: o.name })]); }
   } catch (e) { tp.err = e.message || String(e); tp.stats = { min: 0, cut: 0 }; }
+  if (!tp.err && tp.p && tp.p.ilRole === 'fem') { TP_MEMO.delete(tp.id); TP_MEMO.set(tp.id, { sig: tpSig(tp), r: { moves: tp.moves, dmoves: tp.dmoves, err: null } }); if (TP_MEMO.size > 4) TP_MEMO.delete(TP_MEMO.keys().next().value); } /* 1.623 : la femelle d'une incrustation, reprise par les parcours du mâle (aussi dans la tâche de fond) */
 }
 // queue et mandrin (issue 13) : profondeur maximale du parcours comparée à la longueur utile et à la sortie de la pince de la fraise (champs facultatifs).
 // Contrôle simple : au fond d'une poche large, l'écrou peut descendre sans rien toucher ; d'où « risque ». La simulation 3D fera le contrôle exact.
@@ -835,12 +836,14 @@ const shapeHash = (() => { const W = new WeakMap(); return s => { const P = s.pt
 function tpSig(tp) {
   const par = tp.vclrOf ? S.tps.find(x => x.id === tp.vclrOf) : null, src = par || tp, ids = src.shapeIds || []; let h = 0; for (const id of ids) { const sh = shapeById(id); h += sh ? shapeHash(sh) : 7.7; }
   const rel = tp.type === 'relief' || src.p.proj || src.p.ilRel || (src.relIds && src.relIds.length) ? JSON.stringify([S.relief.ver || 0, S.relief.items.map(i => [i.id, i.x, i.y, i.w, i.h, i.rot, i.rx, i.ry, i.zH, i.top, relFace(i), i.visible, i.mode, i.invert, i.smooth, i.cut, [relTwo(i) ? i.two.jz : 0, i.tabs && i.tabs.on ? i.tabs : 0]])]) : '';
-  return JSON.stringify([tp.type, tp.toolId, tp.face, tp.p, tp.relIds, S.tools.find(t => t.id === tp.toolId), S.stock, S.machine, h.toFixed(5), ids.length, rel, par ? [par.p, par.toolId, par.face, S.tools.find(t => t.id === ((par.p || {}).clrTool || (par.p || {}).roughTool)), vcClrIds(par.p || {}).map(i => S.tools.find(t => t.id === i)), tp.clrIdx || 0] : 0, S.tools.find(t => t.id === (tp.p || {}).roughTool) || 0, (q => q ? [q.toolId, q.p.allow, q.p.finish, S.tools.find(t => t.id === q.toolId), S.tps.indexOf(q) > S.tps.indexOf(tp)] : 0)(tp.p && tp.p.restFrom && S.tps.find(x => x.id === tp.p.restFrom)), tp.p && tp.p.ilRel ? (f => f ? [tpSig(f), S.tps.filter(x => x.type === 'pocket' && x.p && x.p.proj && !x.p.ilRel && x.visible !== false).map(tpSig)] : 0)(S.tps.find(x => x !== tp && x.p && x.p.ilId === tp.p.ilId && x.p.ilRole === 'fem')) : 0, tp.p && tp.p.ilRel && tp.p.ilRole === 'male' ? S.tps.filter(x => x.p && x.p.ilId === tp.p.ilId && x.p.ilRole === 'maleRough' && x.visible !== false && S.tps.indexOf(x) < S.tps.indexOf(tp)).map(x => [x.toolId, x.p.ilAllow, (S.tools.find(t => t.id === x.toolId) || {}).dia]) : 0]);
+  return JSON.stringify([tp.type, tp.toolId, tp.face, tp.p, tp.relIds && tp.relIds.length ? tp.relIds : null, /* 1.623 : [] et absent, même signature (le résultat enregistré des parcours mâles n'était jamais repris) */ S.tools.find(t => t.id === tp.toolId), S.stock, S.machine, h.toFixed(5), ids.length, rel, par ? [par.p, par.toolId, par.face, S.tools.find(t => t.id === ((par.p || {}).clrTool || (par.p || {}).roughTool)), vcClrIds(par.p || {}).map(i => S.tools.find(t => t.id === i)), tp.clrIdx || 0] : 0, S.tools.find(t => t.id === (tp.p || {}).roughTool) || 0, (q => q ? [q.toolId, q.p.allow, q.p.finish, S.tools.find(t => t.id === q.toolId), S.tps.indexOf(q) > S.tps.indexOf(tp)] : 0)(tp.p && tp.p.restFrom && S.tps.find(x => x.id === tp.p.restFrom)), tp.p && tp.p.ilRel ? (f => f ? [tpSig(f), S.tps.filter(x => x.type === 'pocket' && x.p && x.p.proj && !x.p.ilRel && x.visible !== false).map(tpSig)] : 0)(S.tps.find(x => x !== tp && x.p && x.p.ilId === tp.p.ilId && x.p.ilRole === 'fem')) : 0, tp.p && tp.p.ilRel && tp.p.ilRole === 'male' ? S.tps.filter(x => x.p && x.p.ilId === tp.p.ilId && x.p.ilRole === 'maleRough' && x.visible !== false && S.tps.indexOf(x) < S.tps.indexOf(tp)).map(x => [x.toolId, x.p.ilAllow, (S.tools.find(t => t.id === x.toolId) || {}).dia]) : 0]);
 }
+/* 1.623 : 6 anciens résultats gardés par parcours, 2 seulement au-delà de 50 000 mouvements (mémoire) */
+const tpKeepN = r => ((r.moves || []).length + (r.dmoves || []).length > 50000 ? 2 : 6);
 const TPC = new Map(), TPC_K = ['moves', 'dmoves', 'loops', 'holes', 'threads', 'tabs', 'stats', 'err', 'warns', 'info', 'relVer'];
 /* cache par parcours : les 6 derniers résultats (annuler / rétablir les retrouvent sans recalcul) */
 const tpHit = (tp, sig) => { const c = TPC.get(tp.id); return c ? c.list.find(x => x.sig === sig) : null; };
-function tpRun(tp) { const had = !!tp.moves, sig = tpSig(tp), h = tpHit(tp, sig); if (h) { for (const k of TPC_K) tp[k] = h.r[k]; tp.stale = false; tp._sig = sig; return; } const t0 = performance.now(); computeTP(tp); const sg = tpSig(tp), r = {}; for (const k of TPC_K) r[k] = tp[k]; const c = TPC.get(tp.id) || { list: [], ms: 0 }; c.ms = performance.now() - t0; c.list = [{ sig: sg, r }, ...c.list.filter(x => x.sig !== sg)].slice(0, 6); TPC.set(tp.id, c); tp.stale = false; tp._sig = sg; if (had) tpSlowNote(tp, c.ms); }
+function tpRun(tp) { const had = !!tp.moves, sig = tpSig(tp), h = tpHit(tp, sig); if (h) { for (const k of TPC_K) tp[k] = h.r[k]; tp.stale = false; tp._sig = sig; return; } const t0 = performance.now(); computeTP(tp); const sg = tpSig(tp), r = {}; for (const k of TPC_K) r[k] = tp[k]; const c = TPC.get(tp.id) || { list: [], ms: 0 }; c.ms = performance.now() - t0; c.list = [{ sig: sg, r }, ...c.list.filter(x => x.sig !== sg)].slice(0, tpKeepN(r)); TPC.set(tp.id, c); tp.stale = false; tp._sig = sg; if (had) tpSlowNote(tp, c.ms); }
 const tpTodo = force => S.tps.filter(tp => force || !tp.moves || tp._sig !== tpSig(tp));
 const tpManual = () => LS.get('copo.tpAuto') === 'manual';
 let TP_BUSY = 0;
@@ -927,7 +930,7 @@ function wkStart() {
     const own = [...document.scripts].filter(s => !s.src || /\/(js|lang)\/[^/]+\.js(\?|$)/.test(s.src)), libs = [...document.scripts].filter(s => s.src && /clipper|delaunay|vor-wasm|adaptive-wasm/i.test(s.src)).map(s => s.src);
     const srcP = Promise.all(own.map(s => s.src ? fetch(s.src).then(r => { if (!r.ok) throw new Error(s.src + ' : ' + r.status); return r.text(); }) : s.textContent)).then(L => L.join('\n;\n'));
     const url = URL.createObjectURL(new Blob(['(' + wkBoot.toString() + ')();'], { type: 'text/javascript' })), w = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 30000);
-    WK.w = w; WK.ld = new Set(); w.onmessage = e => { const m = e.data, c = WK.cb.get(m.id); if (!c) return; WK.cb.delete(m.id); if (m.err) c.rej(new Error(m.err)); else c.res(m.r); };
+    WK.w = w; WK.ld = new Set(); w.onmessage = e => { const m = e.data, c = WK.cb.get(m.id); if (!c) return; WK.cb.delete(m.id); if (!WK.cb.size) wkIdle(); if (m.err) c.rej(new Error(m.err)); else c.res(m.r); };
     w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); wkFail(e && e.message); };
     WK.ready = new Promise((res, rej) => WK.cb.set(0, { res, rej })); srcP.then(src => w.postMessage({ id: 0, op: 'init', src, libs, acorn: new URL('lib/acorn.min.js', location.href).href, roots: WK_ROOTS }), e => { const c = WK.cb.get(0); WK.cb.delete(0); if (c) c.rej(e); });
     WK.ready.catch(e => { console.warn('COPO : calculs en tâche de fond indisponibles', e && e.message); wkFail(); });
@@ -935,7 +938,10 @@ function wkStart() {
   return WK.ready;
 }
 /* envoie une tâche ; rejetée si le travailleur est indisponible (l'appelant calcule alors sur le fil principal) */
-function wkCall(op, data, transfer) { const rd = wkStart(); if (!rd) return Promise.reject(new Error('off')); return rd.then(() => new Promise((res, rej) => { if (!WK.w) return rej(new Error('off')); const id = ++WK.n; WK.cb.set(id, { res, rej }); try { WK.w.postMessage({ ...data, id, op }, transfer || []); } catch (e) { WK.cb.delete(id); rej(e); } })); }
+/* 1.623 : la tâche de fond s'arrête après une minute sans calcul (≈ 100 Mo rendus) ; elle repart au prochain calcul */
+const WK_IDLE = 60000;
+function wkIdle() { clearTimeout(WK.idleT); WK.idleT = setTimeout(() => { if (!WK.w || WK.cb.size || TP_BUSY) return wkIdle(); try { WK.w.terminate(); } catch { } WK.w = null; WK.ready = null; WK.sent = new WeakSet(); WK.ld = new Set(); }, WK_IDLE); }
+function wkCall(op, data, transfer) { clearTimeout(WK.idleT); const rd = wkStart(); if (!rd) return Promise.reject(new Error('off')); return rd.then(() => new Promise((res, rej) => { if (!WK.w) return rej(new Error('off')); const id = ++WK.n; WK.cb.set(id, { res, rej }); try { WK.w.postMessage({ ...data, id, op }, transfer || []); } catch (e) { WK.cb.delete(id); rej(e); } })); }
 /* copie allégée d'un parcours (sans ses résultats) */
 const wkStrip = t => { const o = {}; for (const k in t) if (!TPC_K.includes(k) && k !== '_sig') o[k] = t[k]; return o; };
 /* calcule un parcours en tâche de fond ; résultat appliqué seulement si ses données n'ont pas changé entre-temps */
@@ -955,7 +961,7 @@ function tpRunWorker(tp) {
     if (!S.tps.includes(tp)) return;
     if (tpSig(tp) !== sig) { tp.stale = true; if (!tpManual()) tpLater(); return; } /* modifié pendant le calcul : refait plus tard */
     const r = res.r; for (const k of TPC_K) tp[k] = r[k]; tp.toolId = r.toolId; tp.face = r.face; if (tp.vclrOf) tp.p = r.p; else Object.assign(tp.p, r.p);
-    const sg = tpSig(tp), o = {}; for (const k of TPC_K) o[k] = tp[k]; const c = TPC.get(tp.id) || { list: [], ms: 0 }; c.ms = res.ms; c.list = [{ sig: sg, r: o }, ...c.list.filter(x => x.sig !== sg)].slice(0, 6); TPC.set(tp.id, c); tp.stale = false; tp._sig = sg; if (had) tpSlowNote(tp, c.ms);
+    const sg = tpSig(tp), o = {}; for (const k of TPC_K) o[k] = tp[k]; const c = TPC.get(tp.id) || { list: [], ms: 0 }; c.ms = res.ms; c.list = [{ sig: sg, r: o }, ...c.list.filter(x => x.sig !== sg)].slice(0, tpKeepN(o)); TPC.set(tp.id, c); tp.stale = false; tp._sig = sg; if (had) tpSlowNote(tp, c.ms);
   }, e => { if (e && e.message === 'abort') { tp.stale = true; return; } if (e && e.message !== 'off') console.warn('COPO : calcul en tâche de fond impossible, calcul direct', e.message); if (S.tps.includes(tp)) tpRun(tp); });
 }
 function tpRunAsync(todo) { const run = ++TP_BUSY, bar = $('#tpProg'), tot = todo.reduce((a, tp) => a + Math.max(30, (TPC.get(tp.id) || {}).ms || 300), 0); let done = 0, k = 0; bar.hidden = false;

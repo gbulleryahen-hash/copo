@@ -1221,13 +1221,22 @@ function nestParts(parts, sheet, o) {
 // Surface que le mâle doit épouser : Fm = max(min(relief + E, enveloppe), relief − D + J) (E : écart au support, D : profondeur, J : jeu au fond).
 // Cible du mâle : −Fm en miroir (axe de l'extension), le haut de la cible au dessus de la planche, puis pente limitée à celle du flanc de la fraise
 // (une fraise en V ne creuse pas plus raide) ; usinage en balayage avec la même fraise, posée sur la cible (paliers, puis passe finale).
+/* 1.623 : résultat d'un autre parcours dont celui-ci dépend (femelle de l'incrustation, poches de dégagement de la femelle) : pris tel quel s'il est à jour,
+   sinon calculé sur une copie et gardé (4 au plus) : le dégagement et le V-carve du mâle ne recalculent plus chacun la femelle */
+const TP_MEMO = new Map();
+function tpResultFor(t) {
+  const sig = tpSig(t); if ((t.moves || t.dmoves) && !t.err && !t.stale && t._sig === sig) return { moves: t.moves, dmoves: t.dmoves, err: null };
+  const h = TP_MEMO.get(t.id); if (h && h.sig === sig) return h.r;
+  const fc = { ...JSON.parse(JSON.stringify({ ...t, moves: null, dmoves: null, loops: null, holes: null, tabs: null, threads: null, stats: null })) }; computeTP(fc);
+  const r = { moves: fc.moves, dmoves: fc.dmoves, err: fc.err }; TP_MEMO.delete(t.id); TP_MEMO.set(t.id, { sig, r }); if (TP_MEMO.size > 4) TP_MEMO.delete(TP_MEMO.keys().next().value); return r;
+}
 var IL_RSTEP = 0.4, IL_RINGS = true; // pas du dégagement du mâle sur relief, en fraction du diamètre
 function ilRelMale(tp, tool, M) {
   const P = tp.p, warns = [];
   const fem = S.tps.find(x => x !== tp && x.type === 'vcarve' && x.p && x.p.ilId === P.ilId && x.p.ilRole === 'fem');
   if (!fem) throw new Error(tr('Incrustation sur relief : le parcours femelle n’existe plus.'));
   const rough = P.ilRole === 'maleRough'; if (!rough && tool.type !== 'v') throw new Error('Le V-carving demande une fraise en V.');
-  const fc = { ...JSON.parse(JSON.stringify({ ...fem, moves: null, dmoves: null, loops: null, holes: null, tabs: null, threads: null, stats: null })) }; computeTP(fc);
+  const fc = tpResultFor(fem);
   if (fc.err) throw new Error(trf('Incrustation sur relief : le parcours femelle a une erreur ({e}).', { e: fc.err }));
   const fm = fc.dmoves || fc.moves; if (!fm || !fm.length) throw new Error(tr('Incrustation sur relief : le parcours femelle est vide.'));
   const face = fem.face === 2 ? 2 : 1, items = S.relief.items.filter(i => i.visible && relGrid[i.id] && relFace(i) === face);
@@ -1261,7 +1270,7 @@ function ilRelMale(tp, tool, M) {
   { const fs = fem.shapeIds.map(shapeById).filter(Boolean), bf = fs.length ? bbox(fs) : null, kF = S.tps.indexOf(fem);
     const inF = t => { if (t.p && t.p.ilId === P.ilId && t.p.ilRole === 'femClr') return true; if (t.p && t.p.ilId || !bf || !t.p || !t.p.proj || (t.face === 2 ? 2 : 1) !== face) return false; const ss = t.shapeIds.map(shapeById).filter(Boolean); if (!ss.length) return false; const b2 = bbox(ss); return b2.x0 >= bf.x0 - 0.01 && b2.x1 <= bf.x1 + 0.01 && b2.y0 >= bf.y0 - 0.01 && b2.y1 <= bf.y1 + 0.01; };
     for (const t of S.tps) { if (t === fem || t.type !== 'pocket' || t.visible === false || !inF(t) || (S.tps.indexOf(t) > kF && !(t.p.ilRole === 'femClr'))) continue; const tl = S.tools.find(x => x.id === t.toolId); if (!tl) continue;
-      const cc = { ...JSON.parse(JSON.stringify({ ...t, moves: null, dmoves: null, loops: null, holes: null, tabs: null, threads: null, stats: null })) }; computeTP(cc); const mv = cc.dmoves || cc.moves; if (cc.err || !mv || !mv.length) continue;
+      const cc = tpResultFor(t); const mv = cc.dmoves || cc.moves; if (cc.err || !mv || !mv.length) continue;
       PF = toolProf(tl); RK = tl.dia / 2; NK = Math.ceil(RK / c) + 1; walk(mv); } }
   // surface que le mâle doit épouser, puis cible (retournée) : le haut de la cible au dessus de la planche
   const T = new Float32Array(N); let top = -Infinity; const inReg = new Uint8Array(N);
