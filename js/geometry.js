@@ -204,3 +204,16 @@ const helixPitchOf = (p, r) => p.helixPitch === '' || p.helixPitch == null ? Mat
 const rampLenOf = (p, tool) => p.rampLen === '' || p.rampLen == null ? rampAuto(p.pass, tool) : +p.rampLen || 0;
 function commonOpts(p, tool) { const climb = p.dir !== 'conv'; return { climb, feed: tool.feed, plunge: tool.plunge, entry: tool.noCenter && (p.entry || 'plunge') === 'plunge' ? 'rampzz' : p.entry, rf: Math.max(1, Math.round((+tool.feed || 0) * 0.6)), rampLen: rampLenOf(p, tool), arcR: Math.max(+p.arcR || 0, 0.1), helixR: helixROf(p, tool), helixPitch: p.helixPitch === '' || p.helixPitch == null ? 0 : Math.max(0.1, +p.helixPitch || 1), side: climb ? 1 : -1 }; }
 
+// le tracé pts (refermé si closed) touche-t-il le rectangle ? (cadre de sélection tiré de droite à gauche)
+function ptsTouchRect(pts, closed, x0, y0, x1, y1) {
+  return pts.some((p, i) => {
+    const q = pts[i + 1] || (closed ? pts[0] : p);
+    let t0 = 0, t1 = 1; // portion du segment p → q comprise dans le rectangle (Liang-Barsky)
+    for (const [d, r] of [[p[0] - q[0], p[0] - x0], [q[0] - p[0], x1 - p[0]], [p[1] - q[1], p[1] - y0], [q[1] - p[1], y1 - p[1]]]) {
+      if (d < 0) t0 = Math.max(t0, r / d);
+      else if (d > 0) t1 = Math.min(t1, r / d);
+      else if (r < 0) return false;
+    }
+    return t0 <= t1;
+  });
+}
