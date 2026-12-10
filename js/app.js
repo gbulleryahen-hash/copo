@@ -649,6 +649,11 @@ function cmImage() {
     '-',
     { label: 'Supprimer', ico: 'del', danger: true, fn: () => imgAct('imgDel') }]];
 }
+/* clic droit sur un relief (2D ou 3D) : un relief déjà dans la sélection la garde (pour « Grouper ») ; un relief d'un groupe ouvre le menu du groupe, sauf s'il est choisi seul */
+function relCmPick(id, e) { const it = S.relief.items.find(i => i.id === id), G = it && relGrpOf(it);
+  if (G && S.relSel !== id) { relGrpMenu(G, e.clientX, e.clientY); return true; }
+  if (!relSelIds().includes(id)) selectRel(id); else if (S.relSel !== id) { if (S.relSel) relMulti.add(S.relSel); relMulti.delete(id); S.relSel = id; relPanel(); draw(); }
+  return false; }
 function cmRelief(in3d) {
   const it = relCur(); if (!it) return null;
   const finish = () => { tpNew('relief'); const b = document.querySelector('#tpForm [data-f="rlOp"] button[value="finish"]'); if (b) b.click(); };
@@ -667,21 +672,22 @@ function cmRelief(in3d) {
     { label: 'Parcours de profil (détourer)', fn: () => tpNew('profile') },
     { label: 'Créer le contour', ico: 'traceOutline', fn: () => relOutline(it) },
     '-');
+  if (relSelIds().length > 1) L.push({ label: 'Grouper la sélection', ico: 'group', kbd: kbL('group', 'Ctrl+G'), fn: () => relGroup() }, '-'); else if (it.grp) L.push({ label: 'Dégrouper', ico: 'ungroup', kbd: kbL('ungroup', 'Ctrl+Maj+G'), fn: () => relUngroup(it.grp) }, '-');
   if (in3d) L.push({ label: 'Déplacer', fn: () => { RV.tool = 'move'; rvToolsSync(); rvReq(); } }, { label: 'Tourner', fn: () => { RV.tool = 'rotate'; rvToolsSync(); rvReq(); } }, { label: 'Redimensionner', fn: () => { RV.tool = 'scale'; rvToolsSync(); rvReq(); } }, { label: 'Poser au fond du brut', fn: () => act('rvDropB') }, { label: 'Aligner sur le dessus du brut', fn: () => act('rvDropT') }, '-');
   L.push({ label: 'Copier', ico: 'copy', kbd: kbL('copy', 'Ctrl+C'), fn: () => clipCopyRel(it.id) }, { label: 'Coller', ico: 'paste', kbd: kbL('paste', 'Ctrl+V'), fn: () => act('clipPaste') }, { label: 'Dupliquer', ico: 'dup', fn: () => relDup() }, { label: 'Ajuster au brut', ico: 'fit', fn: () => imgAct('relFit') }, { label: 'Centrer', ico: 'ctr', fn: () => imgAct('relCenter') }, { label: 'Masquer', ico: 'eye', fn: () => { it.visible = false; relBump(); relDirty = true; commit(false); relPanel(); draw(); } }, '-', { label: 'Supprimer', ico: 'del', danger: true, fn: () => imgAct('relDel') });
-  return [tr('Relief') + ' · ' + it.name, L];
+  return [relSelIds().length > 1 ? trf('{n} reliefs', { n: relSelIds().length }) : tr('Relief') + ' · ' + it.name, L];
 }
 function cm2D(e) {
   const r = cv.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top, p = [wx(X), wy(Y)];
   const h = hitShape(p) || hitSelInside(p);
   if (h) { if (!S.sel.has(h.id)) { S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } if (S.relSel) { S.relSel = null; relPanel(); } S.sel.clear(); groupIds(h).forEach(id => S.sel.add(id)); renderSel(); dRefresh(); draw(); } const [t, L] = cmVector(false); cmOpen(L, e.clientX, e.clientY, t); return; }
   const hi = imgHit(p); if (hi) { if (S.imgSel !== hi.id) selectImg(hi.id); const c = cmImage(); if (c) cmOpen(c[1], e.clientX, e.clientY, c[0]); return; }
-  const hr = relHit(p); if (hr) { if (S.relSel !== hr.id) selectRel(hr.id); const c = cmRelief(false); if (c) cmOpen(c[1], e.clientX, e.clientY, c[0]); return; }
+  const hr = relHit(p); if (hr) { if (relCmPick(hr.id, e)) return; const c = cmRelief(false); if (c) cmOpen(c[1], e.clientX, e.clientY, c[0]); return; }
   rightClick(); // dans le vide : ferme l'outil ou les réglages en cours et désélectionne, sans menu
 }
 function cm3D(e, mx, my) {
   const sh = rvPickShape(mx, my); if (sh) { if (!S.sel.has(sh.id)) rvSelectShape(sh, false); const [t, L] = cmVector(true); cmOpen(L, e.clientX, e.clientY, t); return; }
-  const id = rvPick(mx, my); if (id) { if (S.relSel !== id) selectRel(id); const c = cmRelief(true); if (c) cmOpen(c[1], e.clientX, e.clientY, c[0]); return; }
+  const id = rvPick(mx, my); if (id) { if (relCmPick(id, e)) return; const c = cmRelief(true); if (c) cmOpen(c[1], e.clientX, e.clientY, c[0]); return; }
   cmOpen([{ label: 'Tout voir', ico: 'fit', fn: () => rvFit(true) }, { label: 'Vue de dessus', fn: () => v3AnimTo(-Math.PI / 2, 1.5703, RV, rvReq) }, { label: 'Vue de face', fn: () => v3AnimTo(-Math.PI / 2, 0, RV, rvReq) }], e.clientX, e.clientY);
 }
 
