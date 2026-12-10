@@ -155,11 +155,15 @@ function relExactFn(it) {
 function relHeightFn(items, f2) {
   const L = items.map(it => { const g = relGrid[it.id], f = relSrc(it), r = (it.rot || 0) * Math.PI / 180; return g && f ? { it, g, f, ex: relExactFn(it), cs: Math.cos(r), sn: Math.sin(r), hw: it.w / 2, hh: it.h / 2, zH: +it.zH || 0, topZ: -(+it.top || 0), inv: !!it.invert, mode: it.mode || 'add', fe: Math.max(1e-6, 0.2 * Math.min(it.w / 2, it.h / 2)) } : null; }).filter(Boolean);
   const exact = L.some(o => o.ex); let H0;
+  /* 1.627 (issue 76) : reliefs groupés combinés d'abord entre eux, puis le groupe avec le reste (comme reliefCompose) */
+  const U = [], seen = new Map(); for (const o of L) { const G = !o.it.twin && relGrpOf(o.it); if (!G) { U.push(o); continue; } let u = seen.get(G.id); if (!u) { u = { grp: G, mem: [] }; seen.set(G.id, u); U.push(u); } u.mem.push(o); }
+  for (const u of U) if (u.grp) { u.gb = Math.min(...u.mem.map(o => o.topZ - relZH(o.it))); u.gt = Math.max(...u.mem.map(o => o.topZ)); u.dz = +u.grp.dz || 0; u.m = u.grp.mode || 'add'; }
+  const one = (o, x, y, cur) => { const dx = x - o.it.x, dy = y - o.it.y, lu = dx * o.cs + dy * o.sn, lv = -dx * o.sn + dy * o.cs; if (Math.abs(lu) > o.hw || Math.abs(lv) > o.hh) return cur;
+    const v = o.ex ? o.ex(lu / o.it.w + 0.5, 0.5 - lv / o.it.h) : relSample(o.f, o.g.nx, o.g.ny, lu / o.it.w + 0.5, 0.5 - lv / o.it.h); if (v !== v) return cur; /* relief généré : hauteur exacte (pas de facettes de la grille) */ const h = o.zH * (o.inv ? 1 - v : v), bot = o.topZ - o.zH, m = o.mode;
+    let w = 0; if (m === 'blend') { const t = Math.min(1, Math.min(o.hw - Math.abs(lu), o.hh - Math.abs(lv)) / o.fe); w = 0.5 * t * t * (3 - 2 * t); }
+    return relComb(cur, m, h, bot, o.topZ, w); };
   const fn = (x, y) => { if (f2) [x, y] = flipPt([x, y]); let cur = NaN;
-    for (const o of L) { const dx = x - o.it.x, dy = y - o.it.y, lu = dx * o.cs + dy * o.sn, lv = -dx * o.sn + dy * o.cs; if (Math.abs(lu) > o.hw || Math.abs(lv) > o.hh) continue;
-      const v = o.ex ? o.ex(lu / o.it.w + 0.5, 0.5 - lv / o.it.h) : relSample(o.f, o.g.nx, o.g.ny, lu / o.it.w + 0.5, 0.5 - lv / o.it.h); if (v !== v) continue; /* relief généré : hauteur exacte (pas de facettes de la grille) */ const h = o.zH * (o.inv ? 1 - v : v), bot = o.topZ - o.zH, m = o.mode;
-      let w = 0; if (m === 'blend') { const t = Math.min(1, Math.min(o.hw - Math.abs(lu), o.hh - Math.abs(lv)) / o.fe); w = 0.5 * t * t * (3 - 2 * t); }
-      cur = cur !== cur ? (m === 'sub' ? o.topZ - h : bot + h) : m === 'sub' ? cur - h : m === 'max' ? Math.max(cur, bot + h) : m === 'min' ? Math.min(cur, bot + h) : m === 'blend' ? cur + (bot + h - cur) * w : cur + h; }
+    for (const u of U) { if (!u.grp) { cur = one(u, x, y, cur); continue; } let cg = NaN; for (const o of u.mem) cg = one(o, x, y, cg); if (cg === cg) cur = relCombG(cur, u.m, cg - u.gb, u.gb, u.gt, u.dz); }
     return cur; };
   if (!exact) return fn;
   // reliefs générés (hauteur exacte, coûteuse) : valeurs gardées sur un réseau de 0,04 mm rempli à la demande par tuiles de 64 × 64 ; la fraise lit des

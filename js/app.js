@@ -597,7 +597,7 @@ let cmT = 0, cmTouch = false, cmGuard = false;
 document.addEventListener('pointerdown', e => { cmGuard = false; cmTouch = e.pointerType !== 'mouse'; }, true);
 for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) document.addEventListener(ev, () => { cmTouch = false; }, { capture: true, passive: true });
 function cmOpen(items, x, y, title) {
-  cmClose(); cmT = Date.now(); cmGuard = cmTouch; if (!items.length) return; const m = cmBuild(items, title); document.body.appendChild(m);
+  items = items.filter(Boolean); cmClose(); cmT = Date.now(); cmGuard = cmTouch; if (!items.length) return; const m = cmBuild(items, title); document.body.appendChild(m);
   const r = m.getBoundingClientRect(); m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
   const f = m.querySelector('.cmi:not(:disabled)'); if (f) f.focus({ preventScroll: true });
 }

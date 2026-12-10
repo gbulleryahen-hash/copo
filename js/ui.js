@@ -63,8 +63,10 @@ cv.addEventListener('pointerdown', e => {
       else if (gd) { drag = { mode: 'guide', axis: gd.axis, i: gd.i }; }
       else if (hi) { const was = S.imgSel === hi.id; if (!was) { IXF = false; selectImg(hi.id); } drag = { mode: 'imove', im: hi, off: [hi.x - p[0], hi.y - p[1]], toggleXf: was, X0: X, Y0: Y }; }
       else if (hr && !$('#tpWin').hidden) { tpRelPick(hr.id); }
-      else if (hr && e.shiftKey && S.relSel && S.relSel !== hr.id) { relMulti.add(S.relSel); if (relMulti.has(hr.id)) relMulti.delete(hr.id); else relMulti.add(hr.id); selectRel(hr.id, true); toast(trf('{n} reliefs sélectionnés : alignez-les ou répartissez-les (Dessin › Aligner et répartir).', { n: relSelIds().length })); }
-      else if (hr) { const was = S.relSel === hr.id; if (!was) { RXF = false; selectRel(hr.id); if (curTab !== 'relief') setTab('relief'); } drag = { mode: 'imove', im: hr, off: [hr.x - p[0], hr.y - p[1]], gx0: hr.x, gy0: hr.y, rel: true, toggleXf: was, X0: X, Y0: Y }; relDragPrep(hr); }
+      else if (hr && e.shiftKey && S.relSel && S.relSel !== hr.id) { relMulti.add(S.relSel); if (relMulti.has(hr.id)) relMulti.delete(hr.id); else relMulti.add(hr.id); selectRel(hr.id, true); toast(trf('{n} reliefs sélectionnés : alignez-les ou répartissez-les (Dessin › Aligner et répartir), ou groupez-les (Ctrl+G).', { n: relSelIds().length })); }
+      else if (hr) { const G = relGrpOf(hr), was = S.relSel === hr.id && (!G || S.ui.relGrp === G.id); if (!was) { RXF = false; if (G && S.ui.relGrp !== G.id) { S.relSel = hr.id; relGrpSel(G, true); } else selectRel(hr.id, !!(G && S.ui.relGrp === G.id)); if (curTab !== 'relief') setTab('relief'); }
+        const gm = G && S.ui.relGrp === G.id ? relGrpMembers(G).filter(i => i !== hr).map(i => ({ it: i, x: i.x, y: i.y })) : null; /* 1.627 : groupe choisi : tous ses reliefs suivent */
+        drag = { mode: 'imove', im: hr, off: [hr.x - p[0], hr.y - p[1]], gx0: hr.x, gy0: hr.y, rel: true, toggleXf: was, X0: X, Y0: Y, gm }; if (!gm) relDragPrep(hr); }
       else { S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } if (S.relSel && !swKeep) { S.relSel = null; relPanel(); } if (!e.shiftKey) S.sel.clear(); renderSel(); drag = { mode: 'band', sx0: X, sy0: Y, sx1: X, sy1: Y }; }
     }
   } else if (t === 'nodes') nodesDown(p, e, X, Y);
@@ -1215,8 +1217,8 @@ function act(a, btn) {
     case 'relBarDup': relDup(); return;
     case 'reverse': { if (!ss.length) return toast('Sélectionnez des vecteurs.'); ss.forEach(s => { s.nodes = reverseNodes(s.nodes); refresh(s); }); commit(); draw(); toast('Sens inversé.'); return; }
     case 'zFront': case 'zUp': case 'zDown': case 'zBack': arrange(a); return;
-    case 'group': { if (ss.length < 2) return toast('Sélectionnez au moins deux vecteurs.'); const g = uid(); ss.forEach(s => s.g = g); commit(false); renderSel(); toast('Groupe créé (' + ss.length + ' vecteurs).'); return; }
-    case 'ungroup': { if (!ss.some(s => s.g)) return toast('La sélection ne contient pas de groupe.'); ss.forEach(s => s.g = null); commit(false); renderSel(); toast('Groupe défait.'); return; }
+    case 'group': { if (relGrpCtx()) return relGroup(); if (ss.length < 2) return toast('Sélectionnez au moins deux vecteurs.'); const g = uid(); ss.forEach(s => s.g = g); commit(false); renderSel(); toast('Groupe créé (' + ss.length + ' vecteurs).'); return; }
+    case 'ungroup': { if (relGrpCtx()) return relUngroup(); if (!ss.some(s => s.g)) return toast('La sélection ne contient pas de groupe.'); ss.forEach(s => s.g = null); commit(false); renderSel(); toast('Groupe défait.'); return; }
     case 'alignL': case 'alignCH': case 'alignR': case 'alignT': case 'alignCV': case 'alignB': doAlign(a.slice(5)); return;
     case 'distH': doDistribute('x'); return;
     case 'distV': doDistribute('y'); return;

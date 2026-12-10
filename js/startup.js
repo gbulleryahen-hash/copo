@@ -174,7 +174,7 @@ var BLANK_START = false;
       try { const o = JSON.parse(saved), f = LS.get(WKY('copo.curFile')) || ''; recentPut({ key: '~session:' + WID, name: f || tr('Sans titre'), file: f, when: Date.now(), text: saved, thumb: projThumb(o) }); } catch { }
       BLANK_START = true; COPO_READY.then(() => { tpBoot = false; newArm = Date.now(); act('new'); hist = [histEntry(null)]; delete hist[0].full; hi = 0; }); } }
   try { sessionStorage.setItem('copo.alive', '1'); } catch { } LS.set('copo.used', '1');
-  bindImgPanel(); bindRelPanel(); relPanel(); loadImgData(); viewsApply(); dgInit(); icoInit(); dRefresh();
+  bindImgPanel(); bindRelPanel(); bindRelGrp(); relPanel(); loadImgData(); viewsApply(); dgInit(); icoInit(); dRefresh();
   renderTools(); renderSel(); renderLayers(); renderGuides(); renderImgPanel(); trStart(); requestAnimationFrame(fit);
 })();
 
