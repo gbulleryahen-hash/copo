@@ -416,6 +416,7 @@ function coWelcome() {
     if (x.url) fetch(x.url).then(r => r.json()).then(o => { const im = b.querySelector('.cw-th'); im.innerHTML = '<img alt="" src="' + projThumb(o) + '">'; }).catch(() => { }); }
   const when = t => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString(LANG === 'fr' ? 'fr-FR' : undefined, { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(LANG === 'fr' ? 'fr-FR' : undefined, { day: 'numeric', month: 'short' }); };
   let REC = [];
+  { const st = w.querySelector('#cwRec'); st.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && st.scrollWidth > st.clientWidth) { e.preventDefault(); st.scrollLeft += e.deltaY; } }, { passive: false }); } // 1.618 : la molette fait défiler les fichiers récents de côté
   recentAll().then(L => { REC = L; if (!L.length) return; const box = w.querySelector('#cwRec'); w.querySelector('#cwRecSec').hidden = false;
     for (const e of L) { const b = card(isSess(e.key) ? T('Session non enregistrée') : e.name.replace(/\.copo$/i, ''), (isSess(e.key) ? (e.file ? e.file.replace(/\.copo$/i, '') + ' · ' : '') : '') + when(e.when), e.thumb, { rec: e.key }); if (isSess(e.key)) b.classList.add('cw-sess');
       const x = document.createElement('span'); x.className = 'cw-x'; x.setAttribute('role', 'button'); x.setAttribute('aria-label', T('Retirer de la liste')); x.title = T('Retirer de la liste'); x.textContent = '×'; x.dataset.recx = e.key; b.appendChild(x); box.appendChild(b); } });
