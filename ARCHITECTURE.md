@@ -45,6 +45,10 @@ rien à construire.
 - **Version.** `node tools/version.js 1.xxx` change le numéro partout : `COPO_VERSION`, fenêtre À propos, mode
   d'emploi, et le `?v=` des fichiers appelés par `index.html` (le navigateur recharge alors les fichiers modifiés).
 - **Nouveau fichier.** L'ajouter dans `index.html` (à sa place dans l'ordre, avec `?v=`) et dans la liste de `sw.js`.
+- **Tailles des champs et des boutons.** Variables de `css/copo.css` : `--h-ctl` (28 px : champs, menus, boutons
+  texte), `--h-pri` (32 px : boutons principaux), `--h-sm` (24 px : petits boutons des listes) ; sur écran tactile
+  36, 40 et 32 px. Un nouveau champ ou bouton prend ces hauteurs, sans marges en haut et en bas. Exceptions voulues :
+  onglets, menu du haut, gros boutons de déplacement de l'onglet Usiner, cartes et segments illustrés.
 
 ## Vérifications avant de publier
 
