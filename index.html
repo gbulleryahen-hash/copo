@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/machine.css?v=1.618">
-<link rel="stylesheet" href="css/copo.css?v=1.618">
+<link rel="stylesheet" href="css/machine.css?v=1.619">
+<link rel="stylesheet" href="css/copo.css?v=1.619">
 <script>/* Compteur de visites GoatCounter (sans cookie), seulement sur copo-cnc.fr */
 if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('script'); gcs.async = true; gcs.src = 'https://gc.zgo.at/count.js'; gcs.setAttribute('data-goatcounter', 'https://copo-cnc.goatcounter.com/count'); document.head.appendChild(gcs); }</script>
 </head>
@@ -506,24 +506,24 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
             <div class="zhrow"><svg class="zfig" viewBox="0 0 96 60" aria-hidden="true"><path d="M16 6H90V56H16Z" fill="#bdb9ae" stroke="#1a1a1a" stroke-width="1" stroke-linejoin="round"/><path d="M20 56L38 38L48 45L62 26L86 56Z" fill="#c46a2b" stroke="#1a1a1a" stroke-width="1" stroke-linejoin="round"/><path d="M12 6L4 6" stroke="#262626" stroke-width="3.5"/><path d="M58 26L4 26" stroke="#262626" stroke-width="3.5"/><path d="M8 6L8 26" stroke="#262626" stroke-width="3.8000000000000003"/><path d="M4.5 6L11.5 6" stroke="#262626" stroke-width="3.8000000000000003"/><path d="M4.5 26L11.5 26" stroke="#262626" stroke-width="3.8000000000000003"/><path d="M12 6L4 6" stroke="#8fb2ff" stroke-width="1.3"/><path d="M58 26L4 26" stroke="#8fb2ff" stroke-width="1.3"/><path d="M8 6L8 26" stroke="#8fb2ff" stroke-width="1.6"/><path d="M4.5 6L11.5 6" stroke="#8fb2ff" stroke-width="1.6"/><path d="M4.5 26L11.5 26" stroke="#8fb2ff" stroke-width="1.6"/></svg><label>Haut du brut → haut du relief (mm)<input data-u="len" type="number" id="rlTop" step="0.1"></label></div>
             <div class="zhrow"><svg class="zfig" viewBox="0 0 96 60" aria-hidden="true"><path d="M16 6H90V56H16Z" fill="#bdb9ae" stroke="#1a1a1a" stroke-width="1" stroke-linejoin="round"/><path d="M20 42L38 24L48 31L62 12L86 42Z" fill="#c46a2b" stroke="#1a1a1a" stroke-width="1" stroke-linejoin="round"/><path d="M12 42L4 42" stroke="#262626" stroke-width="3.5"/><path d="M12 56L4 56" stroke="#262626" stroke-width="3.5"/><path d="M8 42L8 56" stroke="#262626" stroke-width="3.8000000000000003"/><path d="M4.5 42L11.5 42" stroke="#262626" stroke-width="3.8000000000000003"/><path d="M4.5 56L11.5 56" stroke="#262626" stroke-width="3.8000000000000003"/><path d="M12 42L4 42" stroke="#8fb2ff" stroke-width="1.3"/><path d="M12 56L4 56" stroke="#8fb2ff" stroke-width="1.3"/><path d="M8 42L8 56" stroke="#8fb2ff" stroke-width="1.6"/><path d="M4.5 42L11.5 42" stroke="#8fb2ff" stroke-width="1.6"/><path d="M4.5 56L11.5 56" stroke="#8fb2ff" stroke-width="1.6"/></svg><label>Bas du brut → bas du relief (mm)<input data-u="len" type="number" id="rlBot" step="0.1"></label></div>
             <label class="rlmodel"><span class="rlmh">Combinaison avec les reliefs du dessus de la liste<span class="tipw tipr"><button type="button" class="tipi" aria-label="En savoir plus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.4"/></svg></button><span class="tipb" role="tooltip" id="rlModeHint"></span></span></span><select id="rlMode" hidden><option value="add">Ajouter</option><option value="sub">Soustraire</option><option value="max">Garder le plus haut</option><option value="min">Garder le plus bas</option><option value="blend">Mélanger</option></select><span class="rlmodes" id="rlModeB"></span></label>
-            <div class="orow">
+            <div class="selbox rlselbox">
               <div class="ogrid sm" id="rlAnchor" role="group" aria-label="Point de référence">
                 <button data-a="tl" title="Coin haut gauche"></button><button data-a="tc" title="Milieu haut"></button><button data-a="tr" title="Coin haut droit"></button>
                 <button data-a="ml" title="Milieu gauche"></button><button data-a="mc" title="Centre"></button><button data-a="mr" title="Milieu droit"></button>
                 <button data-a="bl" title="Coin bas gauche"></button><button data-a="bc" title="Milieu bas"></button><button data-a="br" title="Coin bas droit"></button>
               </div>
-              <div class="sfields">
-                <label>X<input data-u="len" type="number" id="rlX" step="0.1"></label>
-                <label>Y<input data-u="len" type="number" id="rlY" step="0.1"></label>
-                <label>Largeur<input data-u="len" type="number" id="rlW" step="0.1" min="0.1"></label>
-                <label>Hauteur<input data-u="len" type="number" id="rlH" step="0.1" min="0.1"></label>
-              </div>
+              <label class="inl"><span>X</span><input data-u="len" type="number" id="rlX" step="0.1"></label>
+              <label class="inl" title="Largeur"><span data-lfr="L" data-len="W" data-lzh="宽">L</span><input data-u="len" type="number" id="rlW" step="0.1" min="0.1"></label>
+              <button type="button" class="lockb" id="rlLockB" aria-pressed="true" title="Garder les proportions (Z suit la taille)" aria-label="Garder les proportions"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="lk-on" d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/><path class="lk-off" d="M9 6.5l1.5-1.5a4 4 0 0 1 5.66 5.66L14.5 12.5M9.5 11.5L7.84 13.16a4 4 0 0 0 5.66 5.66L15 17.5M4 4l16 16"/></svg><input type="checkbox" id="rlLock" checked hidden></button>
+              <label class="inl"><span>Y</span><input data-u="len" type="number" id="rlY" step="0.1"></label>
+              <label class="inl" title="Hauteur"><span>H</span><input data-u="len" type="number" id="rlH" step="0.1" min="0.1"></label>
             </div>
-            <label class="chk"><input type="checkbox" id="rlLock" checked> Garder les proportions (Z suit la taille)</label>
-            <div class="g3" id="rlTiltRow">
-              <label id="rlRxRow" title="Bascule le modèle autour de l’axe X (STL seulement)">Angle X (°)<input type="number" id="rlRx" step="1"></label>
-              <label id="rlRyRow" title="Bascule le modèle autour de l’axe Y (STL seulement)">Angle Y (°)<input type="number" id="rlRy" step="1"></label>
-              <label title="Rotation à plat, autour de l’axe Z">Angle Z (°)<input type="number" id="rlR" step="1"></label>
+            <div class="selline" id="rlTiltRow">
+              <label class="inl selrot" title="Rotation à plat, autour de l’axe Z"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/></svg><input type="number" id="rlR" step="1" aria-label="Angle Z"><span class="u">°</span></label>
+              <span class="irow rltilt">
+                <label class="inl selrot" id="rlRxRow" title="Bascule le modèle autour de l’axe X (STL seulement)"><span class="ax" data-notr>∠X</span><input type="number" id="rlRx" step="1" aria-label="Angle X"><span class="u">°</span></label>
+                <label class="inl selrot" id="rlRyRow" title="Bascule le modèle autour de l’axe Y (STL seulement)"><span class="ax" data-notr>∠Y</span><input type="number" id="rlRy" step="1" aria-label="Angle Y"><span class="u">°</span></label>
+              </span>
             </div>
             <div id="rlTwoBox">
               <label class="chk" title="Le modèle est usiné des deux côtés : le dessus en face 1, puis la pièce est retournée et le dessous est usiné en face 2. Le plan de joint sépare les deux faces."><input type="checkbox" id="rlTwo"> Pièce en deux faces (usiner aussi le dessous)</label>
@@ -784,7 +784,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.618</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.619</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1251,28 +1251,28 @@ if (!window.d3) document.write('<script src="https://cdn.jsdelivr.net/npm/d3-del
 window.COPO_LANGS = [
   { k: 'fr', name: 'Français', short: 'FR', ok: 'Interface en français.' },
   { k: 'en', name: 'English', short: 'EN', ok: 'Interface in English.' },
-  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.618', html: 'zh-CN', plur: false },
+  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.619', html: 'zh-CN', plur: false },
 ];
 window.LDICT = {}; window.COPO_LANG = (k, d) => { LDICT[k] = d; };
 (() => { let v = null; try { v = localStorage.getItem('copo.lang'); } catch (e) { } const nav = (navigator.language || '').toLowerCase();
   const L = COPO_LANGS.find(l => l.k === v) || COPO_LANGS.find(l => nav.startsWith(l.k)); if (L && L.file) document.write('<script src="' + L.file + '"><\/script>'); })();
 </script>
-<script src="lang/en.js?v=1.618"></script>
-<script src="js/core.js?v=1.618"></script>
-<script src="js/geometry.js?v=1.618"></script>
-<script src="js/toolpaths.js?v=1.618"></script>
-<script src="js/gcode.js?v=1.618"></script>
-<script src="js/shapes.js?v=1.618"></script>
-<script src="js/app.js?v=1.618"></script>
-<script src="js/drawing.js?v=1.618"></script>
-<script src="js/pcb.js?v=1.618"></script>
-<script src="js/ui.js?v=1.618"></script>
-<script src="js/gadgets.js?v=1.618"></script>
-<script src="js/panels.js?v=1.618"></script>
-<script src="js/simulation.js?v=1.618"></script>
-<script src="js/relief.js?v=1.618"></script>
-<script src="js/startup.js?v=1.618"></script>
-<script src="js/machine.js?v=1.618"></script>
+<script src="lang/en.js?v=1.619"></script>
+<script src="js/core.js?v=1.619"></script>
+<script src="js/geometry.js?v=1.619"></script>
+<script src="js/toolpaths.js?v=1.619"></script>
+<script src="js/gcode.js?v=1.619"></script>
+<script src="js/shapes.js?v=1.619"></script>
+<script src="js/app.js?v=1.619"></script>
+<script src="js/drawing.js?v=1.619"></script>
+<script src="js/pcb.js?v=1.619"></script>
+<script src="js/ui.js?v=1.619"></script>
+<script src="js/gadgets.js?v=1.619"></script>
+<script src="js/panels.js?v=1.619"></script>
+<script src="js/simulation.js?v=1.619"></script>
+<script src="js/relief.js?v=1.619"></script>
+<script src="js/startup.js?v=1.619"></script>
+<script src="js/machine.js?v=1.619"></script>
 
 </body>
 </html>
