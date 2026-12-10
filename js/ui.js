@@ -243,7 +243,9 @@ function endPointer(e) {
   }
   else if (D.mode === 'band') {
     const a = [wx(Math.min(D.sx0, D.sx1)), wy(Math.max(D.sy0, D.sy1))], b = [wx(Math.max(D.sx0, D.sx1)), wy(Math.min(D.sy0, D.sy1))];
-    if (Math.abs(D.sx1 - D.sx0) + Math.abs(D.sy1 - D.sy0) > 4) for (const s of S.shapes) { if (!editable(s)) continue; const bb = bbox([s]); if (bb.x0 >= a[0] && bb.x1 <= b[0] && bb.y0 >= a[1] && bb.y1 <= b[1]) groupIds(s).forEach(id => S.sel.add(id)); }
+    const touch = D.sx1 < D.sx0; // tiré vers la gauche : tout ce que le cadre touche ; vers la droite : ce qui est entièrement dedans
+    const picked = s => { if (touch) return ptsTouchRect(s.pts, s.closed, a[0], a[1], b[0], b[1]); const bb = bbox([s]); return bb.x0 >= a[0] && bb.x1 <= b[0] && bb.y0 >= a[1] && bb.y1 <= b[1]; };
+    if (Math.abs(D.sx1 - D.sx0) + Math.abs(D.sy1 - D.sy0) > 4) for (const s of S.shapes) if (editable(s) && picked(s)) groupIds(s).forEach(id => S.sel.add(id));
     renderSel();
   }
   else if (['rect', 'ellipse', 'circle', 'polygon', 'slot'].includes(D.mode)) { const tmp = previewShape(D); if (tmp && tmp.pts.length > 2) { const s = mkShape(tmp.nodes, true); if (s) { S.sel.clear(); S.sel.add(s.id); renderSel(); commit(); cfFromDrag(D, s); } } }
