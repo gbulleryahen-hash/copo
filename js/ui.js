@@ -1065,7 +1065,7 @@ function doNest() {
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { act.shift = e.shiftKey; act(b.dataset.act, b); act.shift = false; } });
 let openMenu = null;
 function closeMenus() { $$('.msubw.on').forEach(w => { w.classList.remove('on'); w.firstElementChild.setAttribute('aria-expanded', 'false'); }); $$('.mdrop').forEach(d => d.hidden = true); $$('.mtop').forEach(b => b.setAttribute('aria-expanded', 'false')); openMenu = null; }
-function refreshToggles() { $$('[data-tgl]').forEach(b => { const on = S.ui[b.dataset.tgl] !== false && !!S.ui[b.dataset.tgl]; b.classList.toggle('on', on); if (b.classList.contains('tg')) b.setAttribute('aria-pressed', on); });  const sb = $('#snapBar'); if (sb) sb.classList.toggle('snapoff', S.ui.snapAll === false); }
+function refreshToggles() { $$('[data-tgl]').forEach(b => { const on = b.dataset.tgl === 'relShow' ? S.relief.show !== false : S.ui[b.dataset.tgl] !== false && !!S.ui[b.dataset.tgl]; b.classList.toggle('on', on); if (b.classList.contains('tg')) b.setAttribute('aria-pressed', on); });  const sb = $('#snapBar'); if (sb) sb.classList.toggle('snapoff', S.ui.snapAll === false); }
 $$('.mtop').forEach(b => {
   b.onclick = e => { e.stopPropagation(); const d = b.nextElementSibling, was = !d.hidden; closeMenus(); if (!was) { refreshToggles(); d.hidden = false; b.setAttribute('aria-expanded', 'true'); openMenu = b; } };
   b.onmouseenter = () => { if (openMenu && openMenu !== b) b.click(); };
