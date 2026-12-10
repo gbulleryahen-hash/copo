@@ -20,7 +20,7 @@ function peekSet(pane, on) { if (!pane) return; pane.classList.toggle('peek', !!
   $('#tpTypeLine').addEventListener('click', e => { if (e.target.closest('a')) { e.preventDefault(); w.classList.toggle('chgtype'); } });
   w.addEventListener('click', e => { if (e.target.closest('.seg[data-f="type"] button')) setTimeout(() => w.classList.remove('chgtype'), 0); });
 })();
-function relSetm() { const p = document.querySelector('[data-pane="relief"]'); if (p) p.classList.toggle('setm', !!(typeof relCur === 'function' && relCur())); }
+function relSetm() { const p = document.querySelector('[data-pane="relief"]'); if (p) p.classList.toggle('setm', !!(typeof relCur === 'function' && (relCur() || (typeof relGrpCur === 'function' && relGrpCur())))); }
 { const _rp = relPanel; relPanel = function (...a) { const r = _rp.apply(this, a); relSetm(); return r; }; }
 { const _rc = rightClick; rightClick = function () { if (!$('#tpWin').hidden) { act('tpCancel'); return; } if (S.relSel && curTab === 'relief') { act('relSetClose'); } return _rc(); }; }
 function tpTypeSync() {

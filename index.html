@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/machine.css?v=1.627">
-<link rel="stylesheet" href="css/copo.css?v=1.627">
+<link rel="stylesheet" href="css/machine.css?v=1.628">
+<link rel="stylesheet" href="css/copo.css?v=1.628">
 <script>/* Compteur de visites GoatCounter (sans cookie), seulement sur copo-cnc.fr */
 if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('script'); gcs.async = true; gcs.src = 'https://gc.zgo.at/count.js'; gcs.setAttribute('data-goatcounter', 'https://copo-cnc.goatcounter.com/count'); document.head.appendChild(gcs); }</script>
 </head>
@@ -476,17 +476,25 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
         </section>
         <section class="blk"><h3 id="relListH">Éléments du relief</h3>
           <ul class="imglist" id="relList"></ul>
-          <div id="relGrpBox" class="rlgrp" hidden>
-            <div class="rlgrp-h">Groupe de reliefs</div>
-            <label>Nom<input type="text" id="rgName"></label>
-            <div class="g2">
-              <label title="Comment le groupe, une fois combiné en lui-même, se combine avec les reliefs avant lui dans la liste">Combinaison<select id="rgMode"><option value="add">Ajouter</option><option value="sub">Soustraire</option><option value="max">Garder le plus haut</option><option value="min">Garder le plus bas</option></select></label>
-              <label title="Monte (positif) ou descend (négatif) tout le groupe">Décalage en hauteur (mm)<input data-u="len" type="number" id="rgDz" step="0.1"></label>
-            </div>
-            <div class="irow"><label title="Tourne tout le groupe autour du centre de son cadre">Tourner le groupe (°)<input type="number" id="rgRot" step="1" value="90"></label><button type="button" id="rgRotB">Tourner</button></div>
-            <div class="irow"><label title="Agrandit ou réduit tout le groupe (largeur, longueur et épaisseur), autour du centre de son cadre">Échelle du groupe (%)<input type="number" id="rgScl" step="1" min="1" value="100"></label><button type="button" id="rgSclB">Mettre à l’échelle</button></div>
+          <div id="relGrpBox" hidden>
+            <div class="rlname"><input type="text" id="rgName" aria-label="Nom du groupe" placeholder="Nom du groupe"></div>
             <p class="hint" id="rgInfo"></p>
-            <div class="row"><button type="button" id="rgUngrp">Dégrouper</button><button type="button" id="rgMerge" title="Le groupe devient un seul relief, calculé comme il apparaît. Ses reliefs ne sont plus modifiables séparément (Ctrl+Z annule).">Fusionner en un seul relief</button></div>
+            <label class="rlmodel"><span class="rlmh">Combinaison du groupe avec les reliefs du dessus de la liste<span class="tipw tipr"><button type="button" class="tipi" aria-label="En savoir plus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.4"/></svg></button><span class="tipb" role="tooltip" id="rgModeHint">Les reliefs du groupe se combinent d’abord entre eux (chacun selon sa propre combinaison), puis le résultat se combine avec les reliefs placés avant le groupe dans la liste.</span></span></span><span class="rlmodes" id="rgModeB"></span></label>
+            <div class="selbox rlselbox">
+              <div class="ogrid sm" id="rgAnchor" role="group" aria-label="Point de référence">
+                <button data-a="tl" title="Coin haut gauche"></button><button data-a="tc" title="Milieu haut"></button><button data-a="tr" title="Coin haut droit"></button>
+                <button data-a="ml" title="Milieu gauche"></button><button data-a="mc" title="Centre"></button><button data-a="mr" title="Milieu droit"></button>
+                <button data-a="bl" title="Coin bas gauche"></button><button data-a="bc" title="Milieu bas"></button><button data-a="br" title="Coin bas droit"></button>
+              </div>
+              <label class="inl"><span>X</span><input data-u="len" type="number" id="rgX" step="0.1"></label>
+              <label class="inl" title="Largeur du groupe"><span data-lfr="L" data-len="W" data-lzh="宽">L</span><input data-u="len" type="number" id="rgW" step="0.1" min="0.1"></label>
+              <button type="button" class="lockb" id="rgLockB" aria-pressed="true" title="Garder les proportions (Z suit la taille)" aria-label="Garder les proportions"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="lk-on" d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/><path class="lk-off" d="M9 6.5l1.5-1.5a4 4 0 0 1 5.66 5.66L14.5 12.5M9.5 11.5L7.84 13.16a4 4 0 0 0 5.66 5.66L15 17.5M4 4l16 16"/></svg><input type="checkbox" id="rgLock" checked hidden></button>
+              <label class="inl"><span>Y</span><input data-u="len" type="number" id="rgY" step="0.1"></label>
+              <label class="inl" title="Hauteur du groupe"><span>H</span><input data-u="len" type="number" id="rgH" step="0.1" min="0.1"></label>
+            </div>
+            <div class="selline"><label class="inl selrot" title="Rotation à plat de tout le groupe, autour du centre de son cadre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/></svg><input type="number" id="rgR" step="1" aria-label="Angle Z"><span class="u">°</span></label></div>
+            <label title="Monte (positif) ou descend (négatif) tout le groupe">Décalage en hauteur du groupe (mm)<input data-u="len" type="number" id="rgDz" step="0.1"></label>
+            <div class="row rgfoot"><button type="button" id="rgUngrp">Dégrouper</button><button type="button" id="rgMerge" title="Le groupe devient un seul relief, calculé comme il apparaît. Ses reliefs ne sont plus modifiables séparément (Ctrl+Z annule).">Fusionner en un seul relief</button></div>
           </div>
           <div id="relProps" hidden>
             <div class="rlname"><input type="text" id="rlName" aria-label="Nom" placeholder="Nom"></div>
@@ -796,7 +804,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.627</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.628</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1263,28 +1271,28 @@ if (!window.d3) document.write('<script src="https://cdn.jsdelivr.net/npm/d3-del
 window.COPO_LANGS = [
   { k: 'fr', name: 'Français', short: 'FR', ok: 'Interface en français.' },
   { k: 'en', name: 'English', short: 'EN', ok: 'Interface in English.' },
-  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.627', html: 'zh-CN', plur: false },
+  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.628', html: 'zh-CN', plur: false },
 ];
 window.LDICT = {}; window.COPO_LANG = (k, d) => { LDICT[k] = d; };
 (() => { let v = null; try { v = localStorage.getItem('copo.lang'); } catch (e) { } const nav = (navigator.language || '').toLowerCase();
   const L = COPO_LANGS.find(l => l.k === v) || COPO_LANGS.find(l => nav.startsWith(l.k)); if (L && L.file) document.write('<script src="' + L.file + '"><\/script>'); })();
 </script>
-<script src="lang/en.js?v=1.627"></script>
-<script src="js/core.js?v=1.627"></script>
-<script src="js/geometry.js?v=1.627"></script>
-<script src="js/toolpaths.js?v=1.627"></script>
-<script src="js/gcode.js?v=1.627"></script>
-<script src="js/shapes.js?v=1.627"></script>
-<script src="js/app.js?v=1.627"></script>
-<script src="js/drawing.js?v=1.627"></script>
-<script src="js/pcb.js?v=1.627"></script>
-<script src="js/ui.js?v=1.627"></script>
-<script src="js/gadgets.js?v=1.627"></script>
-<script src="js/panels.js?v=1.627"></script>
-<script src="js/simulation.js?v=1.627"></script>
-<script src="js/relief.js?v=1.627"></script>
-<script src="js/startup.js?v=1.627"></script>
-<script src="js/machine.js?v=1.627"></script>
+<script src="lang/en.js?v=1.628"></script>
+<script src="js/core.js?v=1.628"></script>
+<script src="js/geometry.js?v=1.628"></script>
+<script src="js/toolpaths.js?v=1.628"></script>
+<script src="js/gcode.js?v=1.628"></script>
+<script src="js/shapes.js?v=1.628"></script>
+<script src="js/app.js?v=1.628"></script>
+<script src="js/drawing.js?v=1.628"></script>
+<script src="js/pcb.js?v=1.628"></script>
+<script src="js/ui.js?v=1.628"></script>
+<script src="js/gadgets.js?v=1.628"></script>
+<script src="js/panels.js?v=1.628"></script>
+<script src="js/simulation.js?v=1.628"></script>
+<script src="js/relief.js?v=1.628"></script>
+<script src="js/startup.js?v=1.628"></script>
+<script src="js/machine.js?v=1.628"></script>
 
 </body>
 </html>
