@@ -229,6 +229,7 @@ function onLine(l) {
   if (/^\[VER:/.test(l)) { K.ver = l.slice(5, -1); if (/fluidnc/i.test(l)) K.fluid = true; log(l); return; }
   { const m = /^\$(\d+)=(-?[\d.]+)/.exec(l); if (m) { K.set[+m[1]] = +m[2]; log(l, 'm'); return; } }
   if (/^Grbl|^GrblHAL/i.test(l)) { K.fluid = /fluidnc/i.test(l) || K.fluid; K.hal = /grblhal/i.test(l); K.ctrl = K.fluid ? 'FluidNC' : K.hal ? 'grblHAL' : 'GRBL'; K.welcome = true; log(l, 'a'); flush('reset', true); if (K.prog) progAbort('reset'); ui(); return; }
+  if (/Reset to continue/i.test(l)) K.needReset = true; /* 1.625 : la carte attend une remise à zéro (0x18) */
   log(l, /^\[MSG/.test(l) ? 'a' : '');
 }
 function status(l) {
@@ -313,7 +314,15 @@ async function home(ax) {
   catch (e) { say('Prise d’origine interrompue (' + e + ').'); }
   K.busy = ''; ui();
 }
-async function unlock() { if (!conn()) return; try { await cmd('$X'); await cmd('G90'); } catch { } if (limOn() && !K.homed) K.homeSkip = true; K.alarm = null; ui(); }
+/* 1.625 : fin de course touché (ALARM 1 ou 2, « Reset to continue ») : la carte ne répond plus qu'à la remise à zéro (0x18) ; $X seul restait sans réponse.
+   Remise à zéro d'abord (sans réponse à $X en 3 s aussi), puis $X. */
+function cmdT(line, ms) { return Promise.race([cmd(line), new Promise((_, rej) => setTimeout(() => rej('timeout'), ms))]); }
+async function softReset() { flush('reset', true); K.welcome = false; log('> remise à zéro (0x18)', 'e'); rt('\x18'); const t0 = Date.now(); while (!K.welcome && Date.now() - t0 < 4000) await sleep(50); K.needReset = false; await sleep(200); }
+async function unlock() { if (!conn()) return;
+  if (K.needReset || (K.alarm && [1, 2, 10].includes(K.alarm.n))) await softReset();
+  try { await cmdT('$X', 3000); } catch (e) { if (e === 'timeout') { await softReset(); try { await cmdT('$X', 3000); } catch { } } }
+  try { await cmdT('G90', 3000); } catch { }
+  if (limOn() && !K.homed) K.homeSkip = true; K.alarm = null; ui(); if (/[XYZ]/.test(K.pn || '')) say('Fin de course encore appuyé : éloignez la machine de la butée avec les flèches, dans l’autre sens.'); }
 
 /* ---------------- origine pièce ---------------- */
 async function setZero(a, v) { if (!conn() || moving()) return; v = +v || 0; try { await cmd('G10 L20 P' + K.wcs + ' ' + a.toUpperCase() + n3(v)); K.ws[a] = true; K.originLost = false; if (a === 'z' && K.prog && K.prog.tc && K.prog.tc.ready) K.prog.tc.probed = true; } catch (e) { say('Refusé par la machine : ' + e); } ui(); }
@@ -585,6 +594,8 @@ function progFeed() {
   }
   if (P.i >= P.L.length) P.all = true;
 }
+/* 1.625 : ligne refusée qui déplaçait la fraise : les lignes suivantes, déjà dans la carte, ont pu partir d'une autre hauteur */
+function errNote(E) { const t = String((E && E.line) || '').toUpperCase(); if (!/[XYZ]\s*[-+.\d]|G0*[0-3](?![\d.])/.test(t)) return ''; return '<p class="cnc-s" style="margin:6px 0 0"><b>Attention :</b> cette ligne déplaçait la fraise' + (/Z\s*[-+.\d]/.test(t) ? ' en Z' : '') + '. Les lignes suivantes, déjà envoyées, ont pu s’exécuter depuis une autre position. Plus sûr : <b>Arrêter</b>, corriger, puis <b>Reprendre à la ligne ' + E.ln + '</b>.</p>'; }
 function progError(idx, e) { const P = K.prog; if (!P) return; rt('!'); P.err = { idx, ln: P.L[idx].ln || idx + 1, e, line: P.L[idx].t }; log('Arrêt sur erreur, ligne ' + P.err.ln + ' : ' + P.L[idx].t, 'e'); U.vol = 4; ui(); }
 function progResumeErr() { const P = K.prog; if (!P || !P.err) return; P.err = null; rt('~'); progFeed(); ui(); }
 async function progDone() { const P = K.prog; K.prog = null; if (K.pts) K.doneK = K.pts.length - 1; { const I = PI_; if (I && I.segs && !EXT) { const D = K.doneTps || (K.doneTps = new Set()); I.segs.forEach(g => D.add(g.tp.id)); } } K.finished = true; log('— Programme terminé (' + fmtT((Date.now() - P.t0) / 1000) + ') —', 'm');
@@ -657,7 +668,10 @@ const tcSafeZ = tc => tc && K.prog && K.prog.ext ? Math.max(tc.zb !== undefined 
 async function tcResume() {
   const P = K.prog; if (!P || !P.tc) return; const sz = tcSafeZ(P.tc); K.tool = P.tc.tool; P.tc = null; tcClose(); K.trail0 = Math.max(0, K.doneK); /* nouvelle fraise : le tracé gris des parcours précédents s'efface */
   P.lift = true; /* 1.624 : aucune ligne du programme avant la fin de la remontée (sinon le G0 Z arrivait au milieu d'une passe : passe usinée en l'air, ou déplacement X Y au ras du brut) */
-  try { await seq(['G90', 'G0 Z' + n3(sz)]); } catch { } P.lift = false; ui(); progFeed();
+  let F = 0; for (let j = Math.min(P.i, P.L.length) - 1; j >= 0 && !F; j--) { const m = /F\s*([\d.]+)/i.exec((P.L[j] && P.L[j].t) || ''); if (m && !/^\s*G0*(38|4)\b/i.test(P.L[j].t)) F = +m[1]; } /* 1.625 : avance du programme rétablie (le palpage l'avait changée) */
+  let ok = true; try { await seq(['G90', 'G0 Z' + n3(sz)].concat(F > 0 ? ['F' + n3(F)] : [])); } catch { ok = false; } P.lift = false;
+  if (!ok || K.prog !== P) { if (K.prog === P) progAbort('remontée impossible après le changement d’outil'); say('La remontée après le changement d’outil n’a pas pu se faire : usinage arrêté. Vérifiez la machine, puis « Reprendre à la ligne… ».'); ui(); return; } /* 1.625 : avant, le programme continuait quand même */
+  ui(); progFeed();
 }
 function tcRender() { const el = q('#cncTc'); if (el) el.remove(); if (K.prog && K.prog.tc && !K.prog.tc.shown) { K.prog.tc.shown = true; U.fTop = true; U.floatMin = false; const rv = q('#rv3'); if (rv) rv.classList.remove('cnc-fmin'); } if (curTab === 'usiner') ovRender(); }
 function tcClose() { const el = q('#cncTc'); if (el) el.remove(); }
@@ -999,7 +1013,7 @@ const CI = {"plug": "<path d=\"M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5\"/
 const ci = (n, z, r) => '<svg class="ci" viewBox="0 0 24 24" width="' + (z || 16) + '" height="' + (z || 16) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (r ? ' style="transform:rotate(' + r + 'deg)"' : '') + '>' + CI[n] + '</svg>'; // icônes au trait, comme le reste de COPO
 function liteBody() { // sans étapes guidées : seulement les outils prise d'origine et palpage
   const c = conn(), dis = !c || moving() || !!K.prog; let h = '';
-  if (K.prog && K.prog.err) h += '<div class="cnc-box err"><b class="t">Erreur de la machine, ligne ' + K.prog.err.ln + '</b><code>' + esc(K.prog.err.line) + '</code> → ' + esc(K.prog.err.e) + '<div class="cnc-row" style="margin-top:7px"><button class="cnc-btn sm" data-c="errGo">Ignorer et reprendre</button><button class="cnc-btn sm" data-c="stop">Arrêter</button></div></div>';
+  if (K.prog && K.prog.err) h += '<div class="cnc-box err"><b class="t">Erreur de la machine, ligne ' + K.prog.err.ln + '</b><code>' + esc(K.prog.err.line) + '</code> → ' + esc(K.prog.err.e) + '' + errNote(K.prog.err) + '<div class="cnc-row" style="margin-top:7px"><button class="cnc-btn sm" data-c="errGo">Ignorer et reprendre</button><button class="cnc-btn sm" data-c="stop">Arrêter</button></div></div>';
   if (K.prog && K.st === 'Hold' && !K.prog.tc && !K.prog.err && K.prog.m0) h += '<div class="cnc-box warn"><b class="t">Pause demandée par le programme</b>' + esc(K.prog.m0) + '</div>';
   return h;
 }
@@ -1034,7 +1048,7 @@ function launchBody() {
   if (!conn()) return '<p class="cnc-m">Connectez d’abord la machine.</p>';
   const P = progInfo(), C = checks();
   let h = '';
-  if (K.prog && K.prog.err) h += '<div class="cnc-box err"><b class="t">Erreur de la machine, ligne ' + K.prog.err.ln + '</b><code>' + esc(K.prog.err.line) + '</code> → ' + esc(K.prog.err.e) + '<div class="cnc-row" style="margin-top:7px"><button class="cnc-btn sm" data-c="errGo">Ignorer et reprendre</button><button class="cnc-btn sm" data-c="stop">Arrêter</button></div></div>';
+  if (K.prog && K.prog.err) h += '<div class="cnc-box err"><b class="t">Erreur de la machine, ligne ' + K.prog.err.ln + '</b><code>' + esc(K.prog.err.line) + '</code> → ' + esc(K.prog.err.e) + '' + errNote(K.prog.err) + '<div class="cnc-row" style="margin-top:7px"><button class="cnc-btn sm" data-c="errGo">Ignorer et reprendre</button><button class="cnc-btn sm" data-c="stop">Arrêter</button></div></div>';
   if (K.prog && K.st === 'Hold' && !K.prog.tc && !K.prog.err) h += K.prog.m0 ? '<div class="cnc-box warn"><b class="t">Pause demandée par le programme</b>' + esc(K.prog.m0) + '<br>Une fois prêt : ▶ Reprendre en bas du panneau.</div>' : '<div class="cnc-box warn"><b class="t">En pause</b>▶ Reprendre en bas du panneau.</div>';
   const has2 = S.tps.some(t => t.visible && t.face === 2), has1 = S.tps.some(t => t.visible && t.face !== 2); if (has2 && !has1) U.face = 2; if (has1 && !has2) U.face = 1;
   if (false) h += '<div class="cnc-lbl" style="margin-top:0">Projet double face : une face à la fois</div><div class="cnc-seg"><button class="' + (U.face !== 2 ? 'on' : '') + '" data-c="face" data-v="1" ' + (K.prog ? 'disabled' : '') + '>Face 1 (dessus)</button><button class="' + (U.face === 2 ? 'on' : '') + '" data-c="face" data-v="2" ' + (K.prog ? 'disabled' : '') + '>Face 2 (dessous)</button></div><p class="cnc-s cnc-m" style="margin:5px 0 0">Après la face 1 : retournez la pièce, refaites l’origine pièce (étape 3), puis usinez la face 2.</p>';
