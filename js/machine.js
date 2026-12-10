@@ -573,7 +573,7 @@ async function progStart() {
   ui(); progFeed();
 }
 function progFeed() {
-  const P = K.prog; if (!P || P.tc || P.err || P.all) return;
+  const P = K.prog; if (!P || P.tc || P.lift || P.err || P.all) return;
   while (P.i < P.L.length && K.out.length < 4) {
     const it = P.L[P.i], idx = P.i;
     if (it.tc !== null) { if (!P.tcSeen && (!P.ext || !P.moved)) { P.tcSeen = true; K.tool = it.tc; P.i++; P.acked = Math.max(P.acked, idx + 1); continue; } // premier outil : monté avant le départ
@@ -656,7 +656,8 @@ async function tcStart() {
 const tcSafeZ = tc => tc && K.prog && K.prog.ext ? Math.max(tc.zb !== undefined && tc.zb > -1e8 ? tc.zb : 0, +S.machine.safeZ || 5) : (+S.machine.safeZ || 5) + stockO().oz; // fichier : la hauteur où il était avant le M6
 async function tcResume() {
   const P = K.prog; if (!P || !P.tc) return; const sz = tcSafeZ(P.tc); K.tool = P.tc.tool; P.tc = null; tcClose(); K.trail0 = Math.max(0, K.doneK); /* nouvelle fraise : le tracé gris des parcours précédents s'efface */
-  try { await seq(['G90', 'G0 Z' + n3(sz)]); } catch { } ui(); progFeed();
+  P.lift = true; /* 1.624 : aucune ligne du programme avant la fin de la remontée (sinon le G0 Z arrivait au milieu d'une passe : passe usinée en l'air, ou déplacement X Y au ras du brut) */
+  try { await seq(['G90', 'G0 Z' + n3(sz)]); } catch { } P.lift = false; ui(); progFeed();
 }
 function tcRender() { const el = q('#cncTc'); if (el) el.remove(); if (K.prog && K.prog.tc && !K.prog.tc.shown) { K.prog.tc.shown = true; U.fTop = true; U.floatMin = false; const rv = q('#rv3'); if (rv) rv.classList.remove('cnc-fmin'); } if (curTab === 'usiner') ovRender(); }
 function tcClose() { const el = q('#cncTc'); if (el) el.remove(); }
