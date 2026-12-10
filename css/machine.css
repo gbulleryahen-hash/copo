@@ -17,6 +17,7 @@
 .cnc-dot.done{background:#2e9b5c;opacity:1;box-shadow:0 0 0 3px rgb(46 155 92/.22)}
 .cnc-dot.cur{background:var(--accent);opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
 .cnc-dot.redo{background:var(--warn);opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 25%,transparent)}
+.cnc-btn{font:inherit;font-size:13px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:var(--r);padding:6px 11px;cursor:pointer} /* 1.620 : aussi hors du panneau (Pilotes USB, panneau flottant) */
 .cnc-pane .cnc-btn,.cnc-modal .cnc-btn{font:inherit;font-size:13px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:var(--r);padding:6px 11px;cursor:pointer}
 .cnc-btn:hover:not(:disabled){background:var(--raised)}
 .cnc-btn:disabled{opacity:.45;cursor:not-allowed}
