@@ -52,6 +52,30 @@ function renderTpList() { if (typeof libCardSync === 'function') libCardSync();
   $('#tpTotal').textContent = 'Temps d’usinage estimé : ' + fmtTime(tot) + ' (parcours visibles).';
   $('#topstats').textContent = S.tps.length + ' parcours · ' + fmtTime(tot);
 }
+// parcours en double (issue 71) : même type, face, outil, vecteurs, reliefs et réglages (le nom ne compte pas), dégagements liés compris
+function tpSignature(tp) {
+  const emp = v => v == null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length), p = tp.p || {};
+  return JSON.stringify([tp.type, tp.face === 2 ? 2 : 1, tp.toolId, [...(tp.shapeIds || [])].sort(), [...(tp.relIds || [])].sort(),
+    Object.keys(p).filter(k => k !== 'restFrom' && !emp(p[k])).sort().map(k => [k, p[k]]), // restFrom : identifiant du parcours lié, comparé à la ligne suivante
+    S.tps.filter(x => x.vclrOf === tp.id).map(tpSignature).sort()]);
+}
+// pour chaque série de doublons : le parcours gardé (le premier visible, pour ne rien retirer du G-code par mégarde) et les autres
+function tpDuplicateGroups() {
+  const by = new Map();
+  for (const tp of S.tps) if (!tp.vclrOf) { const k = tpSignature(tp); if (!by.has(k)) by.set(k, []); by.get(k).push(tp); }
+  return [...by.values()].filter(g => g.length > 1).map(g => { const keep = g.find(t => t.visible) || g[0]; return { keep, drop: g.filter(t => t !== keep) }; });
+}
+function tpRemoveDuplicates() {
+  const groups = tpDuplicateGroups(); if (!groups.length) { toast(tr('Aucun parcours en double.')); return; }
+  const ids = new Set(groups.flatMap(g => g.drop.map(t => t.id))), q = t => '« ' + t.name + ' »';
+  const lines = groups.map(g => trf('Garder {a}, supprimer {b}', { a: q(g.keep), b: g.drop.map(q).join(', ') }));
+  notice(tr('Parcours en double (même outil, mêmes vecteurs, mêmes réglages) :') + '\n' + lines.join('\n'), [{ t: trf('Supprimer {n} parcours', { n: ids.size }), primary: 1, fn: () => {
+    const gone = new Set(tpDuplicateGroups().flatMap(g => g.drop.map(t => t.id)).filter(id => ids.has(id))); // la liste a pu changer entre-temps
+    S.tps = S.tps.filter(t => !gone.has(t.id) && !gone.has(t.vclrOf));
+    if (gone.has(S.editTp)) { S.editTp = null; S.form = newForm(); fwClose('tpWin'); }
+    commit(false); gcDirty = true; renderTpList(); renderForm(); draw(); toast(trf('{n} parcours en double supprimé(s).', { n: gone.size }));
+  } }]);
+}
 // menu du clic droit d'un parcours
 function tpMenu(tp, li, x, y) {
   const i = S.tps.indexOf(tp), n = S.tps.length, mv = to => { if (to === i) return; S.tps.splice(to, 0, S.tps.splice(i, 1)[0]); commit(false); gcDirty = true; renderTpList(); };
@@ -68,6 +92,7 @@ function tpMenu(tp, li, x, y) {
     { label: tp.visible ? 'Masquer (exclure du G-code)' : 'Afficher (inclure au G-code)', fn: () => tpVis(tp, false) },
     { label: 'Afficher seulement celui-ci', fn: () => tpVis(tp, true) },
     '-',
+    { label: 'Supprimer les parcours en double…', fn: tpRemoveDuplicates, off: n < 2 },
     { label: 'Supprimer', ico: 'del', kbd: 'Suppr', danger: true, fn: () => li.querySelector('[data-a="del"]').click() }], x, y, tp.name);
 }
 function tpSelInfo() {
