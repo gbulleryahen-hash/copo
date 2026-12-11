@@ -743,9 +743,15 @@ function buildRelief(p, tool, shapes, M) {
     return out; };
   // finition en contours décalés : Z lissé le long de la passe sans jamais descendre sous la surface (maximum glissant puis moyenne glissante, ~1 mm) :
   // la fraise ne suit plus les petites marches de la grille (vagues, machine qui freine) ; au pire elle laisse quelques centièmes
-  const zSmooth = P => { const n = P.length; if (n < 5) return P; const ds = []; for (let i = 1; i < n; i++) ds.push(Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const mean = ds.reduce((a, b) => a + b, 0) / ds.length || 1, k = Math.max(1, Math.min(12, Math.round(1.5 / mean)));
-    const mx = P.map((_, i) => { let m = -Infinity; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) if (P[j][2] > m) m = P[j][2]; return m; });
-    return P.map((q, i) => { let s2 = 0, c2 = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) { s2 += mx[j]; c2++; } return [q[0], q[1], Math.max(q[2], Math.min(0, s2 / c2))]; }); };
+  /* Z lissé sans descendre sous la surface : enveloppe haute des écarts à la droite de régression locale (±1,5 mm).
+     1.635 : avant, enveloppe haute de Z lui-même : là où un contour monte ou descend la pente (contours déformés par une bosse du bord, des attaches),
+     Z était relevé jusqu'au point le plus haut à 1,5 mm devant, jusqu'à plus d'1 mm au-dessus de la surface (crêtes de matière jusqu'au sommet) */
+  const zSmooth = P => { const n = P.length; if (n < 5) return P; const s = [0]; for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const mean = s[n - 1] / (n - 1) || 1, k = Math.max(1, Math.min(12, Math.round(1.5 / mean)));
+    // fenêtre arrêtée aux coins du contour (virage > 30°) : de part et d'autre d'un coin, la pente n'est plus la même
+    const brk = new Uint8Array(n); for (let i = 1; i + 1 < n; i++) { const ax = P[i][0] - P[i - 1][0], ay = P[i][1] - P[i - 1][1], bx = P[i + 1][0] - P[i][0], by = P[i + 1][1] - P[i][1], la = Math.hypot(ax, ay), lb = Math.hypot(bx, by); if (la > 1e-9 && lb > 1e-9 && (ax * bx + ay * by) / (la * lb) < 0.866) brk[i] = 1; }
+    return P.map((q, i) => { let a = i, b = i; while (a > Math.max(0, i - k) && !brk[a]) a--; while (b < Math.min(n - 1, i + k) && !brk[b]) b++; let S0 = 0, S1 = 0, S2 = 0, Z0 = 0, Z1 = 0; for (let j = a; j <= b; j++) { const u = s[j] - s[i]; S0++; S1 += u; S2 += u * u; Z0 += P[j][2]; Z1 += u * P[j][2]; }
+      const den = S0 * S2 - S1 * S1, m = Math.abs(den) > 1e-12 ? (S0 * Z1 - S1 * Z0) / den : 0, c = (Z0 - m * S1) / S0; let e = -Infinity; for (let j = a; j <= b; j++) { const r = P[j][2] - (c + m * (s[j] - s[i])); if (r > e) e = r; }
+      return [q[0], q[1], Math.max(q[2], Math.min(0, c + e))]; }); };
   // lissage d'une courbe de niveau : moyenne glissante (fenêtre ~4 mailles), plusieurs fois, puis points espacés régulièrement
   const isoSmooth = (pl, closed) => { const n = pl.length; if (n < 5) return pl; let P = pl.map(q => [q[0], q[1]]); if (closed && Math.hypot(P[0][0] - P[n - 1][0], P[0][1] - P[n - 1][1]) < 1e-9) P.pop();
     const m = P.length, it = 6;
@@ -789,11 +795,17 @@ function buildRelief(p, tool, shapes, M) {
       // (avant : au plus 40 points par contour, l'écart paraissait toujours trop grand sur un grand contour → centaines de contours très serrés, calcul très long)
       const smpD = L => { const o = [], ds2 = Math.max(0.05, step / 4); for (const l of L) { const a2 = [...l, l[0]]; for (let q = 0; q + 1 < a2.length; q++) { const A = a2[q], B = a2[q + 1], n = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / ds2)); for (let t = 0; t < n; t++) { const x = A[0] + (B[0] - A[0]) * t / n, y = A[1] + (B[1] - A[1]) * t / n; o.push([x, y, Math.max(floor, Math.min(0, zAt(x, y)))]); } } } return o; };
       let d = -off - (under > 0 ? 0.05 : 0), L = offAt(d); /* contour exact : premier contour exactement au rayon de l'outil (avant : un demi-pas de grille en dedans, la fraise ne descendait pas au pied d'un flanc vertical : sphère trop grosse) */
-      if (L.length) { exact.push(rs(L)); let prev = smpD(L);
-        for (let k = 0; k < 4000; k++) { let hi = d + step, Lh = offAt(hi); if (!Lh.length) break; let Sh = smp(Lh);
-          if (gap(Sh, prev) > step * 1.15) { let lo = d; const dmin = Math.max(0.01, step / 40); for (let it = 0; it < 8 && hi - lo > dmin; it++) { const md = (lo + hi) / 2, Lm = offAt(md), Sm = Lm.length ? smp(Lm) : null; if (Sm && gap(Sm, prev) <= step * 1.15) { lo = md; } else { hi = md; Lh = Lm; Sh = Sm; } }
-            if (lo - d >= dmin) { hi = lo; Lh = offAt(lo); Sh = smp(Lh); } else { hi = d + dmin; Lh = offAt(hi); if (!Lh.length) break; Sh = smp(Lh); } }
-          d = hi; exact.push(rs(Lh)); prev = smpD(Lh); } } } catch (e) { exact = null; } }
+      /* 1.635 : écart mesuré sur tout le contour (points fins, grille de recherche) : avant, au plus 40 points par contour ne voyaient pas les pointes
+         des contours (bosses du bord, attaches) : là, deux contours voisins s'écartaient de bien plus qu'un pas et laissaient des crêtes jusqu'au sommet */
+      const gridOf = P => { const g = new Map(), h = step * 1.15; for (const q of P) { const k = Math.floor(q[0] / h) + ',' + Math.floor(q[1] / h); let a = g.get(k); if (!a) g.set(k, a = []); a.push(q); } return { g, h, P }; };
+      const over = (A, G) => { const h = G.h, h2 = h * h; for (const a of A) { const i0 = Math.floor(a[0] / h), j0 = Math.floor(a[1] / h); let ok = false;
+          for (let di = -1; di <= 1 && !ok; di++) for (let dj = -1; dj <= 1 && !ok; dj++) { const c = G.g.get((i0 + di) + ',' + (j0 + dj)); if (c) for (const b of c) { const dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2]; if (dx * dx + dy * dy + dz * dz <= h2) { ok = true; break; } } }
+          if (!ok) return true; } return false; };
+      if (L.length) { exact.push(rs(L)); let prev = gridOf(smpD(L));
+        for (let k = 0; k < 4000; k++) { let hi = d + step, Lh = offAt(hi); if (!Lh.length) break; let Sh = smpD(Lh);
+          if (over(Sh, prev)) { let lo = d; const dmin = Math.max(0.01, step / 40); for (let it = 0; it < 8 && hi - lo > dmin; it++) { const md = (lo + hi) / 2, Lm = offAt(md), Sm = Lm.length ? smpD(Lm) : null; if (Sm && !over(Sm, prev)) { lo = md; } else { hi = md; Lh = Lm; Sh = Sm; } }
+            if (lo - d >= dmin) { hi = lo; Lh = offAt(lo); Sh = smpD(Lh); } else { hi = d + dmin; Lh = offAt(hi); if (!Lh.length) break; Sh = smpD(Lh); } }
+          d = hi; exact.push(rs(Lh)); prev = gridOf(Sh); } } } catch (e) { exact = null; } }
     let last = null; const nK = exact ? exact.length : lv.length;
     for (let kk = 0; kk < nK; kk++) { const k = p.rlFrom === 'in' ? nK - 1 - kk : kk, loops = exact ? exact[k] : iso(k); // départ du centre : contours du plus petit (le haut) au plus grand
       for (let pl of loops) { if (pl.length < 2) continue; const closed = Math.hypot(pl[0][0] - pl[pl.length - 1][0], pl[0][1] - pl[pl.length - 1][1]) < cx * 1.5; let ar = 0; for (let k = 0; k + 1 < pl.length; k++) ar += pl[k][0] * pl[k + 1][1] - pl[k + 1][0] * pl[k][1];
