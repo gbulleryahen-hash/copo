@@ -59,7 +59,7 @@ cv.addEventListener('pointerdown', e => {
     } else {
       const dm = hitDim(p), gd = hitGuide(X, Y);
       RELBAR = null; const hi = !dm && !gd ? imgHit(p) : null, hr = !dm && !gd && !hi ? relHit(p) : null;
-      if (dm) { S.selDim = dm.id; S.sel.clear(); renderSel(); }
+      if (dm) { S.selDim = dm.id; S.sel.clear(); renderSel(); drag = { mode: 'dimMove', id: dm.id, moved: false }; }
       else if (gd) { drag = { mode: 'guide', axis: gd.axis, i: gd.i }; }
       else if (hi) { const was = S.imgSel === hi.id; if (!was) { IXF = false; selectImg(hi.id); } drag = { mode: 'imove', im: hi, off: [hi.x - p[0], hi.y - p[1]], toggleXf: was, X0: X, Y0: Y }; }
       else if (hr && !$('#tpWin').hidden) { tpRelPick(hr.id); }
@@ -81,9 +81,8 @@ cv.addEventListener('pointerdown', e => {
   } else if (t === 'arc') {
     const q = snap(p); arcSt.push(q);
     if (arcSt.length === 3) { const A = arcByMode(arcSt[0], arcSt[1], arcSt[2]), s = mkShape(A.nodes, false); arcSt = []; if (s) { S.sel.clear(); S.sel.add(s.id); renderSel(); commit(); cfFromArc(A, s); } }
-  } else if (t === 'dim') {
-    const q = snap(p); if (dimSt.length < 2) { if (dimSt.length === 1 && hyp(q, dimSt[0]) < 1e-6) return; if (!dimSt.length) dimRefs = []; dimRefs[dimSt.length] = snapRefOf(snapMark); dimSt.push(q); } else { const d = dimPreview(q), nd = { id: uid(), a: d.a, b: d.b, off: d.off }; if (dimRefs[0]) nd.ra = dimRefs[0]; if (dimRefs[1]) nd.rb = dimRefs[1]; S.dims.push(nd); dimSt = []; dimRefs = []; commit(false); }
-  } else if (t === 'measure') { const q = snap(p); S.measure = { a: q, b: q }; drag = { mode: 'measure' }; }
+  } else if (t === 'dim') { dimClick(p);
+  } else if (t === 'measure') { const q = snap(p); S.measure = { a: q, b: q }; drag = { mode: 'measure', X0: X, Y0: Y, ra: snapRefOf(snapMark), rb: null }; }
   else if (t === 'tabedit') tabDown(p);
   else if (t === 'text') {
     if (!S.font) { toast('Choisissez d’abord une police.'); act('fpGoto'); return; }
@@ -207,11 +206,12 @@ cv.addEventListener('pointermove', e => {
       else { q = snap(raw, new Set([D.s.id]), { ext: true, own: D.s, moving: [] }); v = [q[0] - n.x, q[1] - n.y]; } n[D.w] = v; setCoords(q, tr('Poignée')); const ow = D.w === 'i' ? 'o' : 'i', N0 = D.s.nodes.length, owArc = ow === 'o' ? isArcB(n.b) : isArcB(D.s.nodes[(D.i - 1 + N0) % N0].b); if (owArc) { } else if (n.sm && !D.alt && !e.altKey && n[ow]) { if (n.sym) n[ow] = [-v[0], -v[1]]; else { const L = Math.hypot(n[ow][0], n[ow][1]), u = nrm(v); n[ow] = [-u[0] * L, -u[1] * L]; } } else if (e.altKey || D.alt) { n.sm = false; delete n.sym; } refresh(D.s); D.moved = true; syncNe(); draw(); return; }
     if (D.mode === 'pen' && penCont && D.node === pen[0]) { const d = penCont.dir, v = [p[0] - D.p0[0], p[1] - D.p0[1]], l = v[0] * d[0] + v[1] * d[1]; if (Math.hypot(v[0], v[1]) * S.view.s > DRAG_MIN() + 4 && l > 0) { penCont.len = l; } else penCont.len = null; draw(); return; }
     if (D.mode === 'pen') { const v = [p[0] - D.p0[0], p[1] - D.p0[1]]; if (Math.hypot(v[0], v[1]) * S.view.s > DRAG_MIN() + 4) { D.node.o = v; D.node.i = [-v[0], -v[1]]; D.node.sm = true; } else { D.node.o = null; D.node.i = null; D.node.sm = false; } draw(); return; } // petit tremblement au clic : point anguleux, pas de poignée
-    if (D.mode === 'measure') { const q = snap(p); S.measure.b = q; showMeasure(); draw(); return; }
+    if (D.mode === 'measure') { const q = snap(p); S.measure.b = q; D.rb = snapRefOf(snapMark); S.measure.ra = D.ra; S.measure.rb = D.rb; if (Math.hypot(X - D.X0, Y - D.Y0) > 3) D.moved = true; measHov = null; measUi(); draw(); return; }
+    if (D.mode === 'dimMove') { const d = S.dims.find(x => x.id === D.id); if (d) { dimSetPos(d, p); D.moved = true; } draw(); return; }
     if (['rect', 'ellipse', 'circle', 'polygon', 'slot'].includes(D.mode)) { D.p1 = snap(p); D.shift = e.shiftKey; const q = D.p1, a = D.p0; setCoords(q, D.mode === 'slot' ? (() => { const g = slotFromDrag(D); return g ? fr(g.w) + ' × ' + fr(g.h) + ' mm · ' + fr(g.rot) + '°' : ''; })() : D.mode === 'circle' || D.mode === 'polygon' ? 'R ' + fr(hyp(q, a)) + ' mm' : fr(Math.abs(q[0] - a[0])) + ' × ' + fr(Math.abs(q[1] - a[1])) + ' mm'); draw(); return; }
   }
   if (['poly', 'rect', 'ellipse', 'circle', 'polygon', 'slot', 'text', 'arc', 'dim', 'measure'].includes(t)) {
-    const q = snap(p); hover = q;
+    const q = snap(p); hover = q; if (t === 'measure') { const h = segAt(p), k = h ? h.s.id + ':' + h.g : '', o = measHov ? measHov.sid + ':' + measHov.g : ''; if (k !== o) { measHov = h ? { sid: h.s.id, g: h.g } : null; measUi(); } }
     if (pen.length) { const l = pen[pen.length - 1]; setCoords(q, fr(Math.hypot(q[0] - l.x, q[1] - l.y)) + ' mm · ' + fr(Math.atan2(q[1] - l.y, q[0] - l.x) * 180 / Math.PI, 1) + '°'); }
     else if (arcSt.length === 1 || dimSt.length === 1) { const a = (arcSt[0] || dimSt[0]); setCoords(q, fr(hyp(a, q)) + ' mm'); }
     else setCoords(q);
@@ -251,7 +251,8 @@ function endPointer(e) {
     renderSel();
   }
   else if (['rect', 'ellipse', 'circle', 'polygon', 'slot'].includes(D.mode)) { const tmp = previewShape(D); if (tmp && tmp.pts.length > 2) { const s = mkShape(tmp.nodes, true); if (s) { S.sel.clear(); S.sel.add(s.id); renderSel(); commit(); cfFromDrag(D, s); } } }
-  else if (D.mode === 'measure') showMeasure();
+  else if (D.mode === 'measure') { if (!D.moved) { S.measure = null; const h = segAt([wx(X), wy(Y)]); measPick = h ? { sid: h.s.id, g: h.g } : null; } measUi(); }
+  else if (D.mode === 'dimMove') { if (D.moved) commit(false); }
   snapMark = null; cenHint = []; draw();
 }
 $('#cw').addEventListener('contextmenu', e => { if (e.target.closest('input, select, textarea')) return; e.preventDefault(); if (lastPtrType === 'touch' || pointers.size > 1) return; if (e.target === cv && S.ui.tool === 'select' && !pen.length && !arcSt.length && !dimSt.length && !drag) { cm2D(e); return; } rightClick(); });
@@ -632,7 +633,19 @@ function finishPen(closed) {
   pen = []; hover = null; draw();
 }
 function setCoords(p, extra) { const o = outXY(p[0], p[1]), pad = v => (UNIT.len === 'in' ? uNum(v, 'len', 3, true) : fr(v)).padStart(8, ' '); $('#coords').textContent = 'X ' + pad(o[0]) + '  Y ' + pad(o[1]); $('#coordsx').textContent = extra || ''; }
-function showMeasure() { const m = S.measure, el = $('#measOut'); if (!m || !el) return; const dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1]; el.textContent = 'Distance ' + fr(Math.hypot(dx, dy)) + ' mm · ΔX ' + fr(dx) + ' · ΔY ' + fr(dy) + ' · ' + fr(Math.atan2(dy, dx) * 180 / Math.PI, 1) + '°'; }
+function measUi() { const el = $('#measOut'); if (!el) return; const L = v => dimLenTxt(v), XY = q => { const o = outXY(q[0], q[1]); return 'X ' + uNum(o[0], 'len') + ' · Y ' + uNum(o[1], 'len'); }, row = (k, v) => '<dt>' + escHtml(tr(k)) + '</dt><dd>' + v + '</dd>', ar = a => UNIT.len === 'in' ? fr(a / 645.16, 3) + ' in²' : fr(a) + ' mm²';
+  let h = ''; const m = S.measure;
+  if (m && hyp(m.a, m.b) > 1e-9) { const dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1]; h += '<h4>' + tr('Entre deux points') + '</h4><dl>' + row('Distance', '<b>' + L(Math.hypot(dx, dy)) + '</b>') + row('Angle', fr(Math.atan2(dy, dx) * 180 / Math.PI) + '°') + row('Écart X', L(Math.abs(dx))) + row('Écart Y', L(Math.abs(dy))) + row('1er point', XY(m.a)) + row('2e point', XY(m.b)) + '</dl><div class="row"><button data-act="measToDim">' + tr('Transformer en cote') + '</button></div>'; }
+  const r = measSeg(measHov) || measSeg(measPick);
+  if (r) { const { s, seg } = r, A = segArcOf(seg), ty = seg.line ? 'Ligne' : A ? 'Arc' : 'Courbe de Bézier';
+    h += '<h4>' + tr('Segment') + ' <span class="msr-ty">' + tr(ty) + '</span></h4><dl>' + row('Longueur', '<b>' + L(segLen(seg)) + '</b>') + row('Départ', '<i class="msr-d g"></i>' + XY(seg.p0)) + row('Fin', '<i class="msr-d r"></i>' + XY(seg.p3));
+    if (seg.line) h += row('Angle', fr(Math.atan2(seg.p3[1] - seg.p0[1], seg.p3[0] - seg.p0[0]) * 180 / Math.PI) + '°');
+    if (A) h += row('Centre', XY([A.x, A.y])) + row('Rayon', L(A.r)) + row('Diamètre', L(2 * A.r)) + row('Ouverture', fr(Math.abs(A.sw) * 180 / Math.PI) + '°');
+    const bb = bbox([s]); h += '</dl><h4>' + tr('Vecteur') + ' <span class="msr-ty">' + tr(s.closed ? 'Fermé' : 'Ouvert') + '</span></h4><dl>' + row(s.closed ? 'Périmètre' : 'Longueur', '<b>' + L(shapeLen(s)) + '</b>') + (s.closed ? row('Surface', ar(Math.abs(area(s.pts)))) : '') + row('Largeur × hauteur', L(bb.x1 - bb.x0).replace(/ (mm|in)$/, '') + ' × ' + L(bb.y1 - bb.y0)) + row('Segments', String(nseg(s))) + '</dl>';
+    if (!measHov && measPick) h += '<p class="hint">' + tr('Gardé : Échap pour le relâcher.') + '</p>'; }
+  const sel = S.shapes.filter(s => S.sel.has(s.id)); if (sel.length > 1) { let Lt = 0, At = 0; for (const s of sel) { Lt += shapeLen(s); if (s.closed) At += Math.abs(area(s.pts)); } h += '<h4>' + trf('Sélection : {n} vecteurs', { n: sel.length }) + '</h4><dl>' + row('Longueur totale', L(Lt)) + (At ? row('Surface des fermés', ar(At)) : '') + '</dl>'; }
+  if (!h) h = '<p class="hint msr-empty">' + tr('Survolez un vecteur pour voir ses mesures, cliquez pour les garder. Glissez pour mesurer entre deux points.') + '</p>';
+  el.innerHTML = h; }
 
 window.addEventListener('keydown', e => {
   const tg = e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
@@ -662,7 +675,7 @@ window.addEventListener('keydown', e => {
   if (k === 'Escape' && S.ui.tool === 'tabedit') { setTool('select'); return; }
   if (k === 'Escape' && S.ui.tool === 'extend' && extSt) { extSt = null; extHov = null; draw(); return; }
   if (k === 'Escape' && S.ui.dsec && S.ui.tool === 'select' && !S.sel.size) { S.ui.dsec = null; dRefresh(); return; }
-  if (k === 'Escape') { if (pen.length) { pen = []; penCont = null; } else if (arcSt.length || dimSt.length) { arcSt = []; dimSt = []; } else if (S.ui.tool === 'nodes') { setTool('select'); dRefresh(); } else { S.sel.clear(); S.selDim = null; if (S.ne) S.ne = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } renderSel(); } draw(); return; }
+  if (k === 'Escape') { if (pen.length) { pen = []; penCont = null; } else if (arcSt.length || dimSt.length || dimArc) { arcSt = []; dimSt = []; dimArc = null; } else if (S.ui.tool === 'measure' && (measPick || S.measure)) { measPick = null; S.measure = null; measUi(); } else if (S.ui.tool === 'nodes') { setTool('select'); dRefresh(); } else { S.sel.clear(); S.selDim = null; if (S.ne) S.ne = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } renderSel(); } draw(); return; }
   if (k === 'Enter' && pen.length) { finishPen(false); return; }
   if (k.startsWith('Arrow') && S.imgSel && !S.sel.size) { e.preventDefault(); const d = nudgeStep(e); if (mod) nudgeTell(); imgSet(im => { im.x += k === 'ArrowLeft' ? -d : k === 'ArrowRight' ? d : 0; im.y += k === 'ArrowDown' ? -d : k === 'ArrowUp' ? d : 0; }); return; }
   if (k.startsWith('Arrow') && S.ui.tool === 'nodes' && neSel().length) { e.preventDefault(); const d = nudgeStep(e); if (mod) nudgeTell(); if (neMove(k === 'ArrowLeft' ? -d : k === 'ArrowRight' ? d : 0, k === 'ArrowDown' ? -d : k === 'ArrowUp' ? d : 0)) { commit(); syncNe(); draw(); } return; }
@@ -1344,6 +1357,8 @@ function act(a, btn) {
     case 'guideH': S.guides.y.push(S.stock.h / 2); guideLk('y'); commit(false); renderGuides(); draw(); return;
     case 'guideClear': S.guides = { x: [], y: [] }; commit(false); renderGuides(); draw(); return;
     case 'dimClear': S.dims = []; S.selDim = null; commit(false); draw(); return;
+    case 'dimType': S.ui.dimT = btn.dataset.v; dimSt = []; dimRefs = []; dimArc = null; dimUi(); draw(); return;
+    case 'measToDim': { const m = S.measure; if (!m || hyp(m.a, m.b) < 1e-9) return; const d = { id: uid(), t: 'al', a: m.a.slice(), b: m.b.slice(), off: 8 / S.view.s * 3 }; if (m.ra) d.ra = m.ra; if (m.rb) d.rb = m.rb; S.dims.push(d); S.measure = null; commit(false); measUi(); draw(); toast(tr('Cote ajoutée au dessin.')); return; }
     // nœuds
     case 'neExplode': { // scinder : chaque segment devient un vecteur ouvert
       const src = S.ui.tool === 'nodes' && S.ne && shapeById(S.ne.sid) ? [shapeById(S.ne.sid)] : selShapes().filter(x => x.nodes && x.nodes.length > 1);
@@ -1801,7 +1816,7 @@ function dRefresh() {
   const t = S.ui.tool, pane = document.querySelector('[data-pane="dessin"]'); if (!pane) return;
   const toolForm = !['select', 'pan'].includes(t) && t !== 'tabedit';
   let show = null;
-  if (toolForm) show = t === 'text' ? 'text' : t === 'dim' ? 'guides' : null;
+  if (toolForm) show = t === 'text' ? 'text' : null;
   else if (S.ui.dsec) show = S.ui.dsec;
   else if (S.imgSel) show = 'img';
   else if (S.sel.size) show = 'sel';
