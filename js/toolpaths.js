@@ -662,9 +662,8 @@ function buildRelief(p, tool, shapes, M) {
     const f = new Float64Array(N); for (let q = 0; q < N; q++) f[q] = R.M[q] ? 0 : Infinity; relEDT(f, nx, ny); const g = new Float32Array(N); let any = 0; for (let q = 0; q < N; q++) if (f[q] * cx <= rOff) { g[q] = 1; any = 1; } if (!any) throw new Error(tr('Ce relief n’a pas d’emprise sur le brut.'));
     let loops = vzTrace({ W: nx, H: ny, g, blur: new Map() }, 0.5, true, 2, true).map(l => l.map(q => [(q[0] - 0.5) * cx, (q[1] - 0.5) * cy])).filter(l => l.length > 2 && Math.abs(area(l)) > rT * rT);
     // ponts dans le repère de cette face : rectangle (élargi du rayon de l'outil) et hauteur du dessus
-    const tabs = [], fy = st.flip === 'y', two = new Set(); for (const it of its) { if (relFace(it) !== fc) continue; const m = relTabsAny(it); if (!m) continue; if (relTwo(m)) two.add(m.id);
-      for (const T of relTabRects(m)) { const top = relTwo(m) ? (fc === 2 ? -st.t - T.zb : T.zt) : T.zt; let c0 = T.c, n = T.n, t = T.t; if (fc === 2) { c0 = flipPt(c0); n = fy ? [-n[0], n[1]] : [n[0], -n[1]]; t = fy ? [-t[0], t[1]] : [t[0], -t[1]]; } tabs.push({ c: c0, n, t, d0: T.d0 - rT, d1: T.d1 + rT, h: T.h + rT, top }); } }
-    const twoAll = its.some(it => relFace(it) === fc && (relTwo(it) || it.twin)), tabZ = (x, y) => { let z = -Infinity; for (const T of tabs) { const px = x - T.c[0], py = y - T.c[1], d = px * T.n[0] + py * T.n[1], e = px * T.t[0] + py * T.t[1]; if (d >= T.d0 && d <= T.d1 && Math.abs(e) <= T.h && T.top > z) z = T.top; } return z; };
+    const { tabs, tabZ } = relTabsZ(its, fc, rT);
+    const twoAll = its.some(it => relFace(it) === fc && (relTwo(it) || it.twin));
     const zT = (x, y) => { let z = through ? -st.t - mart : Math.min(0, Hs(x, y)) - (twoAll ? ovl : 0); /* hors de la pièce : le fond (joint), lu sous le centre de l'outil */ const tz = tabZ(x, y); if (tz > z) z = tz; return Math.min(0, z); };
     // sens avalant autour de la pièce ; trous (pièce ajourée) dans l'autre sens
     const ds = Math.max(0.1, Math.min(0.5, D / 4)), res = l => { const o = []; for (let k = 0; k < l.length; k++) { const A = l[k], B = l[(k + 1) % l.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.ceil(L / ds)); for (let j = 0; j < n; j++) o.push([A[0] + (B[0] - A[0]) * j / n, A[1] + (B[1] - A[1]) * j / n]); } return o; };
@@ -916,6 +915,7 @@ function buildRelief(p, tool, shapes, M) {
     }
   }
   mb.up(M.safeZ);
+  { const { tabs, tabZ } = relTabsZ(its, fc, D / 2); if (tabs.length) { const k0 = mb.m.length; mb.m = relTabLift(mb.m, tabZ, c, plunge); warns.push(trf('{n} pont(s) d’attache épargné(s) : la fraise passe au-dessus.', { n: tabs.length })); } } /* 1.633 : ébauche et finition passent au-dessus des ponts d'attache (avant : seul le détourage les gardait) */
   if (avo.length) { /* reliefs évités : zone interdite (empreinte, plus la marge), la fraise remonte et passe au-dessus en rapide */
     const A = relWith(fc, fc === 2, () => reliefCompose(c, true, avo, undefined, undefined, ign.length ? ign : null)).M; let Az = A;
     const mg = Math.max(0, +p.rlAvoidM || 0); if (mg > 0) { const f = new Float64Array(N); for (let q = 0; q < N; q++) f[q] = A[q] ? 0 : Infinity; relEDT(f, nx, ny); const r = mg / cx; Az = new Uint8Array(N); for (let q = 0; q < N; q++) Az[q] = f[q] <= r ? 1 : 0; }
@@ -928,6 +928,29 @@ function buildRelief(p, tool, shapes, M) {
   return { moves: mb.m, warns, info: (fin ? tr('finition') + ' · ' + (p.rlFStrat === 'waterline' ? nlev + ' ' + tr('niveaux Z') + ' · ' + nl + ' ' + tr('contours') : p.rlFStrat === 'offset' ? nl + ' ' + tr('contours décalés') : nl + ' ' + tr('lignes') + (p.rlCross ? ' ' + tr('croisées') : '')) : tr('ébauche') + ' · ' + (p.rlRStrat === 'raster' ? tr('balayage 3D') + ' · ' : '') + nlev + ' ' + tr('niveaux')) + ' · ' + tr('pas latéral') + ' ' + fr(step, 2) + ' mm' };
 }
 
+/* ponts d'attache des reliefs usinés, dans le repère de la face fc : rectangle élargi de rT (rayon de l'outil) et hauteur du dessus ; tabZ(x, y) : dessus du pont sous ce point (−∞ hors des ponts) */
+function relTabsZ(its, fc, rT) { const st = S.stock, tabs = [], fy = st.flip === 'y';
+  for (const it of its) { if (relFace(it) !== fc) continue; const m = relTabsAny(it); if (!m) continue;
+    for (const T of relTabRects(m)) { const top = relTwo(m) ? (fc === 2 ? -st.t - T.zb : T.zt) : T.zt; let c0 = T.c, n = T.n, t = T.t; if (fc === 2) { c0 = flipPt(c0); n = fy ? [-n[0], n[1]] : [n[0], -n[1]]; t = fy ? [-t[0], t[1]] : [t[0], -t[1]]; } tabs.push({ c: c0, n, t, d0: T.d0 - rT, d1: T.d1 + rT, h: T.h + rT, top }); } }
+  const tabZ = (x, y) => { let z = -Infinity; for (const T of tabs) { const px = x - T.c[0], py = y - T.c[1], d = px * T.n[0] + py * T.n[1], e = px * T.t[0] + py * T.t[1]; if (d >= T.d0 && d <= T.d1 && Math.abs(e) <= T.h && T.top > z) z = T.top; } return z; };
+  return { tabs, tabZ }; }
+/* 1.633 : les mouvements de coupe qui descendent sous le dessus d'un pont sont relevés à ce dessus : la fraise monte à la verticale avant le pont, le survole, et redescend après en plongée */
+function relTabLift(mv, tabZ, c, plunge) {
+  const out = [], st = Math.max(0.02, c / 2); let p = null;
+  for (const m of mv) {
+    if (m.g !== 1 || !p || m.x === undefined) { out.push(m); if (m.x !== undefined) p = m; continue; }
+    const L = Math.hypot(m.x - p.x, m.y - p.y), n = Math.max(1, Math.ceil(L / st)); let hit = false;
+    for (let k = 0; k <= n; k++) { const t = k / n, z = p.z + (m.z - p.z) * t; if (tabZ(p.x + (m.x - p.x) * t, p.y + (m.y - p.y) * t) > z + 1e-6) { hit = true; break; } }
+    if (!hit) { out.push(m); p = m; continue; }
+    let cz = Math.max(p.z, tabZ(p.x, p.y)), px = p.x, py = p.y; if (cz > p.z + 1e-6) out.push({ g: 1, x: px, y: py, z: cz, f: m.f });
+    for (let k = 1; k <= n; k++) { const t = k / n, x = p.x + (m.x - p.x) * t, y = p.y + (m.y - p.y) * t, z0 = p.z + (m.z - p.z) * t, z = Math.max(z0, tabZ(x, y));
+      if (z > cz + 1e-6) { out.push({ g: 1, x: px, y: py, z, f: m.f }); out.push({ g: 1, x, y, z, f: m.f }); }
+      else if (z < cz - 1e-6 && cz > z0 + 1e-6) { out.push({ g: 1, x, y, z: cz, f: m.f }); out.push({ g: 1, x, y, z, f: plunge }); }
+      else out.push({ g: 1, x, y, z, f: m.f });
+      cz = z; px = x; py = y; }
+    p = out[out.length - 1]; }
+  return out;
+}
 /* zone interdite (reliefs évités) : chaque mouvement est découpé ; dans la zone, la fraise remonte à zc et passe au-dessus en rapide, puis redescend en plongée */
 function relKeepOut(mv, inZ, zc, plunge, c) {
   const out = [], st = Math.max(0.02, c / 2); let px = null, py = 0, pz = 0, up = false, ax = null, ay = 0, az = 0;
