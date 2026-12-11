@@ -1078,7 +1078,9 @@ function doNest() {
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { act.shift = e.shiftKey; act(b.dataset.act, b); act.shift = false; } });
 let openMenu = null;
 function closeMenus() { $$('.msubw.on').forEach(w => { w.classList.remove('on'); w.firstElementChild.setAttribute('aria-expanded', 'false'); }); $$('.mdrop').forEach(d => d.hidden = true); $$('.mtop').forEach(b => b.setAttribute('aria-expanded', 'false')); openMenu = null; }
-function refreshToggles() { $$('[data-tgl]').forEach(b => { const on = b.dataset.tgl === 'relShow' ? S.relief.show !== false : S.ui[b.dataset.tgl] !== false && !!S.ui[b.dataset.tgl]; b.classList.toggle('on', on); if (b.classList.contains('tg')) b.setAttribute('aria-pressed', on); });  const sb = $('#snapBar'); if (sb) sb.classList.toggle('snapoff', S.ui.snapAll === false); }
+function refreshToggles() { $$('[data-tgl]').forEach(b => { const on = b.dataset.tgl === 'relShow' ? S.relief.show !== false : b.dataset.tgl === 'showDims' ? !S.dimsOff : S.ui[b.dataset.tgl] !== false && !!S.ui[b.dataset.tgl]; b.classList.toggle('on', on); if (b.classList.contains('tg')) b.setAttribute('aria-pressed', on); });  const sb = $('#snapBar'); if (sb) sb.classList.toggle('snapoff', S.ui.snapAll === false); stDot(); }
+/* 1.632 : point orange sur l'œil quand un élément présent est masqué */
+function stDot() { const d = $('#viewEye .stdot'); if (!d) return; const h = []; if (S.relief.show === false && S.relief.items.length) h.push(tr('reliefs')); if (S.dimsOff && S.dims.length) h.push(tr('cotes')); if (!S.ui.showTP && S.tps.length) h.push(tr('parcours')); d.hidden = !h.length; d.title = h.length ? trf('Masqués : {l}', { l: h.join(', ') }) : ''; }
 $$('.mtop').forEach(b => {
   b.onclick = e => { e.stopPropagation(); const d = b.nextElementSibling, was = !d.hidden; closeMenus(); if (!was) { refreshToggles(); d.hidden = false; b.setAttribute('aria-expanded', 'true'); openMenu = b; } };
   b.onmouseenter = () => { if (openMenu && openMenu !== b) b.click(); };
@@ -1167,7 +1169,7 @@ function act(a, btn) {
     case 'ciClose': if (pen.length > 2) finishPen(true); else toast('Il faut au moins trois points pour fermer.'); return;
     case 'ciUndo': ciUndo(); return;
     case 'ciEnd': if (pen.length > 1) finishPen(false); else toast('Il faut au moins deux points.'); return;
-    case 'tgl': { const id = btn && btn.dataset.tgl, cb = id && $('#' + id); if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } else if (id) S.ui[id] = !S.ui[id]; if (SNAP_PREF.includes(id)) { snapVer++; snapSave(); if (!$('#cfg').hidden) snapFill(); } refreshToggles(); draw(); return; }
+    case 'tgl': { const id = btn && btn.dataset.tgl, cb = id && $('#' + id); if (id === 'showDims') { S.dimsOff = !S.dimsOff; if (S.dimsOff) S.selDim = null; refreshToggles(); draw(); return; } if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } else if (id) S.ui[id] = !S.ui[id]; if (SNAP_PREF.includes(id)) { snapVer++; snapSave(); if (!$('#cfg').hidden) snapFill(); } refreshToggles(); draw(); return; }
     case 'selAll': S.shapes.forEach(s => { if (editable(s)) S.sel.add(s.id); }); renderSel(); draw(); return;
     case 'tpRecalc': { const st = S.tps.some(t => t.stale); if (!st) for (const c of TPC.values()) c.list = []; recomputeAll.now = 1; try { recomputeAll(!st); } finally { recomputeAll.now = 0; } return; }
     case 'gcExport': tpEnsure(() => { setTab('gcode'); renderGcode(); saveFile(gcName(), $('#gcOut').value, 'G-code'); }, tr('le G-code exporté')); return;
@@ -1356,6 +1358,7 @@ function act(a, btn) {
     case 'guideV': S.guides.x.push(S.stock.w / 2); guideLk('x'); commit(false); renderGuides(); draw(); return;
     case 'guideH': S.guides.y.push(S.stock.h / 2); guideLk('y'); commit(false); renderGuides(); draw(); return;
     case 'guideClear': S.guides = { x: [], y: [] }; commit(false); renderGuides(); draw(); return;
+    case 'stgPin': { const g = btn.closest('.stfold'), on = !g.classList.contains('pin'); g.classList.toggle('pin', on); stgOpen(g, on); return; }
     case 'dimClear': S.dims = []; S.selDim = null; commit(false); draw(); return;
     case 'dimType': S.ui.dimT = btn.dataset.v; dimSt = []; dimRefs = []; dimArc = null; dimUi(); draw(); return;
     case 'measToDim': { const m = S.measure; if (!m || hyp(m.a, m.b) < 1e-9) return; const d = { id: uid(), t: 'al', a: m.a.slice(), b: m.b.slice(), off: 8 / S.view.s * 3 }; if (m.ra) d.ra = m.ra; if (m.rb) d.rb = m.rb; S.dims.push(d); S.measure = null; commit(false); measUi(); draw(); toast(tr('Cote ajoutée au dessin.')); return; }
@@ -2259,3 +2262,13 @@ const TPINFO = {
   document.querySelectorAll('#tpNew [data-newtp]').forEach(b => { b.addEventListener('pointerenter', e => { if (e.pointerType === 'touch') return; clearTimeout(tm); tm = setTimeout(() => show(b), card.hidden ? 350 : 60); }); b.addEventListener('pointerleave', hide); b.addEventListener('click', hide); });
 })();
 document.querySelectorAll('#tpNew [data-newtp]').forEach(b => { b.insertAdjacentHTML('afterbegin', ICO['type_' + b.dataset.newtp] || ''); b.onclick = () => tpNew(b.dataset.newtp); });
+
+/* 1.632 : barres de la vue 2D repliées : l'aimant et l'œil seuls ; survol = la barre se déplie par-dessus la vue (clic sur l'œil = la garder ouverte) ; au doigt, un appui l'ouvre */
+function stgOpen(g, on) { g.classList.toggle('open', on); const h = g.querySelector('.stg-h'); if (h) h.setAttribute('aria-expanded', on); }
+$$('.stfold').forEach(g => { let t = 0; const set = (on, ms) => { clearTimeout(t); t = setTimeout(() => { if (!on && (g.classList.contains('pin') || g.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) return; stgOpen(g, on); }, ms); };
+  g.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') set(true, 150); });
+  g.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') set(false, 400); });
+  g.addEventListener('focusin', () => set(true, 0)); g.addEventListener('focusout', () => setTimeout(() => { if (!g.contains(document.activeElement)) set(false, 0); }, 0));
+  g.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || g.classList.contains('open')) return; const h = e.target.closest('.stg-h, [data-tgl="snapAll"]'); if (h) { e.preventDefault(); e.stopPropagation(); stgOpen(g, true); g.dataset.tapOpen = '1'; } }, true);
+  g.addEventListener('click', e => { if (g.dataset.tapOpen) { delete g.dataset.tapOpen; e.preventDefault(); e.stopPropagation(); } }, true); });
+document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; $$('.stfold.open').forEach(g => { if (!g.contains(e.target) && !g.classList.contains('pin')) stgOpen(g, false); }); });

@@ -199,7 +199,7 @@ function render() {
   drawXf(C); drawTxGhost(C);
   drawFitPrev(C);
   // cotes
-  dimsSync(); for (const d of S.dims) drawDim(d, d.id === S.selDim ? C.acc : C.drawMuted, C.mono);
+  if (typeof stDot === 'function') stDot(); dimsSync(); if (!S.dimsOff) for (const d of S.dims) drawDim(d, d.id === S.selDim ? C.acc : C.drawMuted, C.mono);
   if (PCB_GAP.n && $('#pcbWin') && !$('#pcbWin').hidden) { ctx.save(); ctx.strokeStyle = '#e5322d'; ctx.lineWidth = 2; for (const [x, y] of PCB_GAP.pts) { ctx.beginPath(); ctx.arc(sx(x), sy(y), 9, 0, 7); ctx.stroke(); } ctx.restore(); } // circuit imprimé : écarts trop étroits pour la fraise d'isolation
   // édition des nœuds
   if (S.ui.tool === 'nodes' && S.ne) drawNodeEdit(C);
@@ -385,7 +385,7 @@ function dimSetPos(d, p) { const t = d.t || 'al';
   else if (t === 'ang') d.off = hyp(p, d.c);
   else if (t === 'rad' || t === 'dia') d.dp = [p[0] - d.c[0], p[1] - d.c[1]];
   else { const v = nrm(sub(d.b, d.a)), nv = [-v[1], v[0]]; d.off = (p[0] - d.a[0]) * nv[0] + (p[1] - d.a[1]) * nv[1]; } }
-function hitDim(p) { const tol = 6 / S.view.s; for (const d of S.dims) { const t = d.t || 'al';
+function hitDim(p) { if (S.dimsOff) return null; const tol = 6 / S.view.s; for (const d of S.dims) { const t = d.t || 'al';
   if (t === 'ang') { const { a0, sw, r } = angOf(d), da = Math.atan2(p[1] - d.c[1], p[0] - d.c[0]); let u = (da - a0) / sw; if (sw < 0) u = (a0 - da) / -sw; let x = (da - a0) * Math.sign(sw); while (x < 0) x += 2 * Math.PI; if (Math.abs(hyp(p, d.c) - r) < tol && x <= Math.abs(sw) + 0.05) return d; continue; }
   if (t === 'rad' || t === 'dia') { const L = Math.hypot(d.dp[0], d.dp[1]) || 1, u = [d.dp[0] / L, d.dp[1] / L], e = Math.max(L, d.r), P1 = [d.c[0] + u[0] * e, d.c[1] + u[1] * e], P0 = t === 'dia' ? [d.c[0] - u[0] * d.r, d.c[1] - u[1] * d.r] : d.c; if (segDist(p, P0, P1) < tol) return d; continue; }
   const { A, B } = dimGeom(d); if (segDist(p, A, B) < tol) return d; } return null; }
@@ -417,11 +417,11 @@ const DIM_HINT = { al: 'Clic : 1er point · clic : 2e point · clic : position d
 // clic de l'outil Cote
 function dimClick(p) { const t = S.ui.dimT || 'al', q = snap(p);
   if (t === 'rad' || t === 'dia') { if (!dimArc) { const h = segAt(p), A = h && segArcOf(segOf(h.s, h.g)); if (!A) { toast(tr('Cliquez sur un arc ou un cercle.')); return; } dimArc = { c: [A.x, A.y], r: A.r, rs: { sid: h.s.id, g: h.g } }; draw(); return; }
-    const d = dimPreview(p), nd = { id: uid(), t, c: d.c, r: d.r, dp: d.dp, rs: dimArc.rs }; S.dims.push(nd); dimArc = null; commit(false); draw(); return; }
+    const d = dimPreview(p), nd = { id: uid(), t, c: d.c, r: d.r, dp: d.dp, rs: dimArc.rs }; S.dims.push(nd); S.dimsOff = false; refreshToggles(); dimArc = null; commit(false); draw(); return; }
   const need = t === 'ang' ? 3 : 2;
   if (dimSt.length < need) { if (dimSt.length && hyp(q, dimSt[dimSt.length - 1]) < 1e-6) return; if (!dimSt.length) dimRefs = []; dimRefs[dimSt.length] = snapRefOf(snapMark); dimSt.push(q); draw(); return; }
   const d = dimPreview(q), nd = { id: uid(), ...d }; if (t === 'ang') { if (dimRefs[0]) nd.rc = dimRefs[0]; if (dimRefs[1]) nd.ra = dimRefs[1]; if (dimRefs[2]) nd.rb = dimRefs[2]; } else { if (dimRefs[0]) nd.ra = dimRefs[0]; if (dimRefs[1]) nd.rb = dimRefs[1]; }
-  S.dims.push(nd); dimSt = []; dimRefs = []; commit(false); draw(); }
+  S.dims.push(nd); S.dimsOff = false; refreshToggles(); dimSt = []; dimRefs = []; commit(false); draw(); }
 function dimPreviewDraw(C) { const t = S.ui.dimT || 'al';
   if (dimArc) { ctx.strokeStyle = C.acc; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(sx(dimArc.c[0]), sy(dimArc.c[1]), dimArc.r * S.view.s, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1; }
   if (!hover) return; const d = dimPreview(hover); if (d) { drawDim(d, C.acc, C.mono); return; }
@@ -776,7 +776,7 @@ function previewShape(D) {
 
 // ---------- historique ----------
 let hist = [], hi = -1;
-const snapObj = () => ({ meta: S.meta || {}, stock: S.stock, shapes: S.shapes.map(({ pts, map, ...r }) => r), tps: S.tps.map(tpDef), tools: S.tools, layers: S.layers, layerActive: S.layerActive, guides: S.guides, dims: S.dims, images: S.images, relief: S.relief, probe: S.probe && S.probe.grids && S.probe.grids.length ? S.probe : undefined });
+const snapObj = () => ({ meta: S.meta || {}, stock: S.stock, shapes: S.shapes.map(({ pts, map, ...r }) => r), tps: S.tps.map(tpDef), tools: S.tools, layers: S.layers, layerActive: S.layerActive, guides: S.guides, dims: S.dims, dimsOff: !!S.dimsOff, images: S.images, relief: S.relief, probe: S.probe && S.probe.grids && S.probe.grids.length ? S.probe : undefined });
 const snapState = () => JSON.stringify(snapObj());
 /* historique compact : un état est rangé en morceaux de texte (une forme, un parcours, un bloc...) dont la mise bout à bout redonne exactement le texte complet. Les morceaux inchangés sont partagés avec l'état précédent au lieu d'être recopiés. Si la mise bout à bout ne redonne pas le texte exact, on garde le texte complet (comme avant) */
 function snapParts(v, d, out, pool) {
@@ -819,7 +819,7 @@ function restore(s) {
   S.relief = o.relief && Array.isArray(o.relief.items) ? { show: true, res: 0.3, ...o.relief, items: o.relief.items.map(i => ({ ...i })) } : { items: [], show: true, res: 0.3 };
   for (const it of S.relief.items) { if (it.top === undefined) it.top = 0; if (it.kind === 'image' && it.src && it.linked !== false) { const im = S.images.find(x => x.id === it.src); if (im) { it.x = im.x; it.y = im.y; it.w = im.w; it.h = im.h; it.rot = im.rot || 0; S.images = S.images.filter(x => x !== im); } it.linked = false; delete it.src; } } if (S.relSel && !S.relief.items.some(i => i.id === S.relSel)) S.relSel = null; relDirty = true; if (typeof relPanel === 'function') relPanel();
   S.probe = o.probe && Array.isArray(o.probe.grids) ? { grids: o.probe.grids.map(g => ({ ...g })) } : { grids: [] }; /* palpages d'une surface */
-  S.guides = o.guides || { x: [], y: [] }; S.dims = o.dims || []; S.images = (o.images || []).map(i => ({ ...i })); if (S.imgSel && !imgById(S.imgSel)) S.imgSel = null; if (typeof renderImgPanel === 'function') renderImgPanel();
+  S.guides = o.guides || { x: [], y: [] }; S.dims = o.dims || []; S.dimsOff = !!o.dimsOff; S.images = (o.images || []).map(i => ({ ...i })); if (S.imgSel && !imgById(S.imgSel)) S.imgSel = null; if (typeof renderImgPanel === 'function') renderImgPanel();
   for (const id of [...S.sel]) if (!shapeById(id)) S.sel.delete(id); if (S.ne && !shapeById(S.ne.sid)) S.ne = null;
   if (typeof libLinkProject === 'function') libLinkProject(); syncStock(); recomputeAll(); renderTools(); renderSel(); renderLayers(); renderGuides(); autosave();
 }

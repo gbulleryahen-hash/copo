@@ -717,3 +717,11 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 .msr dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0}.msr dt{color:var(--muted);font-size:12px}.msr dd{margin:0;font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}.msr dd b{font-weight:600}
 .msr .msr-d{width:8px;height:8px;border-radius:50%;flex:none}.msr .msr-d.g{background:#2fa84f}.msr .msr-d.r{background:var(--danger)}.msr .row{margin-top:8px}
 .dimtb{display:grid;grid-template-columns:repeat(3,1fr)}.dimtb button span{font-size:11px}
+/* 1.632 : barres de la vue 2D repliées (aimant, œil) : les options s'ouvrent au-dessus, sans décaler la barre */
+.fbar .stfold{position:relative}
+.fbar .stfold .stx{position:absolute;left:-5px;bottom:calc(100% + 9px);display:flex;align-items:center;gap:3px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 6px 18px rgb(0 0 0/.3);white-space:nowrap;opacity:0;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease;pointer-events:none}
+.fbar .stfold .stx::after{content:"";position:absolute;left:0;right:0;top:100%;height:11px} /* pont : la souris passe de l'icône à la barre sans la fermer */
+.fbar .stfold.open .stx{opacity:1;transform:none;pointer-events:auto}
+.fbar button.stg-h{width:32px;height:32px;position:relative;color:var(--muted)}.fbar button.stg-h svg{width:18px;height:18px}
+.fbar .stfold.pin button.stg-h{background:var(--raised);border-color:var(--line);color:var(--ink)}
+.fbar .stdot{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:#e8912d;box-shadow:0 0 0 2px var(--panel)}
