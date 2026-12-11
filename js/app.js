@@ -356,9 +356,11 @@ function drawTPDirect(tp, col, active) {
 // cotes
 // cotes associatives : une extrémité accrochée à un nœud, au milieu d'un segment ou au centre d'un arc suit l'objet
 let dimRefs = [];
-function snapRefOf(m) { if (!m || !m.ref || !m.ref.ids) return null; const r = m.ref; if (m.k === 'end' && r.ni !== undefined) return { sid: r.ids[0], k: 'end', i: r.ni }; if ((m.k === 'mid' || m.k === 'cen') && r.seg !== undefined) return { sid: r.ids[0], k: m.k, g: r.seg }; return null; }
+function snapRefOf(m) { if (!m || !m.ref || !m.ref.ids) return null; const r = m.ref; if (m.k === 'end' && r.ni !== undefined) return { sid: r.ids[0], k: 'end', i: r.ni }; if ((m.k === 'mid' || m.k === 'cen') && r.seg !== undefined) return { sid: r.ids[0], k: m.k, g: r.seg }; if (m.k === 'on' && r.u !== undefined) return { sid: r.ids[0], k: 'on', u: r.u }; return null; } // 1.636 : point sur le tracé : position u (segment + fraction) gardée
 function refPt(r) {
+  if (r && r.k === 'x') return lineX(r.l1, r.l2); // 1.636 : sommet d'une cote d'angle = croisement des deux traits
   const s = r && shapeById(r.sid); if (!s) return null;
+  if (r.k === 'on') { const M = s.map, P = s.pts; if (!M || !P || !P.length) return null; const u = Math.max(0, Math.min(nseg(s), r.u)); for (let i = 0; i < P.length; i++) { const u0 = M[i], u1 = i + 1 < P.length ? M[i + 1] : nseg(s), q1 = i + 1 < P.length ? P[i + 1] : P[0]; if (u >= u0 - 1e-9 && u <= u1 + 1e-9) { const t = u1 - u0 > 1e-12 ? (u - u0) / (u1 - u0) : 0; return [P[i][0] + (q1[0] - P[i][0]) * t, P[i][1] + (q1[1] - P[i][1]) * t]; } } return P[P.length - 1].slice(); }
   if (r.k === 'end') { const n = s.nodes[r.i]; return n ? [n.x, n.y] : null; }
   if (r.g >= nseg(s)) return null; const g = segOf(s, r.g);
   if (r.k === 'mid') return bez(g, 0.5);
@@ -366,6 +368,9 @@ function refPt(r) {
   return null;
 }
 /* 1.631 : cotes (issue 81) : alignée, horizontale, verticale, d'angle, de rayon, de diamètre ; associatives (points accrochés aux nœuds, milieux, centres ; rayon accroché à l'arc) */
+function lineOf(r) { const s = r && shapeById(r.sid); if (!s || r.g >= nseg(s)) return null; const g = segOf(s, r.g); return g.line ? [g.p0, g.p3] : null; }
+function lineX(r1, r2) { const A = lineOf(r1), B = lineOf(r2); if (!A || !B) return null; const d1 = sub(A[1], A[0]), d2 = sub(B[1], B[0]), den = d1[0] * d2[1] - d1[1] * d2[0]; if (Math.abs(den) < 1e-9 * Math.hypot(...d1) * Math.hypot(...d2)) return null; const t = ((B[0][0] - A[0][0]) * d2[1] - (B[0][1] - A[0][1]) * d2[0]) / den; return [A[0][0] + d1[0] * t, A[0][1] + d1[1] * t]; }
+let dimLn = null; // cote d'angle par deux traits : 1er trait choisi { r: { sid, g }, p, rp }
 const DIM_T = { al: 'Alignée', h: 'Horizontale', v: 'Verticale', ang: 'Angle', rad: 'Rayon', dia: 'Diamètre' };
 let dimArc = null; // cote de rayon ou de diamètre : arc choisi au 1er clic
 function segArcOf(g) { return g.arc || (!g.line && bezArc(g)) || null; }
@@ -385,6 +390,7 @@ function dimSetPos(d, p) { const t = d.t || 'al';
   else if (t === 'ang') d.off = hyp(p, d.c);
   else if (t === 'rad' || t === 'dia') d.dp = [p[0] - d.c[0], p[1] - d.c[1]];
   else { const v = nrm(sub(d.b, d.a)), nv = [-v[1], v[0]]; d.off = (p[0] - d.a[0]) * nv[0] + (p[1] - d.a[1]) * nv[1]; } }
+function dimPtAt(p) { if (S.dimsOff) return null; const tol = 7 / S.view.s; let best = null, bd = tol; for (const d of S.dims) { const t = d.t || 'al'; if (t === 'rad' || t === 'dia') continue; for (const k of t === 'ang' ? ['c', 'a', 'b'] : ['a', 'b']) { if (k === 'c' && d.rc && d.rc.k === 'x') continue; const q = d[k], e = q && hyp(q, p); if (q && e < bd) { bd = e; best = { d, key: k }; } } } return best; } // extrémité de cote sous le curseur (Sélection) : glisser pour la raccrocher
 function hitDim(p) { if (S.dimsOff) return null; const tol = 6 / S.view.s; for (const d of S.dims) { const t = d.t || 'al';
   if (t === 'ang') { const { a0, sw, r } = angOf(d), da = Math.atan2(p[1] - d.c[1], p[0] - d.c[0]); let u = (da - a0) / sw; if (sw < 0) u = (a0 - da) / -sw; let x = (da - a0) * Math.sign(sw); while (x < 0) x += 2 * Math.PI; if (Math.abs(hyp(p, d.c) - r) < tol && x <= Math.abs(sw) + 0.05) return d; continue; }
   if (t === 'rad' || t === 'dia') { const L = Math.hypot(d.dp[0], d.dp[1]) || 1, u = [d.dp[0] / L, d.dp[1] / L], e = Math.max(L, d.r), P1 = [d.c[0] + u[0] * e, d.c[1] + u[1] * e], P0 = t === 'dia' ? [d.c[0] - u[0] * d.r, d.c[1] - u[1] * d.r] : d.c; if (segDist(p, P0, P1) < tol) return d; continue; }
@@ -393,7 +399,7 @@ function dimArrow(P, dir) { const X = sx(P[0]), Y = sy(P[1]), ang = Math.atan2(-
 function dimLabel(X, Y, ang, t, col, mono, dy = -6) { ctx.save(); ctx.translate(X, Y); ctx.rotate(ang); ctx.font = '500 12px ' + mono; ctx.textAlign = 'center'; const w = ctx.measureText(t).width; ctx.fillStyle = tok('--stock'); ctx.fillRect(-w / 2 - 3, dy - 11, w + 6, 14); ctx.fillStyle = col; ctx.fillText(t, 0, dy); ctx.restore(); }
 function drawDim(d, col, mono) {
   const t = d.t || 'al'; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1; ctx.setLineDash([]);
-  const dot = (P, on) => { if (!on) return; ctx.beginPath(); ctx.arc(sx(P[0]), sy(P[1]), 2.6, 0, 7); ctx.fill(); };
+  const dot = (P, on) => { if (on) { ctx.beginPath(); ctx.arc(sx(P[0]), sy(P[1]), 2.6, 0, 7); ctx.fill(); return; } if (!d.id) return; ctx.save(); ctx.strokeStyle = '#ff9f1c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx(P[0]), sy(P[1]), 3.5, 0, 7); ctx.stroke(); ctx.restore(); }; // 1.636 : point libre (pas accroché) : rond creux orange
   if (t === 'ang') { const { a0, sw, r } = angOf(d), n = Math.max(8, Math.ceil(Math.abs(sw) * 24)), pt = k => [d.c[0] + r * Math.cos(a0 + sw * k), d.c[1] + r * Math.sin(a0 + sw * k)];
     ctx.beginPath(); for (let k = 0; k <= n; k++) { const q = pt(k / n); k ? ctx.lineTo(sx(q[0]), sy(q[1])) : ctx.moveTo(sx(q[0]), sy(q[1])); }
     const e = 6 / S.view.s; for (const [P, k] of [[d.a, 0], [d.b, 1]]) { const L = hyp(P, d.c), q = pt(k), u = nrm(sub(q, d.c)); if (r > L) { ctx.moveTo(sx(P[0]), sy(P[1])); ctx.lineTo(sx(q[0] + u[0] * e), sy(q[1] + u[1] * e)); } }
@@ -410,12 +416,19 @@ function drawDim(d, col, mono) {
   ctx.restore(); dimLabel((sx(A[0]) + sx(B[0])) / 2, (sy(A[1]) + sy(B[1])) / 2, ang, dimValTxt(d), col, mono);
 }
 function dimPreview(p) { const t = S.ui.dimT || 'al';
+  if (t === 'ang' && dimLn && dimLn.c) { const d = { t, c: dimLn.c, a: dimLn.p, b: dimLn.p2, off: 0 }; dimSetPos(d, p); return d; }
   if (t === 'rad' || t === 'dia') { if (!dimArc) return null; const d = { t, c: dimArc.c, r: dimArc.r, dp: [0, 0] }; dimSetPos(d, p); return d; }
   if (t === 'ang') { if (dimSt.length < 3) return null; const d = { t, c: dimSt[0], a: dimSt[1], b: dimSt[2], off: 0 }; dimSetPos(d, p); return d; }
   if (dimSt.length < 2) return null; const d = { t, a: dimSt[0], b: dimSt[1], off: 0 }; dimSetPos(d, p); return d; }
-const DIM_HINT = { al: 'Clic : 1er point · clic : 2e point · clic : position de la cote', h: 'Clic : 1er point · clic : 2e point · clic : position de la cote (écart en X)', v: 'Clic : 1er point · clic : 2e point · clic : position de la cote (écart en Y)', ang: 'Clic : sommet de l’angle · clic : point du 1er côté · clic : point du 2e côté · clic : position de l’arc', rad: 'Clic sur un arc ou un cercle · clic : position de la cote', dia: 'Clic sur un arc ou un cercle · clic : position de la cote' };
+const DIM_HINT = { al: 'Clic : 1er point · clic : 2e point · clic : position de la cote', h: 'Clic : 1er point · clic : 2e point · clic : position de la cote (écart en X)', v: 'Clic : 1er point · clic : 2e point · clic : position de la cote (écart en Y)', ang: 'Clic sur un trait · clic sur l’autre trait · clic : position de l’arc (ou : sommet, un point de chaque côté, position)', rad: 'Clic sur un arc ou un cercle · clic : position de la cote', dia: 'Clic sur un arc ou un cercle · clic : position de la cote' };
 // clic de l'outil Cote
-function dimClick(p) { const t = S.ui.dimT || 'al', q = snap(p);
+function dimLineAt(p) { const m = snapMark; if (m && m.k !== 'on' && m.k !== 'mid' && m.k !== 'free') return null; const h = segAt(p, 10); if (!h) return null; const g = segOf(h.s, h.g); if (!g.line) return null; return { sid: h.s.id, g: h.g }; }
+function dimPlacing() { const t = S.ui.dimT || 'al'; return !!(dimArc || (t === 'ang' ? (dimLn && dimLn.c) || dimSt.length >= 3 : t !== 'rad' && t !== 'dia' && dimSt.length >= 2)); } // dernier clic : position de la cote, sans accroche
+function dimClick(p) { const t = S.ui.dimT || 'al', q = dimPlacing() ? (snapMark = null, p.slice()) : snap(p, null, { dim: true });
+  if (t === 'ang' && dimLn && dimLn.c) { const d = { id: uid(), t: 'ang', c: dimLn.c, a: dimLn.p, b: dimLn.p2, off: 0 }; dimSetPos(d, q); d.rc = { k: 'x', l1: dimLn.r, l2: dimLn.r2 }; if (dimLn.rp) d.ra = dimLn.rp; if (dimLn.rp2) d.rb = dimLn.rp2; S.dims.push(d); dimLn = null; S.dimsOff = false; refreshToggles(); commit(false); draw(); return; }
+  if (t === 'ang' && !dimSt.length) { // 1.636 : angle par deux traits : clic sur un trait (pas sur un nœud), clic sur l'autre, puis la position
+    const L = dimLineAt(p); if (dimLn) { if (!L || (L.sid === dimLn.r.sid && L.g === dimLn.r.g)) { if (!L) toast(tr('Cliquez sur le 2e trait (une ligne droite).')); return; } const c = lineX(dimLn.r, L); if (!c) { toast(tr('Ces deux traits sont parallèles : pas d’angle.')); return; } dimLn.r2 = L; dimLn.p2 = q; dimLn.rp2 = snapRefOf(snapMark); dimLn.c = c; draw(); return; }
+    if (L) { dimLn = { r: L, p: q, rp: snapRefOf(snapMark) }; draw(); return; } }
   if (t === 'rad' || t === 'dia') { if (!dimArc) { const h = segAt(p), A = h && segArcOf(segOf(h.s, h.g)); if (!A) { toast(tr('Cliquez sur un arc ou un cercle.')); return; } dimArc = { c: [A.x, A.y], r: A.r, rs: { sid: h.s.id, g: h.g } }; draw(); return; }
     const d = dimPreview(p), nd = { id: uid(), t, c: d.c, r: d.r, dp: d.dp, rs: dimArc.rs }; S.dims.push(nd); S.dimsOff = false; refreshToggles(); dimArc = null; commit(false); draw(); return; }
   const need = t === 'ang' ? 3 : 2;
@@ -423,6 +436,7 @@ function dimClick(p) { const t = S.ui.dimT || 'al', q = snap(p);
   const d = dimPreview(q), nd = { id: uid(), ...d }; if (t === 'ang') { if (dimRefs[0]) nd.rc = dimRefs[0]; if (dimRefs[1]) nd.ra = dimRefs[1]; if (dimRefs[2]) nd.rb = dimRefs[2]; } else { if (dimRefs[0]) nd.ra = dimRefs[0]; if (dimRefs[1]) nd.rb = dimRefs[1]; }
   S.dims.push(nd); S.dimsOff = false; refreshToggles(); dimSt = []; dimRefs = []; commit(false); draw(); }
 function dimPreviewDraw(C) { const t = S.ui.dimT || 'al';
+  if (dimLn) { ctx.save(); ctx.strokeStyle = C.acc; ctx.lineWidth = 3; ctx.globalAlpha = 0.6; for (const r of [dimLn.r, dimLn.r2]) { const L = r && lineOf(r); if (L) { ctx.beginPath(); ctx.moveTo(sx(L[0][0]), sy(L[0][1])); ctx.lineTo(sx(L[1][0]), sy(L[1][1])); ctx.stroke(); } } ctx.restore(); if (!dimLn.c && hover) { const L = dimLineAt(hover); if (L) { const S2 = lineOf(L); ctx.save(); ctx.strokeStyle = C.acc; ctx.globalAlpha = 0.35; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx(S2[0][0]), sy(S2[0][1])); ctx.lineTo(sx(S2[1][0]), sy(S2[1][1])); ctx.stroke(); ctx.restore(); } } }
   if (dimArc) { ctx.strokeStyle = C.acc; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(sx(dimArc.c[0]), sy(dimArc.c[1]), dimArc.r * S.view.s, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1; }
   if (!hover) return; const d = dimPreview(hover); if (d) { drawDim(d, C.acc, C.mono); return; }
   if (!dimSt.length) { if ((t === 'rad' || t === 'dia') && !dimArc) { const h = segAt(hover), A = h && segArcOf(segOf(h.s, h.g)); if (A) { ctx.strokeStyle = C.acc; ctx.globalAlpha = 0.5; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sx(A.x), sy(A.y), A.r * S.view.s, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1; } } return; }

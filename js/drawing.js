@@ -50,7 +50,7 @@ function setTool(t) {
   if (S.ui.tool === 'trim' && t !== 'trim' && typeof trimJoinNow === 'function') trimJoinNow(); /* 1.606 : option « rejoindre les morceaux » de l'outil Ajuster */
   if (pen.length && t !== 'poly') finishPen(false);
   if (t !== 'text') { textPick = null; S.ui.liveTxt = null; txGhost = null; }
-  arcSt = []; dimSt = []; dimArc = null; measHov = null; measPick = null; extSt = null; extHov = null; if (t !== 'measure') S.measure = null;
+  arcSt = []; dimSt = []; dimArc = null; dimLn = null; measHov = null; measPick = null; extSt = null; extHov = null; if (t !== 'measure') S.measure = null;
   if (t === 'nodes') { const s = selShapes(); S.ne = s.length === 1 ? { sid: s[0].id, ni: null, seg: null } : null; } else S.ne = null;
   S.ui.tool = t; $$('.palette button, #dgrid [data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
   const ob = $('#optbar'); let extra = '';
@@ -126,7 +126,7 @@ function drawOverlaps() {
 }
 // accrochage aux objets : extrémités, milieux, intersections, centres d'arcs, tangentes
 let snapVer = 0, snapCacheV = -1, snapCache = null, cenHint = [];
-const SNAP_KEY = { end: 'snapEnd', mid: 'snapMid', int: 'snapInt', cen: 'snapCen', tan: 'snapTan', on: 'snapOn' }, SNAP_LBL = { ext: 'Prolongement', end: 'Extrémité', mid: 'Milieu', int: 'Intersection', cen: 'Centre', tan: 'Tangente', on: 'Sur le tracé', org: 'Origine', hor: 'Horizontale', ver: 'Verticale', ang: 'Angle', stk: 'Brut', stkL: 'Bord du brut', gd: 'Repère' }; const SNAP_EN = { ext: 'Extension', end: 'Endpoint', mid: 'Midpoint', int: 'Intersection', cen: 'Center', tan: 'Tangent', on: 'On the path', org: 'Origin', hor: 'Horizontal', ver: 'Vertical', ang: 'Angle', stk: 'Stock', stkL: 'Stock edge', gd: 'Guide' }; // libellés dessinés dans la vue 2D : « Milieu » et « Centre » ont un sens propre ici
+const SNAP_KEY = { end: 'snapEnd', mid: 'snapMid', int: 'snapInt', cen: 'snapCen', tan: 'snapTan', on: 'snapOn' }, SNAP_LBL = { ext: 'Prolongement', end: 'Extrémité', mid: 'Milieu', int: 'Intersection', cen: 'Centre', tan: 'Tangente', on: 'Sur le tracé', org: 'Origine', hor: 'Horizontale', ver: 'Verticale', ang: 'Angle', stk: 'Brut', stkL: 'Bord du brut', gd: 'Repère', free: 'Libre — pas accroché' }; const SNAP_EN = { ext: 'Extension', end: 'Endpoint', mid: 'Midpoint', int: 'Intersection', cen: 'Center', tan: 'Tangent', on: 'On the path', org: 'Origin', hor: 'Horizontal', ver: 'Vertical', ang: 'Angle', stk: 'Stock', stkL: 'Stock edge', gd: 'Guide', free: 'Free — not snapped' }; // libellés dessinés dans la vue 2D : « Milieu » et « Centre » ont un sens propre ici
 const snapIsOff = () => S.ui.snapAll === false; // aimant général de la barre du bas : coupe toute l'accroche, les réglages détaillés restent (1.559)
 /* points d'accroche gardés par forme (tracé, nœuds, fermeture) et intersections gardées par paire de formes : après une modification, seul ce qui touche la forme modifiée est recalculé. Même contenu et même ordre que le calcul complet */
 const SNAPSH = new WeakMap(), SNAPINT = new WeakMap();
@@ -172,14 +172,16 @@ const snapTol = () => (+S.ui.snapR || 9) / S.view.s;
 // point de la sélection saisi au clic (nœud, extrémité, milieu ou centre proche du curseur) : il servira de point d'accroche pendant le déplacement
 function moveAnchor(p) { const tol = snapTol(); let best = null, bd = tol; for (const sh of selShapes()) { for (const n of sh.nodes) { const d = Math.hypot(n.x - p[0], n.y - p[1]); if (d < bd) { bd = d; best = [n.x, n.y]; } } } if (best) return best; const C = getSnapCache(); for (const c of C.pts) { if (!c.ids.some(id => S.sel.has(id)) || c.k === 'int') continue; const d = hyp(c.p, p); if (d < bd) { bd = d; best = c.p.slice(); } } return best; }
 function snap(p, excl, opt) {
-  snapMark = null; const tol = snapTol(); if (snapIsOff()) { const q = p.slice(); return q; }
+  snapMark = null; const dimM = !!(opt && opt.dim); /* 1.636 : cotes et mesures : accroche au dessin seulement (pas de grille), rayon plus grand ; Alt ou aimant coupé : point libre */
+  if (dimM && (altHeld || snapIsOff())) { snapMark = { p: p.slice(), k: 'free' }; return p.slice(); }
+  const tol = snapTol() * (dimM ? 1.7 : 1); if (snapIsOff()) { const q = p.slice(); return q; }
   const pen0 = { end: 0, int: 0.5, stk: 0.5, stkL: 3, org: 0, cen: 1, mid: 1.5, tan: 2, on: 3.5, ext: 4 }; let best = null, bd = tol;
-  const consider = (q, k, ref) => { if (SNAP_KEY[k] && S.ui[SNAP_KEY[k]] === false) return; const d = hyp(q, p) + pen0[k] / S.view.s; if (d < bd) { bd = d; best = { p: q, k, ref: ref || null }; } };
+  const consider = (q, k, ref) => { if (!dimM && SNAP_KEY[k] && S.ui[SNAP_KEY[k]] === false) return; const d = hyp(q, p) + pen0[k] / S.view.s; if (d < bd) { bd = d; best = { p: q, k, ref: ref || null }; } };
   if (S.ui.snapStock) for (const q of stockPts()) consider(q, 'stk');
   if (S.ui.snapStock) { const w = S.stock.w, h = S.stock.h, gs = S.ui.snapGrid ? S.ui.gridStep : 0, gr = v => gs ? Math.round(v / gs) * gs : v, cx = Math.max(0, Math.min(w, gr(p[0]))), cy = Math.max(0, Math.min(h, gr(p[1]))); for (const q of [[cx, 0], [cx, h], [0, cy], [w, cy]]) consider(q, 'stkL'); } // n'importe quel point des bords du brut (1.559)
   if (S.ui.snapVert || S.ui.snapStock || S.ui.snapGuide !== false) consider(originOf(S.stock), 'org'); // l'origine (X0 Y0) est toujours un point d'accroche
   cenHint = [];
-  if (S.ui.snapVert) {
+  if (S.ui.snapVert || dimM) {
     const C = getSnapCache();
     if (S.ui.snapCen !== false) for (const c of C.pts) { if (c.k !== 'cen' || !c.r || (excl && c.ids.some(id => excl.has(id)))) continue; const d = hyp(c.p, p); if (Math.abs(d - c.r) < tol * 2.5 || d < tol * 3) { cenHint.push(c.p); if (cenHint.length > 8) break; } }
     for (const c of C.pts) { if (excl && c.ids.some(id => excl.has(id))) continue; if (Math.abs(c.p[0] - p[0]) > tol || Math.abs(c.p[1] - p[1]) > tol) continue; consider(c.p, c.k, c); }
@@ -189,11 +191,11 @@ function snap(p, excl, opt) {
       if (opt.own) { const o = opt.own, mv = new Set(opt.moving || []), n = o.nodes.length; for (let k = 0; k < nseg(o); k++) { const g = segOf(o, k); if (g.line && !mv.has(k) && !mv.has((k + 1) % n)) lines.push({ a: g.p0, b: g.p3, id: o.id }); } }
       for (const L of lines) { const dx = L.b[0] - L.a[0], dy = L.b[1] - L.a[1], l2 = dx * dx + dy * dy; if (l2 < 1e-12) continue; const t = ((p[0] - L.a[0]) * dx + (p[1] - L.a[1]) * dy) / l2; if (t >= 0 && t <= 1) continue; const q = [L.a[0] + dx * t, L.a[1] + dy * t]; if (Math.abs(q[0] - p[0]) > tol || Math.abs(q[1] - p[1]) > tol) continue; consider(q, 'ext', { from: t > 1 ? L.b : L.a }); }
     }
-    if (S.ui.snapOn !== false) for (const c of C.shp) { // n'importe quel point du tracé (le plus proche du curseur)
+    if (S.ui.snapOn !== false || dimM) for (const c of C.shp) { // n'importe quel point du tracé (le plus proche du curseur)
       if (excl && excl.has(c.id)) continue; const b = c.bb; if (p[0] < b.x0 - tol || p[0] > b.x1 + tol || p[1] < b.y0 - tol || p[1] > b.y1 + tol) continue;
-      const P = c.P, n = c.closed ? P.length : P.length - 1; let bq = null, bdd = tol;
-      for (let i = 0; i < n; i++) { const a = P[i], e = P[(i + 1) % P.length], dx = e[0] - a[0], dy = e[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue; if (Math.max(a[0], e[0]) < p[0] - tol || Math.min(a[0], e[0]) > p[0] + tol || Math.max(a[1], e[1]) < p[1] - tol || Math.min(a[1], e[1]) > p[1] + tol) continue; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), q = [a[0] + dx * t, a[1] + dy * t], d = hyp(q, p); if (d < bdd) { bdd = d; bq = q; } }
-      if (bq) consider(bq, 'on');
+      const P = c.P, n = c.closed ? P.length : P.length - 1; let bq = null, bdd = tol, bi = 0, bt = 0;
+      for (let i = 0; i < n; i++) { const a = P[i], e = P[(i + 1) % P.length], dx = e[0] - a[0], dy = e[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue; if (Math.max(a[0], e[0]) < p[0] - tol || Math.min(a[0], e[0]) > p[0] + tol || Math.max(a[1], e[1]) < p[1] - tol || Math.min(a[1], e[1]) > p[1] + tol) continue; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), q = [a[0] + dx * t, a[1] + dy * t], d = hyp(q, p); if (d < bdd) { bdd = d; bq = q; bi = i; bt = t; } }
+      if (bq) { const sh = shapeById(c.id), M = sh && sh.map, u = M && M[bi] !== undefined ? M[bi] + ((bi + 1 < M.length ? M[bi + 1] : nseg(sh)) - M[bi]) * bt : null; consider(bq, 'on', u !== null ? { ids: [c.id], u } : null); }
     }
     const F = snapFrom();
     if (F && S.ui.snapTan !== false) for (const a of C.arcs) {
@@ -206,6 +208,7 @@ function snap(p, excl, opt) {
   if (F0 && ctrlHeld) { // Ctrl : angle par pas de 15° depuis le point précédent
     const dx = p[0] - F0[0], dy = p[1] - F0[1], L = Math.hypot(dx, dy); if (L > 1e-9) { const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12); let l = L; if (S.ui.snapGrid) l = Math.max(S.ui.gridStep, Math.round(l / S.ui.gridStep) * S.ui.gridStep); const q = [F0[0] + l * Math.cos(a), F0[1] + l * Math.sin(a)]; snapMark = { p: q.slice(), k: 'ang', from: F0, a: Math.round(a * 180 / Math.PI) }; return q; } }
   if (best) { if (best.k === 'ext' && best.ref) best.from = best.ref.from; snapMark = best; return best.p.slice(); }
+  if (dimM) { if (S.ui.snapGuide !== false) { const q = p.slice(); let hit = false; for (const gx of S.guides.x) if (Math.abs(p[0] - gx) < tol) { q[0] = gx; hit = true; } for (const gy of S.guides.y) if (Math.abs(p[1] - gy) < tol) { q[1] = gy; hit = true; } if (hit) { snapMark = { p: q.slice(), k: 'gd' }; return q; } } snapMark = { p: p.slice(), k: 'free' }; return p.slice(); }
   const q = S.ui.snapGrid ? [Math.round(p[0] / S.ui.gridStep) * S.ui.gridStep, Math.round(p[1] / S.ui.gridStep) * S.ui.gridStep] : p.slice();
   if (F0 && S.ui.snapVert !== false) { const hz = Math.abs(p[1] - F0[1]) < tol, vt = Math.abs(p[0] - F0[0]) < tol; // horizontale / verticale depuis le point précédent
     if (hz && !vt) { q[1] = F0[1]; snapMark = { p: q.slice(), k: 'hor', from: F0 }; return q; } if (vt && !hz) { q[0] = F0[0]; snapMark = { p: q.slice(), k: 'ver', from: F0 }; return q; } }
@@ -252,6 +255,7 @@ function drawSnapMark(C) {
   else if (m.k === 'hor' || m.k === 'ver' || m.k === 'ang' || m.k === 'ext') { ctx.stroke(); ctx.save(); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(sx(m.from[0]), sy(m.from[1])); ctx.lineTo(X, Y); ctx.stroke(); ctx.restore(); ctx.beginPath(); ctx.arc(X, Y, 4, 0, 7); }
   else if (m.k === 'org') { ctx.arc(X, Y, 7, 0, 7); ctx.moveTo(X - 11, Y); ctx.lineTo(X + 11, Y); ctx.moveTo(X, Y - 11); ctx.lineTo(X, Y + 11); }
   else if (m.k === 'on') { ctx.moveTo(X - 5, Y - 6); ctx.lineTo(X + 5, Y - 6); ctx.lineTo(X - 5, Y + 6); ctx.lineTo(X + 5, Y + 6); ctx.closePath(); }
+  else if (m.k === 'free') { ctx.lineWidth = 1.6; ctx.arc(X, Y, 5, 0, 7); }
   else if (m.k === 'cen') { ctx.arc(X, Y, 6, 0, 7); ctx.moveTo(X - 9, Y); ctx.lineTo(X + 9, Y); ctx.moveTo(X, Y - 9); ctx.lineTo(X, Y + 9); }
   else { ctx.arc(X, Y, 6, 0, 7); ctx.moveTo(X - 10, Y - 6); ctx.lineTo(X + 10, Y - 6); }
   ctx.stroke(); ctx.font = '600 11px ' + C.mono; ctx.fillText(((LANG === 'fr' ? SNAP_LBL[m.k] : (LD() && LD().SNAP && LD().SNAP[m.k]) || SNAP_EN[m.k]) || '' + (m.k === 'ang' ? ' ' + m.a + '°' : '')) + (S.ui.tool === 'poly' && !pen.length && m.k === 'end' && typeof penContAt === 'function' && penContAt(m) ? ' · ' + tr('prolonger') : ''), X + 10, Y - 9); ctx.restore();
