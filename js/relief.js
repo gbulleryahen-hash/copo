@@ -444,7 +444,12 @@ function relStlOutline(it) {
     const paths = [];
     for (let t = 0; t < n; t++) { const a = map(P[t * 6], P[t * 6 + 1]), b = map(P[t * 6 + 2], P[t * 6 + 3]), c = map(P[t * 6 + 4], P[t * 6 + 5]); const ar = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(ar) < 1e-7) continue; paths.push(toCP(ar > 0 ? [a, b, c] : [a, c, b])); }
     if (!paths.length) return null;
-    const cl = new ClipperLib.Clipper(); cl.AddPaths(paths, ClipperLib.PolyType.ptSubject, true); const U = []; cl.Execute(ClipperLib.ClipType.ctUnion, U, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+    /* 1.638 : union par morceaux voisins puis deux à deux : en une seule union, 160 000 triangles prenaient plus de 2 minutes (Clipper insère ses minima un par un) ; ici quelques secondes */
+    const uni = A => { const cl = new ClipperLib.Clipper(); cl.AddPaths(A, ClipperLib.PolyType.ptSubject, true); const U = []; cl.Execute(ClipperLib.ClipType.ctUnion, U, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero); return U; };
+    const g = Math.max(1, Math.ceil(Math.sqrt(paths.length / 600))), cell = new Map(), cx0 = Math.min(...paths.map(q => q[0].X)), cy0 = Math.min(...paths.map(q => q[0].Y)), cw = (Math.max(...paths.map(q => q[0].X)) - cx0) / g + 1, chh = (Math.max(...paths.map(q => q[0].Y)) - cy0) / g + 1;
+    for (const q of paths) { const k = Math.min(g - 1, Math.floor((q[0].X - cx0) / cw)) * g + Math.min(g - 1, Math.floor((q[0].Y - cy0) / chh)); let a = cell.get(k); if (!a) cell.set(k, a = []); a.push(q); }
+    let parts = [...cell.entries()].sort((a, b) => a[0] - b[0]).map(e => uni(e[1])); while (parts.length > 1) { const nx = []; for (let i = 0; i < parts.length; i += 2) nx.push(i + 1 < parts.length ? uni(parts[i].concat(parts[i + 1])) : parts[i]); parts = nx; }
+    const U = parts[0] || [];
     const st = S.stock, c2 = new ClipperLib.Clipper(); c2.AddPaths(U, ClipperLib.PolyType.ptSubject, true); c2.AddPath(toCP([[0, 0], [st.w, 0], [st.w, st.h], [0, st.h]]), ClipperLib.PolyType.ptClip, true); const I = []; c2.Execute(ClipperLib.ClipType.ctIntersection, I, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
     const L = ClipperLib.Clipper.CleanPolygons(I, 0.002 * SC).map(fromCP).map(l => dedupe(l, true)).filter(l => l.length > 2 && Math.abs(area(l)) > 0.01);
     return L.length ? L : null;
