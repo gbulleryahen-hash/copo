@@ -898,11 +898,33 @@ function buildRelief(p, tool, shapes, M) {
     const allow = Math.max(0, +p.rlAllow || 0), pass = Math.max(0.05, +p.pass > 0 ? +p.pass : (+tool.pass || D / 2)), L = lines(+p.rlAng || 0);
     const rows = [chainOrder(L).map(([ln, t0, t1]) => sample(ln, t0, t1).map(q => [q[0], q[1], Math.min(0, q[2] + allow)]))];
     let zmin = 0; for (const r of rows) for (const P of r) for (const q of P) if (q[2] < zmin) zmin = q[2];
+    /* 1.639 : contour à chaque niveau, au ras de la matière (relief plus surépaisseur), après les lignes parallèles. Les lignes seules ratent une bande libre plus étroite
+       que le pas latéral là où elles la longent : au pied d'une sphère (bande de 0,5 mm autour d'elle), sur les côtés parallèles aux lignes, la fraise ne descendait
+       pas et laissait 7 à 12 mm de matière au-dessus du joint (là où il n'y a pas de pont) */
+    const VL = new Float32Array(N), tolC = Math.max(0.02, allow * 0.5); { const lowV = zmin - 1e3; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i; VL[q] = Bm[q] ? Math.min(0, Math.max(floor, hc(i, j)) + allow) : lowV; } }
+    const zMat = (x, y) => Math.min(0, Math.max(floor, zAt(x, y)) + allow);
+    const levelLoops = zk => { const out = [], ds = Math.max(0.05, Math.min(0.5, c)), climb = p.rlDir !== 'conv';
+      for (const pl0 of isoLines(VL, Bm, nx, ny, cx, cy, zk)) { if (pl0.length < 3) continue; const closed = Math.hypot(pl0[0][0] - pl0[pl0.length - 1][0], pl0[0][1] - pl0[pl0.length - 1][1]) < 1e-6;
+        const sm = isoSmooth(pl0, closed), P = []; for (let k = 0; k + 1 < sm.length; k++) { const A = sm[k], B = sm[k + 1], n = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / ds)); for (let t = 0; t < n; t++) P.push([A[0] + (B[0] - A[0]) * t / n, A[1] + (B[1] - A[1]) * t / n]); } if (sm.length) P.push(sm[sm.length - 1].slice(0, 2));
+        // points gardés : dans la limite, et la fraise au niveau ne mord pas la matière (au-delà de la tolérance) ; sinon le contour est coupé là
+        const ok = P.map(q => inB(q[0], q[1]) && zMat(q[0], q[1]) <= zk + tolC); let st0 = 0; if (closed) { const k = ok.indexOf(false); if (k > 0) st0 = k; }
+        const Q = closed && st0 ? [...P.slice(st0, P.length - 1), ...P.slice(0, st0 + 1)] : P, okQ = closed && st0 ? [...ok.slice(st0, ok.length - 1), ...ok.slice(0, st0 + 1)] : ok;
+        let cur = []; const flush = () => { let L = 0; for (let k = 1; k < cur.length; k++) L += Math.hypot(cur[k][0] - cur[k - 1][0], cur[k][1] - cur[k - 1][1]); if (cur.length >= 2 && L > Math.max(1, D * 0.5)) out.push(cur); cur = []; };
+        for (let k = 0; k < Q.length; k++) { if (okQ[k]) cur.push([Q[k][0], Q[k][1], zk]); else flush(); } flush(); }
+      // sens : avalant = matière à droite de l'outil (comme la finition en niveaux Z)
+      return out.map(pl => { let m = 0; while (m + 1 < pl.length && Math.hypot(pl[m + 1][0] - pl[m][0], pl[m + 1][1] - pl[m][1]) < 1e-6) m++; const A = pl[m], B = pl[Math.min(pl.length - 1, m + 1)], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, e = Math.max(cx, 0.1);
+        const left = zMat((A[0] + B[0]) / 2 - (B[1] - A[1]) / L * e, (A[1] + B[1]) / 2 + (B[0] - A[0]) / L * e) > zk; return left === climb ? pl.slice().reverse() : pl; }); };
+    // contours d'un niveau enchaînés au plus proche ; une boucle fermée commence au point le plus proche de la fraise
+    const eachLoop = (zk, from, go) => { const Ls = levelLoops(zk); let at = from;
+      while (Ls.length) { let bi = 0, bd = Infinity; Ls.forEach((pl, k) => { const d = at ? Math.hypot(pl[0][0] - at[0], pl[0][1] - at[1]) : 0; if (d < bd) { bd = d; bi = k; } }); let pl = Ls.splice(bi, 1)[0];
+        const cl = Math.hypot(pl[0][0] - pl[pl.length - 1][0], pl[0][1] - pl[pl.length - 1][1]) < Math.max(0.6, c * 1.5); if (cl && at) { let bj = 0, bd2 = Infinity; for (let k = 0; k < pl.length - 1; k++) { const d = Math.hypot(pl[k][0] - at[0], pl[k][1] - at[1]); if (d < bd2) { bd2 = d; bj = k; } } if (bj) pl = [...pl.slice(bj, pl.length - 1), ...pl.slice(0, bj + 1)]; }
+        go(simp(pl)); at = pl[pl.length - 1]; nl++; } return at; };
     for (let z = -pass; z > zmin - pass + 1e-6; z -= pass) {
       const zk = Math.max(z, zmin), zPrev = zk + pass; nlev++;
       if (p.rlRStrat === 'raster') { // balayage 3D : chaque ligne suit la surface (plus surépaisseur) sans descendre sous le niveau
         const zr = (x, y) => Math.max(zk, Math.min(0, zAt(x, y) + allow)); let last = null;
         for (const r of rows) for (const P of r) { if (!P.some(q => q[2] < zk - 1e-6)) continue; nl++; const f0 = [P[0][0], P[0][1], Math.max(zk, P[0][2])]; link(last, f0, zr, Math.min(0, zPrev), rampL > 0 ? P.map(q => [q[0], q[1], Math.max(zk, q[2])]) : null); for (let i = 1; i < P.length; i++) mb.g1(P[i][0], P[i][1], Math.max(zk, P[i][2]), feed); last = [P[P.length - 1][0], P[P.length - 1][1], Math.max(zk, P[P.length - 1][2])]; }
+        last = eachLoop(zk, last, P => { link(last, P[0], zr, Math.min(0, zPrev), rampL > 0 ? P : null); for (let i = 1; i < P.length; i++) mb.g1(P[i][0], P[i][1], P[i][2], feed); last = P[P.length - 1]; });
         mb.up(M.clearZ);
         if (zk <= zmin) break; continue;
       }
@@ -926,6 +948,7 @@ function buildRelief(p, tool, shapes, M) {
         if (lastR) zlink(lastR, run[0], run); else link(null, run[0], zrz, Math.min(0, zPrev), run);
         for (let i = 1; i < run.length; i++) mb.g1(run[i][0], run[i][1], run[i][2], feed); lastR = run[run.length - 1];
       }
+      lastR = eachLoop(zk, lastR, P => { if (lastR) zlink(lastR, P[0], P); else link(null, P[0], zrz, Math.min(0, zPrev), P); for (let i = 1; i < P.length; i++) mb.g1(P[i][0], P[i][1], P[i][2], feed); lastR = P[P.length - 1]; });
       if (zk <= zmin) break;
     }
   }
