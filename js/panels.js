@@ -354,6 +354,7 @@ const VT_TYPE = { 0: 'ball', 1: 'flat', 3: 'v', 4: 'engrave', 6: 'drill' }; // 8
 const VT_RATE = { 0: 60, 1: 1, 2: 1000, 3: 1524, 4: 25.4, 5: 304.8 };
 function inchFrac(inch) { for (const d of [1, 2, 4, 8, 16, 32, 64]) { const n = inch * d; if (Math.abs(n - Math.round(n)) < 1e-4) { const w = Math.floor(Math.round(n) / d), r = Math.round(n) - w * d; return (w ? w + (r ? ' ' : '') : '') + (r ? r + '/' + d : '') + '"'; } } return String(+inch.toFixed(4)) + '"'; }
 // fraise conique à bout sphérique : demi-angle du cône tangent à la bille de rayon R et passant par le Ø D à la longueur L
+function taperLen(D, R, h) { const a = h * Math.PI / 180, rj = R * Math.cos(a); return a > 0 && D / 2 > rj ? R * (1 - Math.sin(a)) + (D / 2 - rj) / Math.tan(a) : 0; } // longueur de la partie qui coupe d'une V à bout rond, d'après son demi-angle
 function taperHalfAngle(D, R, L) { const a = D / 2, b = L - R; if (!(a > R) || !(b > 0)) return 0; const rho = Math.hypot(a, b); return (Math.acos(R / rho) - Math.atan2(b, a)) * 180 / Math.PI; }
 function libToolName(t) {
   const D = t.units === 'in' ? inchFrac(t.dia / 25.4) : String(+t.dia.toFixed(3)).replace('.', ',') + ' mm', f2 = v => String(+(+v || 0).toFixed(2)).replace('.', ',');
@@ -627,7 +628,7 @@ function libRender() {
     const mat = projMat(), f = libFlat(t, mat);
     form.querySelectorAll('[data-t]').forEach(el => { if (el.type === 'checkbox') el.checked = !!t[el.dataset.t]; else if (document.activeElement !== el) el.value = f[el.dataset.t] ?? ''; });
     $$('#toolForm [data-tshow]').forEach(el => { el.style.display = el.dataset.tshow.split(' ').includes(t.type) ? '' : 'none'; });
-    $('#tAngLbl').textContent = tr(t.type === 'drill' ? 'Angle de pointe α (°)' : t.type === 'thread' ? 'Angle du filet α (°)' : 'Angle du V α (°)'); $('#tDiaLbl').textContent = tr(t.type === 'taper' ? 'Diamètre de queue D (mm)' : 'Diamètre D (mm)');
+    $('#tAngLbl').textContent = tr(t.type === 'drill' ? 'Angle de pointe α (°)' : t.type === 'thread' ? 'Angle du filet α (°)' : t.type === 'taper' ? 'Angle inclus α (°), ou longueur L' : 'Angle du V α (°)'); $('#tDiaLbl').textContent = tr(t.type === 'taper' ? 'Diamètre de queue D (mm)' : 'Diamètre D (mm)');
     $('#libCutH').textContent = trf('Réglages de coupe — {m}', { m: libMatName(mat) });
     const est = $('#libEst'); est.hidden = f.src === 'lib' && !f.est; est.textContent = f.src === 'none' ? tr('Aucun réglage pour ce matériau : valeurs génériques, à adapter.') : f.src === 'other' ? tr('Pas de réglage pour ce matériau : valeurs reprises d’un autre matériau, à adapter.') : tr('Valeurs de départ estimées pour une CNC de loisir, d’après les tableaux CncFraises et Sorotec (réglages prudents ; PVC comme l’acrylique). Validez-les par un essai et corrigez-les : elles deviendront les vôtres.');
     const usr = libIsUser(t, mat), org = usr && libOrigCut(t, mat); $('#libUser').hidden = !usr; $('#libOrig').hidden = !org;
@@ -655,7 +656,7 @@ $('#toolForm').addEventListener('input', e => {
   const k = e.target.dataset.t, t = libTool(libSel); if (!k || !t) return; const mat = projMat(), v = e.target.value, num = +v;
   if (k === 'noCenter') { t.noCenter = e.target.checked; libChanged(t); libRender(); return; }
   const geo = ['name', 'type', 'dia', 'angle', 'flat', 'tipR', 'flen', 'shank', 'stick', 'flutes', 'num', 'notes'];
-  if (geo.includes(k)) { const auto = t.name === libToolName(t); t[k] = (k === 'name' || k === 'type' || k === 'notes') ? v : num; if (t.type === 'taper') { if (!(t.tipR > 0)) t.tipR = 1; if (!(t.flen > 0)) t.flen = 20; t.angle = +(2 * taperHalfAngle(t.dia, t.tipR, t.flen)).toFixed(3); } if (auto && k !== 'name' && k !== 'notes') t.name = libToolName(t); }
+  if (geo.includes(k)) { const auto = t.name === libToolName(t); t[k] = (k === 'name' || k === 'type' || k === 'notes') ? v : num; if (t.type === 'taper') { if (!(t.tipR > 0)) t.tipR = 1; if (!(t.flen > 0)) t.flen = 20; if (k === 'angle' && num > 0 && num < 170) { const L = taperLen(t.dia, t.tipR, num / 2); if (L > 0) t.flen = +L.toFixed(3); else toast(tr('Angle impossible avec ce diamètre et ce rayon.')); } t.angle = +(2 * taperHalfAngle(t.dia, t.tipR, t.flen)).toFixed(3); } /* 1.706 : V à bout rond : on peut saisir l'angle annoncé par le fabricant, la longueur L s'en déduit (et l'inverse) */ if (auto && k !== 'name' && k !== 'notes') t.name = libToolName(t); }
   else { const c = t.cut[mat] = { ...libCut(t, mat) }; delete c.src; delete c.est; c.user = 1; libEditWarn(); if (k === 'stepPct') c.step = +(stepBase(t) * num / 100).toFixed(3); else if (k === 'stepFPct') c.stepF = +(stepBase(t) * num / 100).toFixed(4); else c[k] = num; }
   if (t.type === 'engrave' && ['flat', 'dia'].includes(k) && !(+t.flat > 0 && +t.flat < +t.dia)) toast(tr('Le diamètre du plat doit être plus grand que 0 et plus petit que le diamètre de la fraise.'));
   if (t.type === 'taper' && ['tipR', 'dia'].includes(k) && !(+t.tipR > 0 && +t.tipR < +t.dia / 2)) toast(tr('Le rayon du bout doit être plus grand que 0 et plus petit que la moitié du diamètre.'));

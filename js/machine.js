@@ -254,7 +254,7 @@ function status(l) {
   for (const x of f.slice(1)) { const i = x.indexOf(':'), k = x.slice(0, i), v = x.slice(i + 1).split(',').map(Number);
     if (k === 'MPos') K.mpos = v; else if (k === 'WPos') wp = v; else if (k === 'WCO') { K.wco = v; K.wcoSeen = true; } else if (k === 'FS') K.fs = v; else if (k === 'F') K.fs = [v[0], 0]; else if (k === 'Ov') K.ov = v; }
   K.pn = (f.find(x => x.startsWith('Pn:')) || '').slice(3); if (/P/.test(K.pn)) K.prbT = Date.now(); /* 1.675 : dernier contact vu (test fait avant d'appuyer sur Palper) */ K.acc = (f.find(x => x.startsWith('A:')) || '').slice(2); if (wp) K.mpos = wp.map((v, i) => v + K.wco[i]);
-  for (let i = 0; i < 3; i++) if (Math.abs(K.mpos[i]) > 0.5) K.sp[i] = Math.sign(K.mpos[i]);
+  for (let i = 0; i < 3; i++) if (Math.abs(K.mpos[i]) > 0.5) { K.sp[i] = Math.sign(K.mpos[i]); (K.spK = K.spK || [false, false, false])[i] = true; } // 1.706 : sens des coordonnées machine connu (vu à plus de 0,5 mm de 0)
   const prev = K.st; K.st = st; K.lastSt = performance.now(); K.qT0 = 0; if (K.mute) muteCheck();
   if (K.wcsFix && st === 'Idle' && !K.busy && !K.prog && !K.fly.length && !K.out.length) { K.wcsFix = false; wcsCheck(); } /* 1.676 : après une remise à zéro (arrêt, reconnexion), origine active renvoyée, comme gSender */
   if (st !== 'Alarm' && K.alarm && prev === 'Alarm') K.alarm = null;
@@ -308,7 +308,7 @@ async function connect(kind, port) {
       CF.wsHost = h; cfSave(); K.T = await wsOpen(h); K.kind = 'ws'; K.name = 'Wi-Fi · ' + K.T.url.replace(/^ws:\/\//, '').replace(/\/$/, ''); }
     else { const sim = new SimGrbl({ fluid: kind === 'simf', limits: kind !== 'simn' }); K.sim = sim; K.T = sim.T; K.kind = 'sim'; K.name = kind === 'simf' ? 'Machine simulée (FluidNC)' : kind === 'simn' ? 'Machine simulée sans fins de course' : 'Machine simulée (GRBL 1.1)'; }
   } catch (e) { K.T = null; K.st = 'Off'; ui(); if (kind === 'ws') { say('Pas de liaison Wi-Fi avec ' + (CF.wsHost || 'la carte') + ' (' + ((e && e.message) || e) + '). Vérifiez l’adresse (celle affichée par FluidNC au démarrage, ou fluidnc.local), que l’ordinateur est sur le même réseau, et acceptez la question du navigateur sur les appareils du réseau local. Chrome ou Edge récents.'); return; } if (e && e.name === 'NotFoundError') { say('Aucun port choisi. Si la machine n’apparaissait pas dans la liste, installez le pilote USB de sa carte.'); } else { say('Connexion impossible : ' + (e.message || e)); driversOpen(); } return; }
-  Object.assign(K, { sp: [-1, -1, -1], pieceFixed: false, st: 'Conn', set: {}, g54: null, homed: false, homeSkip: false, noLim: null, lostPos: false, originLost: false, ws: { x: false, y: false, z: false }, alarm: null, out: [], fly: [], flyLen: 0, prog: null, trail: [], finished: false, air: false, welcome: false, fluid: false, hal: false, ctrl: '', ver: '' });
+  Object.assign(K, { sp: [-1, -1, -1], spK: [false, false, false], pieceFixed: false, st: 'Conn', set: {}, g54: null, homed: false, homeSkip: false, noLim: null, lostPos: false, originLost: false, ws: { x: false, y: false, z: false }, alarm: null, out: [], fly: [], flyLen: 0, prog: null, trail: [], finished: false, air: false, welcome: false, fluid: false, hal: false, ctrl: '', ver: '' });
   K.T.onLine = onLine; K.T.onClose = () => { log('— Liaison coupée —', 'e'); hardOff(); say('La liaison avec la machine est coupée.'); };
   log('— Connexion : ' + K.name + ' —', 'm');
   for (let i = 0; i < 32 && !K.welcome; i++) await sleep(100);
@@ -369,6 +369,10 @@ async function wcsCheck() { if (!conn() || K.prog || K.busy) return; const n = +
   ui(); }
 async function setZero(a, v) { if (!conn() || moving()) return; v = +v || 0; try { await cmd('G10 L20 P' + K.wcs + ' ' + a.toUpperCase() + n3(v)); K.ws[a] = true; K.originLost = false; if (a === 'z' && K.prog && K.prog.tc && K.prog.tc.ready) K.prog.tc.probed = true; } catch (e) { say('Refusé par la machine : ' + e); } ui(); }
 async function zeroAll() { if (!conn() || moving()) return; try { await cmd('G10 L20 P' + K.wcs + ' X0 Y0'); K.ws.x = true; K.ws.y = true; K.originLost = false; } catch (e) { say('Refusé : ' + e); } ui(); }
+/* 1.706 : origine pièce enregistrée dans la carte (origine active G54…G59, gardée machine éteinte). Valable après la prise d'origine machine (ou sans fins de course). */
+const savedWcs = () => { const v = (K.wa && K.wa[K.wcs]) || (K.wcs === 1 ? K.g54 : null); return v && v.some(x => Math.abs(x) > 0.001) ? v : null; };
+const savedOk = () => !!savedWcs() && !allSet() && !K.originLost && (K.homed || !limOn());
+function keepXY() { K.ws.x = K.ws.y = true; K.ws.z = false; K.originLost = false; ui(); say('Origine X Y enregistrée dans la machine reprise. Refaites le zéro Z (nouvelle fraise ou nouvelle surface).'); }
 function keepG54() { K.ws = { x: true, y: true, z: true }; K.originLost = false; ui(); say('Origine pièce enregistrée dans la machine reprise. Vérifiez-la.'); }
 /* 1.585 : hauteur sûre = Z de sécurité au-dessus du dessus du brut, quelle que soit l'origine Z (avant : Z5, dans le brut avec l'origine sur la table) */
 const safeW = () => (+S.machine.safeZ || 5) + stockO().oz;
@@ -435,8 +439,15 @@ async function jogStep(v) {
 let jogging = null;
 function jogStart(v) {
   if (!canJog() || jogging) return; const tr0 = [K.set[130], K.set[131], K.set[132]], d = [];
-  AX.forEach((a, i) => { if (!v[i]) return; let L = 100; if (K.homed && tr0[i]) { const neg = K.sp[i] < 0; const p = K.mpos[i], hi = neg ? 0 : tr0[i], lo = neg ? -tr0[i] : 0; L = Math.max(0, (v[i] > 0 ? hi - p : p - lo) - 0.5); } d.push(a.toUpperCase() + n3(v[i] * L)); });
-  if (!d.length) return; jogging = v; cmd('$J=G91 G21 ' + d.join(' ') + ' F' + Math.round(CF.jogF)).catch(() => { });
+  /* 1.706 : la course restante n'est calculée que si le sens des coordonnées machine est connu. Juste après la prise d'origine, beaucoup de cartes affichent 0,000 :
+     le sens supposé (négatif) était faux sur les machines en coordonnées positives (Genmitsu GRBL ARM32) : déplacement de 0 mm ou refusé (error:15), les flèches ne répondaient qu'après quelques clics.
+     Et si la carte refuse (limites logicielles), on réessaie plus court. */
+  const Ls = AX.map((a, i) => { if (!v[i]) return 0; if (K.homed && tr0[i] && K.spK && K.spK[i]) { const neg = K.sp[i] < 0; const p = K.mpos[i], hi = neg ? 0 : tr0[i], lo = neg ? -tr0[i] : 0; return Math.max(0, (v[i] > 0 ? hi - p : p - lo) - 0.5); }
+    if (K.homed && Math.abs(K.mpos[i]) <= 0.5 && K.set[23] != null) { const homeNeg = (+K.set[23] >> i) & 1; if ((v[i] < 0) === !!homeNeg) return 0; } /* juste après la prise d'origine, sens inconnu : pas vers la butée d'origine ($23) */
+    return Math.min(100, tr0[i] || 100); });
+  if (!AX.some((a, i) => v[i] && Ls[i] > 0.01)) return; jogging = v;
+  const go = k => { if (jogging !== v) return; const d = AX.map((a, i) => v[i] && Ls[i] > 0.01 ? a.toUpperCase() + n3(v[i] * Ls[i] / k) : '').filter(Boolean); cmd('$J=G91 G21 ' + d.join(' ') + ' F' + Math.round(CF.jogF)).catch(e => { if (/error:15/.test(e) && k < 64 && jogging === v) go(k * 4); }); };
+  go(1);
 }
 function jogStop() { if (!jogging) return; jogging = null; rt('\x85'); }
 
@@ -818,6 +829,7 @@ function nextStep() {
   if (limOn() && !K.homed && !K.homeSkip) return { n: 2, t: 'Faites la <b>prise d’origine machine</b>. Avant : rien sur la table, fraise au-dessus de la pièce.', sel: '.cnc-top [data-c=home]' };
   if (!K.pieceFixed) return { n: 3, t: K.flipTodo ? flipHead() + flipTxt().replace(/^R/, 'r') + ' Bridez-la de nouveau, à plat (schéma à droite).' : 'Fixez la pièce : bridée, à plat, brides hors du trajet de l’outil.', btn: '<button class="cnc-btn sm pri" data-c="fixed">C’est fait</button>' };
   if (!allSet()) { const m = AX.filter(a => !K.ws[a]).map(a => a.toUpperCase()).join(' '), kb = x => '<span class="cnc-kb">' + x + '</span>', X = '<b class="cx">X</b>', Y = '<b class="cy">Y</b>', Z = '<b class="cz">Z</b>', ol = '<b>' + (EXT ? esc(tr(originLabel(S.stock))) + ', X0 Y0 du fichier' : esc(tr(originLabel(S.stock)))) + '</b>';
+    if ((!K.ws.x || !K.ws.y) && savedOk()) { return { n: 4, t: 'Origine pièce de la dernière fois trouvée dans la machine. Même pièce en place : gardez-la. Sinon, faites une nouvelle origine avec les flèches.', btn: '<button class="cnc-btn sm pri" data-c="keepG54">Garder X Y Z</button> <button class="cnc-btn sm" data-c="keepXY">Garder X Y, refaire Z</button>' }; }
     if (!K.ws.x || !K.ws.y) return { n: 4, img: origSvg(), t: 'Origine pièce (' + m + ' à faire). <b>① X Y</b> : amenez la fraise au-dessus de l’origine du projet (' + ol + ') avec ' + kb(X + '−') + kb(X + '+') + kb(Y + '+') + kb(Y + '−') + ', puis ' + kb(X + Y + '0 ici') + '. <b>② Z</b> ensuite.', sel: '#cncCtl [data-j="-1,0,0"], #cncCtl [data-j="1,0,0"], #cncCtl [data-j="0,1,0"], #cncCtl [data-j="0,-1,0"], #cncScroll .cnc-icons [data-c=zeroAll]' };
     return { n: 4, img: zSvg(), t: 'Origine pièce (Z à faire). <b>② Z</b> : approchez la fraise du dessus de la pièce avec ' + kb(Z + '−') + ' (sans toucher), puis ' + kb('⌖ Palper') + ' : à la main ou avec le capteur.', sel: '#cncCtl [data-j="0,0,-1"], #cncScroll .cnc-icons [data-c=probeT]' }; }
   if (EXT) { const P = progInfo(); if (!P.has) return { n: 5, t: 'Aucun déplacement dans le fichier G-code.' }; if (!checks().every(c => c.ok)) return { n: 5, t: 'Le fichier G-code a des points à corriger (carte « 📄 » à droite).' }; return { n: 5, t: 'Tout est prêt : <b>▶ Démarrer</b>.', sel: '#cncCtl [data-c=start]' }; }
@@ -1110,7 +1122,7 @@ function originBody() {
   if (K.prog && K.prog.tc) h += '<div class="cnc-box warn"><b class="t">Changement d’outil en cours</b>Refaites seulement le <b>Z</b> (fenêtre de droite).</div>';
   if (K.wcoWas) h += '<div class="cnc-box warn"><b class="t">Origine pièce changée pendant l’arrêt</b>Avant : X ' + f2(K.wcoWas[0]) + ' · Y ' + f2(K.wcoWas[1]) + ' · Z ' + f2(K.wcoWas[2]) + '<br>Maintenant : X ' + f2(K.wco[0]) + ' · Y ' + f2(K.wco[1]) + ' · Z ' + f2(K.wco[2]) + ' (coordonnées machine)<div style="margin-top:6px"><button class="cnc-btn sm pri" data-c="wcoBack">Remettre celle d’avant</button> <button class="cnc-btn sm" data-c="wcoKeep">Garder la nouvelle</button></div></div>';
   if (K.originLost) h += '<div class="cnc-box warn"><b class="t">Origine pièce à refaire</b>Sans fins de course, un arrêt pendant un mouvement fait perdre la position.</div>';
-  if (K.g54 && K.g54.some(v => Math.abs(v) > 0.001) && !allSet() && !K.originLost) h += '<div class="cnc-box"><b class="t">Origine enregistrée dans la machine</b>G54 : X ' + f2(K.g54[0]) + ' · Y ' + f2(K.g54[1]) + ' · Z ' + f2(K.g54[2]) + '<div style="margin-top:6px"><button class="cnc-btn sm" data-c="keepG54">La reprendre (même pièce, même fraise)</button></div></div>';
+  { const w = savedWcs(); if (w && !allSet() && !K.originLost) h += '<div class="cnc-box"><b class="t">Origine enregistrée dans la machine</b>G5' + (3 + K.wcs) + ' : X ' + f2(w[0]) + ' · Y ' + f2(w[1]) + ' · Z ' + f2(w[2]) + (K.homed || !limOn() ? '<div class="cnc-row wrap" style="margin-top:6px;gap:6px"><button class="cnc-btn sm" data-c="keepG54">Garder X Y Z</button><button class="cnc-btn sm" data-c="keepXY">Garder X Y, refaire Z</button></div><div class="cnc-s cnc-m" style="margin-top:4px">Même pièce restée en place. Garder X Y Z : même fraise, même longueur sortie. Sinon, refaites seulement Z. Pour une nouvelle origine, ignorez cet encadré.</div>' : '<div class="cnc-s cnc-m" style="margin-top:4px">Faites d’abord la prise d’origine machine : l’origine enregistrée n’est juste qu’après.</div>') + '</div>'; }
   h += U.probeOpen ? '<p class="cnc-s" style="margin:4px 0">Le menu <b>⌖ Palpage et zéro</b> est ouvert en haut de ce panneau : capteur, ou zéro Z à la main sur cale ou plaque.</p>' : '<button class="cnc-btn pri big" style="margin:4px 0" data-c="probeT">⌖ Ouvrir le palpage et zéro Z</button>';
   h += '<p class="cnc-s" style="margin:6px 0">X et Y à la main : approchez la fraise avec le pavé, puis <b>↺</b> dans le panneau (ou tapez une cote dans la colonne « Pièce » : elle devient la nouvelle référence, la machine ne bouge pas).</p>';
   h += '<div class="cnc-chips">' + AX.map(a => '<span class="cnc-chip ' + (K.ws[a] ? 'ok' : '') + '">' + (K.ws[a] ? '✓' : '○') + ' ' + a.toUpperCase() + '</span>').join('') + '</div>';
@@ -1386,6 +1398,7 @@ async function onClick(e) {
     case 'zero': setZero(b.dataset.a, 0); break;
     case 'zeroAll': zeroAll(); break;
     case 'keepG54': keepG54(); break;
+    case 'keepXY': keepXY(); break;
     case 'wsRedo': K.ws = { x: false, y: false, z: false }; K.finished = false; U.vol = 3; ui(); say('Refaites l’origine pièce : X et Y, puis Z.'); break;
     case 'goto': gotoOrigin(); break;
     case 'go4': U.vol = 4; panel(); break;
@@ -1567,5 +1580,5 @@ function cfgHook() {
 
 function init() { build(); cfgHook(); const rv = q('#rv3'); if (rv) { rv.addEventListener('pointerenter', () => over = true); rv.addEventListener('pointerleave', () => over = false); } if (ctl) { ctl.addEventListener('pointerenter', () => over = true); ctl.addEventListener('pointerleave', () => over = false); } requestAnimationFrame(gpLoop); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-window.COPO_CNC = { K, CF, U, connect, progInfo, checks, LOG, driversOpen, progDone, extLoad, extClose, ext: () => EXT, progStart, stopAll, progFrom, resumePlan, cmd, wpos }; // pour les tests
+window.COPO_CNC = { K, CF, U, connect, progInfo, checks, LOG, driversOpen, progDone, extLoad, extClose, ext: () => EXT, progStart, stopAll, jogStart, jogStop, progFrom, resumePlan, cmd, wpos }; // pour les tests
 })();

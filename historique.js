@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-24T04:13:03+01:00","m":"onglet Usiner, connexion Wi-Fi à FluidNC","v":"1.705","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.705"},
+{"d":"2026-12-24T04:43:40+01:00","m":"origine pièce de la veille, déplacements continus après la prise d'origine, angle des V à bout rond","v":"1.706","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.706"},
+{"d":"2026-12-24T04:13:03+01:00","m":"onglet Usiner, connexion Wi-Fi à FluidNC","v":"1.705","u":"https://github.com/gbulleryahen-hash/copo/commit/adb7fb543e77"},
 {"d":"2026-12-23T12:39:07+01:00","m":"relief STL, bouton « Mettre à plat »","v":"1.704","u":"https://github.com/gbulleryahen-hash/copo/commit/0406e479af25"},
 {"d":"2026-12-22T22:18:47+01:00","m":"profil, sens de coupe « Aller-retour (lignes ouvertes) »","v":"1.703","u":"https://github.com/gbulleryahen-hash/copo/commit/dd8feeb3f10b"},
 {"d":"2026-12-22T16:20:22+01:00","m":"ponts d'attache d'un relief en plusieurs pièces","v":"1.702","u":"https://github.com/gbulleryahen-hash/copo/commit/17161b2036b1"},
