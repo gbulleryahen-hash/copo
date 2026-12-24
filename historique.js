@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-24T05:04:02+01:00","m":"usinage rotatif 3D à 360° d'un STL et axe A dans l'onglet Usiner (issues 122, 123)","v":"1.707","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.707"},
+{"d":"2026-12-24T11:46:18+01:00","m":"finition « Le long du relief », les passes commencent en haut (issue 8)","v":"1.708","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.708"},
+{"d":"2026-12-24T05:04:02+01:00","m":"usinage rotatif 3D à 360° d'un STL et axe A dans l'onglet Usiner (issues 122, 123)","v":"1.707","u":"https://github.com/gbulleryahen-hash/copo/commit/fac8e7d75e4c"},
 {"d":"2026-12-24T04:43:40+01:00","m":"origine pièce de la veille, déplacements continus après la prise d'origine, angle des V à bout rond","v":"1.706","u":"https://github.com/gbulleryahen-hash/copo/commit/b3428637619d"},
 {"d":"2026-12-24T04:13:03+01:00","m":"onglet Usiner, connexion Wi-Fi à FluidNC","v":"1.705","u":"https://github.com/gbulleryahen-hash/copo/commit/adb7fb543e77"},
 {"d":"2026-12-23T12:39:07+01:00","m":"relief STL, bouton « Mettre à plat »","v":"1.704","u":"https://github.com/gbulleryahen-hash/copo/commit/0406e479af25"},
