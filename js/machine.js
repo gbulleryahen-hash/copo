@@ -82,6 +82,21 @@ async function serialOpen(port) {
   return T;
 }
 
+/* 1.705 : liaison Wi-Fi avec FluidNC, par WebSocket (port 81 avant FluidNC 4, port 80 depuis). La carte renvoie ses lignes en trames binaires ;
+   les trames texte de son interface web (PING:, currentID:…) sont ignorées. Les commandes partent en texte, les commandes temps réel 0x80–0xFF en binaire.
+   Depuis la page https de COPO, Chrome et Edge autorisent ws:// vers une adresse IP locale ou un nom .local, après la question « appareils du réseau local ». */
+function wsUrls(h) { h = String(h || '').trim().replace(/^(wss?|https?):\/\//i, '').replace(/\/.*$/, ''); if (!h) return []; return /:\d+$/.test(h) || /\]:\d+$/.test(h) ? ['ws://' + h + '/'] : ['ws://' + h + ':81/', 'ws://' + h + '/']; }
+function wsTry(url, ms) { return new Promise((ok, ko) => { let w; try { w = new WebSocket(url, ['arduino']); } catch (e) { ko(e); return; } w.binaryType = 'arraybuffer'; const t = setTimeout(() => { try { w.close(); } catch { } ko(new Error('pas de réponse')); }, ms);
+  w.onopen = () => { clearTimeout(t); w.onerror = null; ok(w); }; w.onerror = () => { clearTimeout(t); ko(new Error('refusée')); }; }); }
+async function wsOpen(host) { const urls = wsUrls(host); if (!urls.length) throw new Error('adresse vide'); let w = null, last = null;
+  for (const u of urls) { try { w = await wsTry(u, 4000); break; } catch (e) { last = e; } }
+  if (!w) throw new Error((last && last.message) || 'refusée');
+  const dec = new TextDecoder(); let buf = '';
+  const T = { kind: 'ws', url: w.url, write: s => { if (w.readyState !== 1) return; const c = s.length === 1 ? s.charCodeAt(0) : 0; if (c > 0x7f && c < 0x100) w.send(Uint8Array.of(c)); else w.send(s); }, close: () => { try { w.onclose = null; w.close(); } catch { } } };
+  const feed = txt => { buf += txt; const parts = buf.split(/\r\n|\n|\r/); buf = parts.pop(); for (const l of parts) if (l.length && T.onLine) T.onLine(l); };
+  w.onmessage = e => { if (typeof e.data === 'string') { if (/^(PING|currentID|CURRENT_ID|activeID|ACTIVE_ID|NOTIFICATION|DHT|ERROR|MSG):/.test(e.data)) return; feed(e.data.endsWith('\n') ? e.data : e.data + '\n'); } else feed(dec.decode(new Uint8Array(e.data), { stream: true })); };
+  w.onclose = () => { if (T.onClose) T.onClose(); };
+  return T; }
 /* ---------------- machine simulée (GRBL 1.1) ---------------- */
 class SimGrbl {
   constructor(o) {
@@ -289,8 +304,10 @@ async function connect(kind, port) {
   try {
     if (kind === 'serial') { if (!('serial' in navigator)) { say('Ce navigateur ne sait pas parler au port USB. Utilisez Chrome, Edge, Opera, Vivaldi ou Firefox 151+ sur ordinateur (pas Safari).'); K.st = 'Off'; ui(); return; }
       const p = port || await navigator.serial.requestPort(); K.T = await serialOpen(p); K.kind = 'serial'; K.name = portName(p) + ' · ' + CF.baud + ' bauds'; }
+    else if (kind === 'ws') { const h = String(port || CF.wsHost || '').trim(); if (!h) { say('Entrez l’adresse IP de la carte FluidNC (par exemple 192.168.1.50) ou son nom (fluidnc.local).'); K.st = 'Off'; ui(); return; }
+      CF.wsHost = h; cfSave(); K.T = await wsOpen(h); K.kind = 'ws'; K.name = 'Wi-Fi · ' + K.T.url.replace(/^ws:\/\//, '').replace(/\/$/, ''); }
     else { const sim = new SimGrbl({ fluid: kind === 'simf', limits: kind !== 'simn' }); K.sim = sim; K.T = sim.T; K.kind = 'sim'; K.name = kind === 'simf' ? 'Machine simulée (FluidNC)' : kind === 'simn' ? 'Machine simulée sans fins de course' : 'Machine simulée (GRBL 1.1)'; }
-  } catch (e) { K.T = null; K.st = 'Off'; ui(); if (e && e.name === 'NotFoundError') { say('Aucun port choisi. Si la machine n’apparaissait pas dans la liste, installez le pilote USB de sa carte.'); } else { say('Connexion impossible : ' + (e.message || e)); driversOpen(); } return; }
+  } catch (e) { K.T = null; K.st = 'Off'; ui(); if (kind === 'ws') { say('Pas de liaison Wi-Fi avec ' + (CF.wsHost || 'la carte') + ' (' + ((e && e.message) || e) + '). Vérifiez l’adresse (celle affichée par FluidNC au démarrage, ou fluidnc.local), que l’ordinateur est sur le même réseau, et acceptez la question du navigateur sur les appareils du réseau local. Chrome ou Edge récents.'); return; } if (e && e.name === 'NotFoundError') { say('Aucun port choisi. Si la machine n’apparaissait pas dans la liste, installez le pilote USB de sa carte.'); } else { say('Connexion impossible : ' + (e.message || e)); driversOpen(); } return; }
   Object.assign(K, { sp: [-1, -1, -1], pieceFixed: false, st: 'Conn', set: {}, g54: null, homed: false, homeSkip: false, noLim: null, lostPos: false, originLost: false, ws: { x: false, y: false, z: false }, alarm: null, out: [], fly: [], flyLen: 0, prog: null, trail: [], finished: false, air: false, welcome: false, fluid: false, hal: false, ctrl: '', ver: '' });
   K.T.onLine = onLine; K.T.onClose = () => { log('— Liaison coupée —', 'e'); hardOff(); say('La liaison avec la machine est coupée.'); };
   log('— Connexion : ' + K.name + ' —', 'm');
@@ -307,7 +324,7 @@ async function connect(kind, port) {
   if (!K.ctrl) K.ctrl = K.fluid ? 'FluidNC' : 'GRBL';
   await sleep(250); if (K.st === 'Conn') K.st = 'Idle';
   if (!CF.guide) { K.ws = { x: true, y: true, z: true }; if (K.st === 'Alarm' && !K.alarm) { try { await cmd('$X'); await cmd('G90'); } catch { } K.homeSkip = true; log('Déverrouillée sans prise d’origine (vérifications désactivées) : la position actuelle est conservée.', 'm'); } }
-  U.vol = 2; ui(); say('Machine connectée : ' + K.ctrl);
+  U.vol = 2; ui(); say('Machine connectée : ' + K.ctrl + (K.kind === 'ws' ? ' (Wi-Fi). Pendant un usinage, une coupure du réseau arrête l’envoi des lignes : gardez la machine près de la borne.' : ''));
 }
 /* 1.686 : la machine ne répond plus (aucun état reçu depuis 3 s) : carte ou liaison USB figée, souvent des parasites de la broche (issue 102).
    Les commandes de COPO, l'arrêt compris, ne lui parviennent plus : on le dit en grand, au lieu d'attendre sans rien dire. */
@@ -726,6 +743,7 @@ function build() {
   extInp = document.createElement('input'); extInp.type = 'file'; extInp.accept = '.nc,.gcode,.ngc,.tap'; extInp.hidden = true; extInp.onchange = () => { extLoad(extInp.files[0]); extInp.value = ''; }; document.body.appendChild(extInp);
   pane.addEventListener('click', onClick); document.body.addEventListener('click', e => { if (e.target.closest('#cncTc,.cnc-modal,#cncOv')) onClick(e); });
   pane.addEventListener('change', onChange); document.body.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.c === 'fromSl' && t.closest('#cncOv,#cncFloat,.cnc-pane,body')) fromLive(+t.value); }); document.body.addEventListener('change', e => { if (e.target.closest('#cncTc,.cnc-modal,#cncOv')) onChange(e); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'cncWsHost') { e.preventDefault(); connect('ws', e.target.value); } });
   document.addEventListener('click', e => { if (U.conOpen && !e.target.closest('.cnc-cwrap')) { U.conOpen = false; topRender(); } });
   tabVis(); ctlRender();
 }
@@ -796,7 +814,7 @@ function nextStep() {
     if (!P.tc.ready || !tcMounted(P)) return { n: 5, t: 'Changement d’outil : montez la fraise demandée, puis cochez <b>1.</b> dans la carte « Changement d’outil ».' };
     if (!P.tc.probed) return { n: 5, img: zSvg(), t: 'Changement d’outil, <b>zéro Z seulement</b> : amenez la fraise au-dessus de la pièce avec ' + kb(X + '−') + kb(X + '+') + kb(Y + '+') + kb(Y + '−') + ', approchez du dessus avec ' + kb(Z + '−') + ', puis ' + kb('Zéro Z ici') + ' (ou le capteur). Ne refaites pas X et Y.', sel: '#cncCtl [data-j="-1,0,0"], #cncCtl [data-j="1,0,0"], #cncCtl [data-j="0,1,0"], #cncCtl [data-j="0,-1,0"], #cncCtl [data-j="0,0,-1"]' };
     return { n: 5, t: 'Zéro Z refait : <b>▶ Reprendre l’usinage</b>.', sel: '#cncFloat [data-c=tcResume]' }; }
-  if (!K.T) return { n: 1, t: 'Connectez la machine : <b>Connecter</b> (USB, ou machine simulée pour essayer).', btn: '<button class="cnc-btn sm" data-c="drivers">Pilotes USB</button>', sel: '#cncScroll [data-c=conMenu]' };
+  if (!K.T) return { n: 1, t: 'Connectez la machine : <b>Connecter</b> (USB, Wi-Fi pour FluidNC, ou machine simulée pour essayer).', btn: '<button class="cnc-btn sm" data-c="drivers">Pilotes USB</button>', sel: '#cncScroll [data-c=conMenu]' };
   if (limOn() && !K.homed && !K.homeSkip) return { n: 2, t: 'Faites la <b>prise d’origine machine</b>. Avant : rien sur la table, fraise au-dessus de la pièce.', sel: '.cnc-top [data-c=home]' };
   if (!K.pieceFixed) return { n: 3, t: K.flipTodo ? flipHead() + flipTxt().replace(/^R/, 'r') + ' Bridez-la de nouveau, à plat (schéma à droite).' : 'Fixez la pièce : bridée, à plat, brides hors du trajet de l’outil.', btn: '<button class="cnc-btn sm pri" data-c="fixed">C’est fait</button>' };
   if (!allSet()) { const m = AX.filter(a => !K.ws[a]).map(a => a.toUpperCase()).join(' '), kb = x => '<span class="cnc-kb">' + x + '</span>', X = '<b class="cx">X</b>', Y = '<b class="cy">Y</b>', Z = '<b class="cz">Z</b>', ol = '<b>' + (EXT ? esc(tr(originLabel(S.stock))) + ', X0 Y0 du fichier' : esc(tr(originLabel(S.stock)))) + '</b>';
@@ -1164,10 +1182,10 @@ function topRender() {
   if (!K.T) h += '<button class="cnc-btn pri big" data-c="conMenu">' + ci('plug') + 'Connecter ' + ci('chev', 14) + '</button><div class="cnc-cmenu"><div class="cnc-ct">USB</div>' +
     (U.ports || []).map((p, i) => '<button class="cnc-ci" data-c="conPort" data-i="' + i + '"><span class="ic">' + ci('plug') + '</span><span><b>' + esc(portName(p)) + '</b><small>Déjà autorisé · ' + CF.baud + ' bauds</small></span></button>').join('') +
     '<button class="cnc-ci" data-c="conSerial" ' + (ser ? '' : 'disabled') + '><span class="ic">' + ci('plus') + '</span><span><b>Choisir un port USB…</b><small>' + (ser ? 'Le navigateur affiche la liste des appareils' : 'Navigateur non compatible : Chrome, Edge ou Firefox 151+') + '</small></span></button>' +
+    '<div class="cnc-ct">Wi-Fi</div><div class="cnc-ci cnc-wifi"><span class="ic">' + ci('wifi') + '</span><span style="flex:1"><b>FluidNC en Wi-Fi</b><small>Adresse IP de la carte ou fluidnc.local</small><span class="cnc-row" style="gap:6px;margin-top:4px"><input id="cncWsHost" type="text" spellcheck="false" placeholder="192.168.1.50" value="' + esc(CF.wsHost || '') + '" style="flex:1;min-width:0"><button class="cnc-btn sm pri" data-c="conWs">Connecter</button></span></span></div>' +
     '<div class="cnc-ct">Essai sans machine</div><button class="cnc-ci" data-c="conSim" data-k="sim"><span class="ic">' + ci('flask') + '</span><span><b>Machine simulée – GRBL 1.1</b><small>Avec fins de course</small></span></button><button class="cnc-ci" data-c="conSim" data-k="simf"><span class="ic">' + ci('flask') + '</span><span><b>Machine simulée – FluidNC</b><small>Prise d’origine axe par axe</small></span></button><button class="cnc-ci" data-c="conSim" data-k="simn"><span class="ic">' + ci('flask') + '</span><span><b>Machine simulée sans fins de course</b><small>GRBL 1.1</small></span></button>' +
-    '<div class="cnc-ct">Wi-Fi</div><button class="cnc-ci" disabled><span class="ic">' + ci('wifi') + '</span><span><b>FluidNC Wi-Fi</b><small>Pas encore disponible</small></span></button>' +
     '<div class="cnc-ct">Aide</div><button class="cnc-ci" data-c="drivers"><span class="ic">' + ci('info') + '</span><span><b>La machine n’apparaît pas ?</b><small>Pilotes USB (Arduino, ESP32, FluidNC…)</small></span></button></div>';
-  else h += '<button class="cnc-btn big cnc-conn" data-c="conMenu">' + (K.st === 'Conn' ? 'Connexion…' : '<span class="cnc-cdot ' + (K.st === 'Alarm' ? 'al' : '') + '"></span>' + esc(K.ctrl || 'Connectée') + ' · ' + esc(K.kind === 'sim' ? 'simulée' : 'USB')) + ' ' + ci('chev', 14) + '</button><div class="cnc-cmenu"><div class="cnc-ct">' + esc(K.name) + '</div><button class="cnc-ci" data-c="disc"><span class="ic">' + ci('eject') + '</span><span><b>Déconnecter</b></span></button></div>';
+  else h += '<button class="cnc-btn big cnc-conn" data-c="conMenu">' + (K.st === 'Conn' ? 'Connexion…' : '<span class="cnc-cdot ' + (K.st === 'Alarm' ? 'al' : '') + '"></span>' + esc(K.ctrl || 'Connectée') + ' · ' + esc(K.kind === 'sim' ? 'simulée' : K.kind === 'ws' ? 'Wi-Fi' : 'USB')) + ' ' + ci('chev', 14) + '</button><div class="cnc-cmenu"><div class="cnc-ct">' + esc(K.name) + '</div><button class="cnc-ci" data-c="disc"><span class="ic">' + ci('eject') + '</span><span><b>Déconnecter</b></span></button></div>';
   const homeB = '<button class="cnc-btn cnc-gear cnc-gozero' + (c && limOn() && !K.homed && CF.guide ? ' pri' : '') + '" data-c="home" ' + (c && limOn() && !moving() && !K.prog && ['Idle', 'Alarm'].includes(K.st) ? '' : 'disabled') + ' title="Prise d’origine machine : ' + (c && !limOn() ? 'Pas de fins de course sur cette machine' : 'Envoie chaque axe sur son fin de course ($H)') + '" aria-label="Prise d’origine machine">' + ci('home', 18) + (K.homed ? '<i class="cnc-ok">✓</i>' : '') + '</button>';
   h += '</div>' + homeB + '<button class="cnc-btn cnc-gear" data-c="mset" title="Paramètres machine : réglages $$, déplacements, capteur, manette, macros, console" aria-label="Paramètres machine">' + ci('gear', 18) + '</button></div>';
 
@@ -1333,6 +1351,7 @@ async function onClick(e) {
     case 'conPort': connect('serial', (U.ports || [])[+b.dataset.i]); break;
     case 'conSerial': connect('serial'); break;
     case 'conSim': connect(b.dataset.k); break;
+    case 'conWs': { const i = q('#cncWsHost'); connect('ws', i ? i.value : ''); break; }
     case 'disc': disconnect(); break;
     case 'mset': msetOpen(); break;
     case 'msetX': { const el = q('#cncMset'); if (el) el.remove(); break; }

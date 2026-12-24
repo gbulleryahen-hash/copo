@@ -176,7 +176,7 @@ footer p{max-width:none}
       <span class="eyebrow">FAO 2D pour CNC · dans le navigateur</span>
       <h1>COPO</h1>
       <p class="lede">COPO dessine vos pièces en vectoriel, calcule les parcours d'outils (profil, poche, V-carving, perçage) et écrit le G-code pour votre machine. Tout se passe dans le navigateur, sans installation et sans compte.</p>
-      <ul class="meta"><li>Version 1.704</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.705</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Ouvrir l'application</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>Dépôt GitHub (code, téléchargement)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -748,7 +748,7 @@ M30</pre>
     <h3>Limites actuelles</h3>
     <ul>
       <li>Les projets rotatifs (4ᵉ axe) ne sont pas encore pris en charge : ▶ Démarrer reste grisé.</li>
-      <li>FluidNC se pilote en USB ; le Wi-Fi n’est pas encore possible depuis COPO.</li>
+      <li>FluidNC se pilote en USB ou en <strong>Wi-Fi</strong> : <span class="ui">Connecter › FluidNC en Wi-Fi</span>, entrez l’adresse IP de la carte (celle que FluidNC affiche au démarrage, ou que donne votre box) ou <code>fluidnc.local</code>. COPO essaie le port 81 (FluidNC 3), puis le port 80 (FluidNC 4) ; pour un autre port, écrivez <code>adresse:port</code>. Chrome ou Edge récents : acceptez la question sur les appareils du réseau local. L’ordinateur doit être sur le même réseau que la carte. Pendant un usinage, une coupure du Wi-Fi arrête l’envoi des lignes (la machine finit les mouvements reçus puis s’arrête) : gardez une bonne liaison, ou préférez l’USB pour les longs usinages.</li>
       <li>Le G-code envoyé est celui des parcours visibles, au format GRBL, avec la machine choisie (Z de sécurité, positions de départ et de fin).</li>
     </ul>
 
@@ -828,7 +828,7 @@ M30</pre>
       <span class="eyebrow">2D CAM for CNC · in the browser</span>
       <h1>COPO</h1>
       <p class="lede">COPO draws your parts as vectors, calculates toolpaths (profile, pocket, V-carving, drilling) and writes the G-code for your machine. Everything runs in the browser, with no installation and no account.</p>
-      <ul class="meta"><li>Version 1.704</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.705</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Open the app</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>GitHub repository (code, download)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -1397,7 +1397,7 @@ M30</pre>
     <h3>Current limits</h3>
     <ul>
       <li>Rotary projects (4th axis) are not supported yet: ▶ Start stays greyed out.</li>
-      <li>FluidNC is controlled over USB; Wi-Fi is not possible from COPO yet.</li>
+      <li>FluidNC can be controlled over USB or <strong>Wi-Fi</strong>: <span class="ui">Connect › FluidNC over Wi-Fi</span>, enter the board’s IP address (shown by FluidNC at startup, or by your router) or <code>fluidnc.local</code>. COPO tries port 81 (FluidNC 3), then port 80 (FluidNC 4); for another port, type <code>address:port</code>. Recent Chrome or Edge: accept the question about devices on the local network. The computer must be on the same network as the board. During a job, a Wi-Fi drop stops the stream of lines (the machine finishes the moves it received, then stops): keep a good link, or prefer USB for long jobs.</li>
       <li>The G-code sent is that of the visible toolpaths, in GRBL format, with the selected machine (safe Z, start and end positions).</li>
     </ul>
 
