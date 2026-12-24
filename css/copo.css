@@ -609,7 +609,7 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 #tpWin.docked #tpFormTitle{font:var(--fw-semibold) var(--fs-12) var(--f-head);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 #tpWin.docked .fwin-body{overflow:visible;padding:var(--sp-4) 0 0;max-height:none}
 #tpWin.docked .seg[data-f="type"]{display:none}
-#tpWin.docked.chgtype .seg[data-f="type"]{display:flex}
+#tpWin.docked.chgtype .seg[data-f="type"]{display:grid}
 .tptype{display:none;margin:calc(var(--sp-4) * -1) 0 var(--sp-2);font-size:var(--fs-12);color:var(--muted)}
 #tpWin.docked .tptype{display:block}
 #tpWin.docked #tpCancel{display:none!important}
@@ -767,3 +767,12 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 .ff .pane button:disabled{pointer-events:none}
 
 #ilWarn.warn{color:var(--warn,#d98200);font-weight:600}
+/* 1.710 : nouveau parcours sur 2 lignes de 4 (8 types : les noms ne tenaient plus) */
+.seg.tpnew{display:grid;grid-template-columns:repeat(4,1fr)}
+.seg.tpnew button{border-left:1px solid var(--line);border-top:1px solid var(--line);min-width:0}
+.seg.tpnew button:nth-child(4n+1){border-left:0}
+.seg.tpnew button:nth-child(-n+4){border-top:0}
+.seg[data-f="type"]{display:grid;grid-template-columns:repeat(4,1fr)}
+.seg[data-f="type"] button{border-left:1px solid var(--line);border-top:1px solid var(--line);min-width:0;white-space:nowrap}
+.seg[data-f="type"] button:nth-child(4n+1){border-left:0}
+.seg[data-f="type"] button:nth-child(-n+4){border-top:0}
