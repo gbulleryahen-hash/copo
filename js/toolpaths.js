@@ -569,6 +569,8 @@ function crestOf(t, s) { const A = (+t.angle || 90) * Math.PI / 360, f = +t.flat
   if (f > 0) return s <= f ? 0 : (s - f) / 2 / Math.tan(A);
   if (r > 0) { const hs = s / 2, rs = r * Math.cos(A); if (hs <= rs) return r - Math.sqrt(r * r - hs * hs); return (r - r * Math.sin(A)) + (hs - rs) / Math.tan(A); }
   return s / 2 / Math.tan(A); }
+/* 1.709 : hauteur de la surface de la fraise à la distance r de son axe, au-dessus de son bout (droite : 0 ; hémisphérique : calotte ; V et V à bout rond : cône) */
+function toolProfH(tool) { const R = (+tool.dia || 0) / 2; if (tool.type === 'flat') return () => 0; if (tool.type === 'ball') return r => R - Math.sqrt(Math.max(0, R * R - Math.min(R, r) ** 2)); const g = coneGeom(tool); return r => g.h(r); }
 function coneGeom(tool) {
   const R0 = (+tool.dia || 0) / 2, a = (+tool.angle || 90) * Math.PI / 360, th = Math.tan(a), Rb = Math.min(R0, Math.max(0, +tool.tipR || 0)), p = Math.min(R0, Math.max(0, +tool.flat || 0) / 2);
   if (Rb > 0) { const hj = Rb * (1 - Math.sin(a)), rj = Rb * Math.cos(a); return { kind: 'ball', th, R0, rho: rj, Rb, r: h => Math.min(R0, h <= 0 ? 0 : h <= hj ? Math.sqrt(Math.max(0, Rb * Rb - (Rb - h) ** 2)) : rj + (h - hj) * th), h: r => r <= rj ? Rb - Math.sqrt(Math.max(0, Rb * Rb - r * r)) : hj + (r - rj) / th }; }
@@ -831,12 +833,70 @@ const CUT_HOLE_CW = false; // sens des contours de détourage (vérifié sur un 
    le rayon le plus bas où peut descendre le bout de la fraise le long de l'axe (forme de la fraise prise en compte). Les mouvements sont écrits « déroulés » (le long de l'axe,
    le long de la circonférence du brut, profondeur sous la surface du brut) : COPO les enroule ensuite en A comme les autres parcours rotatifs.
    Finition : lignes le long de l'axe, en aller-retour, angle après angle. Ébauche : par couches cylindriques, seulement là où il reste de la matière. */
+/* 1.709 (issue 8) : parcours « Moulure », comme celui d'Aspire : une section (profil ouvert, le dernier vecteur sélectionné) balayée le long d'un ou plusieurs rails,
+   sans relief 3D. Le début du profil est posé sur le rail ; sa distance horizontale au début = décalage depuis le rail, sa hauteur = profondeur (le haut du profil au
+   dessus du brut, plus le décalage Z). Section calculée à la fraise près (forme de la fraise, prolongée aux bouts) ; chaque passe = rail décalé à la distance de la
+   fraise, à sa hauteur. Finition : passes du haut vers le bas du profil (une passe après sa voisine plus haute), aller-retour sur un rail ouvert ; ébauche : paliers en Z,
+   bandes vidées en passes parallèles au rail, en laissant la surépaisseur. */
+function buildMoulding(p, tool, shapes, M) {
+  const open = shapes.filter(s => !s.closed && s.pts && s.pts.length > 1); if (!open.length) throw new Error(tr('Moulure : sélectionnez le ou les rails puis, en dernier, le profil (une ligne ouverte).'));
+  const prof = open[open.length - 1], rails = shapes.filter(s => s !== prof && s.pts && s.pts.length > 1); if (!rails.length) throw new Error(tr('Moulure : il manque le rail (vecteur que suit la moulure). Sélectionnez le rail, puis le profil en dernier.'));
+  const fin = p.mlOp !== 'rough', D = +tool.dia, R0 = Math.max(0.05, D / 2), g = { h: toolProfH(tool) }, warns = [], side = p.mlSide === 'left' ? 'left' : 'right', sharp = !!p.mlSharp;
+  const allow = fin ? 0 : Math.max(0, +p.mlAllow || 0), stepPct = +p.mlStep || (fin ? 10 : 40), step = Math.max(0.02, D * stepPct / 100), zOff = +p.mlZ || 0;
+  const off = p.mlOff === '' || p.mlOff == null ? R0 * 1.1 : Math.max(0, +p.mlOff || 0);
+  /* section : d = distance au rail (depuis le début du profil), z = hauteur (haut du profil à 0 + décalage) */
+  const P0 = prof.pts[0], PE = prof.pts[prof.pts.length - 1], sx = PE[0] >= P0[0] ? 1 : -1; let ymax = -Infinity; for (const q of prof.pts) if (q[1] > ymax) ymax = q[1];
+  const sec = []; for (let i = 0; i < prof.pts.length; i++) { const a = prof.pts[i], b = prof.pts[i + 1]; const pa = [sx * (a[0] - P0[0]), a[1] - ymax + zOff]; sec.push(pa); if (!b) break; const pb = [sx * (b[0] - P0[0]), b[1] - ymax + zOff], n = Math.ceil(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / 0.02); for (let k = 1; k < n; k++) sec.push([pa[0] + (pb[0] - pa[0]) * k / n, pa[1] + (pb[1] - pa[1]) * k / n]); }
+  let dmin = Infinity, dmax = -Infinity, zlo = 0; for (const q of sec) { if (q[0] < dmin) dmin = q[0]; if (q[0] > dmax) dmax = q[0]; if (q[1] < zlo) zlo = q[1]; }
+  if (!(dmax - dmin > 0.05)) throw new Error(tr('Moulure : le profil doit avoir une largeur (il est vertical).'));
+  if (-zlo > (+S.stock.t || 0) + 1e-6) warns.push(trf('Le profil descend à {z} mm, plus que l’épaisseur du brut ({t} mm).', { z: fr(-zlo, 2), t: fr(+S.stock.t || 0, 2) }));
+  const zS = sec[0][1], zE = sec[sec.length - 1][1], dS = sec[0][0], dE = sec[sec.length - 1][0];
+  for (let k = 1; k <= Math.ceil((R0 + off + allow) / 0.05) + 1; k++) { sec.push([dS + k * 0.05 * Math.sign(dS - dE || -1), zS]); sec.push([dE + k * 0.05 * Math.sign(dE - dS || 1), zE]); } // prolongé à plat aux deux bouts
+  sec.sort((a, b) => a[0] - b[0]); const sd = sec.map(q => q[0]);
+  const lowerB = v => { let lo = 0, hi = sd.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sd[m] < v) lo = m + 1; else hi = m; } return lo; };
+  const zTip = (dc, al) => { const RR = R0 + al; let m = -Infinity; for (let i = lowerB(dc - RR); i < sec.length && sec[i][0] <= dc + RR; i++) { const dd = Math.max(0, Math.abs(sec[i][0] - dc) - al), z = sec[i][1] + al - g.h(Math.min(R0, dd)); if (z > m) m = z; } return Math.min(0, m); };
+  const c0 = Math.min(dS, dE) - off, c1 = Math.max(dS, dE) + off, nF = Math.max(2, Math.ceil((c1 - c0) / 0.02) + 1), FD = [], FZ = [];
+  for (let i = 0; i < nF; i++) { const dc = c0 + (c1 - c0) * i / (nF - 1); FD.push(dc); FZ.push(zTip(dc, allow)); }
+  /* chemins d'une passe : le rail décalé de dc du côté du profil (fermé : extérieur à droite du sens trigonométrique) */
+  const railPaths = (r, dc) => { if (r.closed) { let L = r.pts.slice(); if (area(L) < 0) L.reverse(); const sg = side === 'right' ? 1 : -1, dd = sg * dc; if (Math.abs(dd) < 1e-6) return [L.concat([L[0]])]; return loopsOf(cOffsetJ([toCP(L)], dd, sharp)).map(l => { if (area(l) < 0) l = l.slice().reverse(); return l.concat([l[0]]); }); }
+    if (Math.abs(dc) < 1e-6) return [r.pts.slice()]; const sd2 = dc > 0 ? side : (side === 'right' ? 'left' : 'right'); return [sideOffset(r.pts, Math.abs(dc), sd2, sharp)]; };
+  const mb = new MB(M), feed = +tool.feed || 1000, plunge = +tool.plunge || feed / 3; let nP = 0, zmin = 0;
+  const nearStart = (L, at, closed) => { if (!at) return L; if (!closed) { const a = Math.hypot(L[0][0] - at[0], L[0][1] - at[1]), b = Math.hypot(L[L.length - 1][0] - at[0], L[L.length - 1][1] - at[1]); return b < a ? L.slice().reverse() : L; }
+    let bi = 0, bd = Infinity; for (let i = 0; i < L.length - 1; i++) { const d = Math.hypot(L[i][0] - at[0], L[i][1] - at[1]); if (d < bd) { bd = d; bi = i; } } const C = L.slice(0, -1); const R = C.slice(bi).concat(C.slice(0, bi)); R.push(R[0]); return R; };
+  let zTopMat = 0; const run = (L, z, at, near, lift) => { /* une passe à la hauteur z ; liaison courte (voisine) : on remonte de lift, on se décale, on redescend ; sinon dégagement */
+    const S0 = L[0]; if (mb.x !== null && near && at) { const zu = Math.min(M.clearZ, Math.max(mb.z, z) + lift); mb.g1(mb.x, mb.y, zu, plunge); mb.g1(S0[0], S0[1], zu, feed); mb.g1(S0[0], S0[1], z, plunge); }
+    else { if (mb.x !== null) mb.up(M.clearZ); mb.approach(S0[0], S0[1], Math.max(z, Math.min(0, zTopMat)), plunge); mb.g1(S0[0], S0[1], z, plunge); } // descente en vitesse de plongée depuis le dessus de la matière
+    for (let i = 1; i < L.length; i++) mb.g1(L[i][0], L[i][1], z, feed); nP++; if (z < zmin) zmin = z; };
+  for (const r of rails) {
+    if (fin) {
+      /* postes le long du profil : pas mesuré sur la surface (pas variable) ou à l'horizontale */
+      const st = [0]; let acc = 0; for (let i = 1; i < nF; i++) { acc += p.mlVary === false ? FD[i] - FD[i - 1] : Math.hypot(FD[i] - FD[i - 1], FZ[i] - FZ[i - 1]); if (acc >= step - 1e-9) { st.push(i); acc = 0; } } if (st[st.length - 1] !== nF - 1) st.push(nF - 1);
+      const zs = st.map(i => FZ[i]), tolZ = Math.max(0.02, step * 0.1), done = new Uint8Array(st.length); let last = -9, at = null, fw = true;
+      const ready = k => { const a = k > 0 ? zs[k - 1] : -Infinity, b = k + 1 < zs.length ? zs[k + 1] : -Infinity; return (a <= zs[k] + tolZ && b <= zs[k] + tolZ) || (k > 0 && done[k - 1] && a >= zs[k] - tolZ) || (k + 1 < zs.length && done[k + 1] && b >= zs[k] - tolZ); };
+      for (let left = st.length; left > 0; left--) { let cand = []; for (let k = 0; k < st.length; k++) if (!done[k] && ready(k)) cand.push(k); if (!cand.length) for (let k = 0; k < st.length; k++) if (!done[k]) cand.push(k);
+        const nb = cand.filter(k => Math.abs(k - last) === 1); let k; if (nb.length) k = nb[0]; else { let zt = -Infinity; for (const q of cand) if (zs[q] > zt) { zt = zs[q]; k = q; } }
+        done[k] = 1; const z = zs[k]; if (z > -1e-4) { last = k; continue; } // au ras du brut : rien à couper
+        for (const L0 of railPaths(r, FD[st[k]])) { if (L0.length < 2) continue; const L = nearStart(L0, at, r.closed); run(L, z, at, Math.abs(k - last) === 1, Math.max(step, 0.5)); at = L[L.length - 1]; }
+        last = k; } }
+    else {
+      const pass = Math.max(0.1, p.pass === '' || p.pass == null ? (+tool.pass || D / 2) : +p.pass); let lo = 0; for (const z of FZ) if (z < lo) lo = z; const lv = []; for (let z = -pass; z > lo + 1e-6; z -= pass) lv.push(z); if (lo < -1e-6) lv.push(lo);
+      let at = null;
+      const zAtD = dc => { const t = (dc - c0) / (c1 - c0) * (nF - 1), i = Math.max(0, Math.min(nF - 2, Math.floor(t))), f = t - i; return Math.max(FZ[i], FZ[i + 1]) + 0 * f; }; // jamais sous la section (plus haut des deux échantillons voisins)
+      lv.forEach((zk, ki) => { zTopMat = ki ? lv[ki - 1] : 0; const iv = []; let a0 = -1; for (let i = 0; i <= nF; i++) { const cut = i < nF && FZ[i] < zTopMat - 0.01; /* reste de la matière sous le palier précédent */ if (cut && a0 < 0) a0 = i; if (!cut && a0 >= 0) { iv.push([a0, i - 1]); a0 = -1; } }
+        for (const [i0, i1] of iv) { const a = FD[i0], b = FD[i1], n = Math.max(0, Math.ceil((b - a) / step - 1e-9)), ds = []; for (let k = 0; k <= n; k++) ds.push(n ? a + (b - a) * k / n : (a + b) / 2);
+          let first = true; for (const dc of ds) { for (const L0 of railPaths(r, dc)) { if (L0.length < 2) continue; const L = nearStart(L0, at, r.closed); run(L, Math.max(zk, zAtD(dc)), at, !first, 0); at = L[L.length - 1]; first = false; } } } }); }
+    mb.up(M.clearZ);
+  }
+  if (!nP) throw new Error(tr('Moulure : rien à usiner (le profil est au-dessus du brut ? vérifiez le décalage Z).'));
+  const info = trf('Moulure : {n} passes · profil {w} mm de large, {h} mm de profondeur · {r} rail(s).', { n: nP, w: fr(Math.abs(dE - dS), 1), h: fr(-zlo, 2), r: rails.length });
+  return { moves: mb.m, warns, info, stats: { min: zmin } };
+}
 function buildRot3d(p, tool, M) {
   const st = S.stock, RT = st.rotary || {}, alongX = RT.axis !== 'y', Dw = +st.t || 0, Rs = Dw / 2, Lax = alongX ? st.w : st.h, Lc = alongX ? st.h : st.w;
   if (!(Rs > 0)) throw new Error(tr('Diamètre du brut nul.'));
   const sel = Array.isArray(p.rlItems) ? p.rlItems : null, it = S.relief.items.find(i => i.visible && i.kind === 'stl' && relMesh[i.id] && (!sel || sel.includes(i.id)));
   if (!it) throw new Error(tr('Usinage autour de l’axe : il faut un relief STL (modèle 3D) coché dans « Reliefs à usiner ».'));
-  const fin = p.rlOp === 'finish', D = tool.dia, g = coneGeom(tool), R0 = Math.max(0.05, D / 2), allow = fin ? 0 : Math.max(0, +p.rlAllow || 0), warns = [];
+  const fin = p.rlOp === 'finish', D = tool.dia, g = { h: toolProfH(tool) }, R0 = Math.max(0.05, D / 2), allow = fin ? 0 : Math.max(0, +p.rlAllow || 0), warns = [];
   const step = Math.max(0.02, D * (+p.rlStep || (fin ? 10 : 40)) / 100), core = Math.max(0, (p.rlCore === '' || p.rlCore == null ? 6 : +p.rlCore) / 2);
   /* sommets du modèle dans l'orientation de l'onglet Relief (∠X, ∠Y), puis à l'échelle et sur l'axe */
   const T = relMesh[it.id], f0 = STL_OR[it.orient || 'z'] || STL_OR.z, ax = (+it.rx || 0) * Math.PI / 180, ay = (+it.ry || 0) * Math.PI / 180, cxr = Math.cos(ax), sxr = Math.sin(ax), cyr = Math.cos(ay), syr = Math.sin(ay), n = T.length / 9;

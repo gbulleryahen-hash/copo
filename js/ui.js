@@ -1515,6 +1515,7 @@ const ICO = {
   type_drill: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"7.4\" fill=\"none\" stroke=\"var(--dr)\" stroke-width=\"1.5\"/><path d=\"M12 2.5V7.6M12 16.4V21.5M2.5 12H7.6M16.4 12H21.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><circle cx=\"12\" cy=\"12\" r=\"1.9\" fill=\"currentColor\"/></svg>",
   type_relief: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 16.4A9 9.6 0 0 1 21 16.4Z\" fill=\"var(--rl)\"/><ellipse cx=\"12\" cy=\"16.4\" rx=\"9\" ry=\"2.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/></svg>",
   type_chamfer: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.5 21.5V9.5H10.5L17.5 16.5V21.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M10.5 9.5L17.5 16.5\" fill=\"none\" stroke=\"var(--ch)\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M13.2 2.5H22.2L17.7 9.2Z\" fill=\"var(--ch)\"/></svg>",
+  type_moulding: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.5 21.5V6.5H7.5C7.5 10 9.5 11.5 12 11.5C15 11.5 15.5 15 21.5 15V21.5Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M7.5 6.5C7.5 10 9.5 11.5 12 11.5C15 11.5 15.5 15 21.5 15\" fill=\"none\" stroke=\"var(--ml)\" stroke-width=\"2.6\" stroke-linecap=\"round\"/></svg>",
   type_thread: "<svg class=\"tpi tpf\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 3V19.4L12 21.6L15 19.4V3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path d=\"M7 9L17 5.6M7 13.6L17 10.2M7 18.2L17 14.8\" fill=\"none\" stroke=\"var(--th)\" stroke-width=\"2.3\" stroke-linecap=\"round\"/></svg>",
   side_out: SVG24('<rect class="sm" x="8" y="8" width="8" height="8"/><rect class="sp" x="4" y="4" width="16" height="16" rx="4"/>'),
   side_in: SVG24('<rect class="sm" x="4" y="4" width="16" height="16"/><rect class="sp" x="8" y="8" width="8" height="8" rx="1"/>'),
@@ -2289,6 +2290,7 @@ function tpNew(type) {
   if (type === 'relief') { const fl = relToolDef(false); if (fl) f.toolId = fl.id; }
   if (type === 'vcarve') { f.depth = 0; const v = S.tools.find(t => t.type === 'v'); if (v) f.toolId = v.id; }
   if (type === 'chamfer') { const v = S.tools.find(t => t.type === 'v') || S.tools.find(t => CH_TOOLS.includes(t.type)); if (v) f.toolId = v.id; }
+  if (type === 'moulding') { const v = S.tools.find(t => t.type === 'ball') || S.tools.find(t => t.type === 'taper'); if (v) f.toolId = v.id; }
   if (type === 'profile' && S.tpRels.size) { const d = tpRelDepth(S.tpRels); if (d) f.depth = d; }
   S.form = f; renderForm(); renderTpList(); draw(); fwOpen('tpWin');
 }
