@@ -704,10 +704,11 @@ window.addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; })
 // ---------- panneau Dessin ----------
 function syncStock() {
   const st = S.stock; st.originXY = originKey(st); if (st.offX === undefined) st.offX = 0; if (st.offY === undefined) st.offY = 0;
-  if (!st.flip) st.flip = 'x'; $('#stFlip').value = st.flip; rotAxSync();
+  if (!st.flip) st.flip = 'x'; $('#stFlip').value = st.flip;
   $('#stW').value = st.w; $('#stH').value = st.h; $('#stT').value = st.t; $('#stOZ').value = st.originZ; $('#stOX').value = st.offX; $('#stOY').value = st.offY;
   $$('#stOrigin button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === st.originXY));
-  if (typeof orgRender === 'function') { orgRender(); tlRender(); } /* origines de travail et zones (issue 58) */
+  /* 1.712 : les champs d'abord ; une erreur plus bas (mode rotatif, origines de travail) ne doit pas les laisser vides */
+  try { rotAxSync(); } catch (e) { console.warn(e); } try { if (typeof orgRender === 'function') { orgRender(); tlRender(); } } catch (e) { console.warn(e); } /* origines de travail et zones (issue 58) */
   const o = originOf(st); $('#originHint').textContent = 'X0 Y0 du G-code : ' + originLabel(st) + ', soit à ' + fr(o[0]) + ' / ' + fr(o[1]) + ' mm du coin bas gauche du brut.';
 }
 function rotAxSync() { if (typeof pjModeSync === 'function') pjModeSync(); }

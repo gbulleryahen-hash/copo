@@ -20,14 +20,14 @@ function imgHandleAt(X, Y) {
 function drawImages(C) {
   for (const im of S.images) {
     if (!im.visible) continue; const el = ensureImg(im.id), X = sx(im.x), Y = sy(im.y), w = im.w * S.view.s, h = im.h * S.view.s;
-    ctx.save(); ctx.translate(X, Y); ctx.rotate(-(im.rot || 0) * Math.PI / 180); ctx.globalAlpha = im.opacity ?? 0.6;
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(-(im.rot || 0) * Math.PI / 180); if (im.fx || im.fy) ctx.scale(im.fx ? -1 : 1, im.fy ? -1 : 1); /* 1.712 : miroir */ ctx.globalAlpha = im.opacity ?? 0.6;
     if (el && el.complete && el.naturalWidth) ctx.drawImage(el, -w / 2, -h / 2, w, h);
     else { ctx.strokeStyle = C.drawMuted; ctx.setLineDash([6, 4]); ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.lineTo(w / 2, h / 2); ctx.moveTo(w / 2, -h / 2); ctx.lineTo(-w / 2, h / 2); ctx.stroke(); }
     ctx.restore();
   }
 }
 // hauteur (0..1) du relief à un point local, NaN là où il n'a pas de matière (trou d'une extrusion, fond transparent…)
-function relAtLocal(it, lu, lv) { const f = relSrc(it), g = relGrid[it.id]; if (!f || !g) return NaN; const su = lu / it.w + 0.5, sv = 0.5 - lv / it.h; if (it.kind === 'image') { const i = Math.round(Math.max(0, Math.min(1, su)) * (g.nx - 1)), j = Math.round(Math.max(0, Math.min(1, sv)) * (g.ny - 1)); if (!(relSample(relMaskF(it), g.nx, g.ny, su, sv) >= 0.5)) return NaN; } const v = relSample(f, g.nx, g.ny, su, sv); return v !== v ? NaN : (it.invert ? 1 - v : v); }
+function relAtLocal(it, lu, lv) { const f = relSrc(it), g = relGrid[it.id]; if (!f || !g) return NaN; const su = it.fx ? 0.5 - lu / it.w : lu / it.w + 0.5, sv = it.fy ? 0.5 + lv / it.h : 0.5 - lv / it.h; if (it.kind === 'image') { const i = Math.round(Math.max(0, Math.min(1, su)) * (g.nx - 1)), j = Math.round(Math.max(0, Math.min(1, sv)) * (g.ny - 1)); if (!(relSample(relMaskF(it), g.nx, g.ny, su, sv) >= 0.5)) return NaN; } const v = relSample(f, g.nx, g.ny, su, sv); return v !== v ? NaN : (it.invert ? 1 - v : v); }
 // matière du relief au point local ou tout près (rayon r) : un STL ajouré ou une fine gravure reste facile à attraper
 function relNear(it, lu, lv, r) { if (relAtLocal(it, lu, lv) === relAtLocal(it, lu, lv)) return true; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; for (const rr of [r * 0.5, r]) { const v = relAtLocal(it, lu + rr * Math.cos(a), lv + rr * Math.sin(a)); if (v === v) return true; } } return false; }
 function relPickAt(p, r) { let best = null, ba = Infinity; // parmi les reliefs qui ont de la matière sous le curseur (ou tout près), le plus petit : souvent celui posé sur l'autre
@@ -215,7 +215,7 @@ function relTwinRaster(it, final, R) { const T = relMesh[it.id]; if (!T || !relT
 // composition sur le brut : H (mm, au-dessus de la base 0), grille de pas « cell »
 // élément lié à une image du dessin : il en reprend le cadre
 function relLinked(it) { return it.kind === 'image' && it.src && it.linked !== false && imgById(it.src) ? imgById(it.src) : null; }
-function relSyncLinks() { if (typeof relSweepSync === 'function') relSweepSync(); relTwinSync(); for (const it of S.relief.items) { const im = relLinked(it); if (im) { it.x = im.x; it.y = im.y; it.w = im.w; it.h = im.h; it.rot = im.rot || 0; } } }
+function relSyncLinks() { if (typeof relSweepSync === 'function') relSweepSync(); relTwinSync(); for (const it of S.relief.items) { const im = relLinked(it); if (im) { it.x = im.x; it.y = im.y; it.w = im.w; it.h = im.h; it.rot = im.rot || 0; it.fx = !!im.fx; it.fy = !!im.fy; } } }
 function relBox(it) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of imgFrame(it).corners) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 }; }
 // hauteurs absolues (0 = dessus du brut) : chaque élément est placé dans le brut par « haut du brut → haut du relief » (top) et son épaisseur zH
 // face des reliefs (double face) : RELQ null = affichage (face choisie dans « Face affichée ») ; { face: 0 } = tous ; { face: 1|2, flip } = calcul d'un parcours de cette face (flip : repère de la face 2, retourné)
@@ -275,7 +275,7 @@ function reliefCompose(cell, wantMask, maskIds, ext, tight, skipIds) { /* skipId
     const i0 = Math.max(0, Math.floor((it.x - ex - X0) / cx)), i1 = Math.min(nx - 1, Math.ceil((it.x + ex - X0) / cx)), j0 = Math.max(0, Math.floor((it.y - ey - Y0) / cy)), j1 = Math.min(ny - 1, Math.ceil((it.y + ey - Y0) / cy));
     const zH = +it.zH || 0, topZ = -(+it.top || 0), PR = relPrep(it), bot = topZ - zH - PR.b, inv = !!it.invert, mode = it.mode || 'add', CL = relClipMask(it, i0, i1, j0, j1, cx, cy, X0, Y0), cw = i1 - i0 + 1, fe = Math.max(1e-6, 0.2 * Math.min(hw, hh));
     for (let j = j0; j <= j1; j++) { const dy = Y0 + j * cy - it.y; for (let i = i0; i <= i1; i++) { const dx = X0 + i * cx - it.x, lu = dx * cs + dy * sn, lv = -dx * sn + dy * cs; if (Math.abs(lu) > hw || Math.abs(lv) > hh) continue; if (CL && !CL[(j - j0) * cw + (i - i0)]) continue;
-      const su = lu / it.w + 0.5, sv = 0.5 - lv / it.h, v = relSample(f, g.nx, g.ny, su, sv); if (v !== v) continue;
+      const su = it.fx ? 0.5 - lu / it.w : lu / it.w + 0.5, sv = it.fy ? 0.5 + lv / it.h : 0.5 - lv / it.h, v = relSample(f, g.nx, g.ny, su, sv); /* 1.712 : miroir horizontal (fx) / vertical (fy) */ if (v !== v) continue;
       if (pf1 && pf2 && pg) { const a = relSample(pf1, pg.nx, pg.ny, su, sv), b = relSample(pf2, pg.nx, pg.ny, su, sv), zH2 = +pm.zH || 0, t2 = +pm.top || 0; if (a === a && b === b) ZM[j * nx + i] = ((-t2 - zH2 + a * zH2) + (-t2 - b * zH2)) / 2; } const h = relHt(PR, zH, inv, v, su, sv), q = j * nx + i, cur = H[q];
       if (Mk && (!maskIds || maskIds.includes(it.id)) && (it.kind !== 'image' || relSample(relMaskF(it), g.nx, g.ny, Math.max(0, Math.min(1, su)), Math.max(0, Math.min(1, sv))) >= 0.5)) { Mk[q] = 1; if (bot + relGrpDz(it) < BT[q]) BT[q] = bot + relGrpDz(it); }
       let w = 0; if (mode === 'blend') { const t = Math.min(1, Math.min(hw - Math.abs(lu), hh - Math.abs(lv)) / fe); w = 0.5 * t * t * (3 - 2 * t); } // mélanger : moyenne des deux reliefs, fondue vers les bords
@@ -369,7 +369,7 @@ function relModeUi(it) { // boutons dessinés (dessus : en pointillé les deux f
   $('#rlModeHint').innerHTML = h;
 }
 function relSetFace(x, f) { x.face = f; for (const tp of S.tps) if (tp.type === 'relief' && (!Array.isArray(tp.p.rlItems) || tp.p.rlItems.includes(x.id))) { const its = S.relief.items.filter(i => i.visible && relGrid[i.id] && (!Array.isArray(tp.p.rlItems) || tp.p.rlItems.includes(i.id))); tp.face = its.length && its.every(i => relFace(i) === 2) ? 2 : 1; } else if ((tp.relIds || []).includes(x.id) && !tp.shapeIds.length) tp.face = relFace(x); }
-function relSet(fn) { const it = relCur(); if (!it) return; fn(it); if (relLinked(it)) { const im = imgById(it.src); im.x = it.x; im.y = it.y; im.w = it.w; im.h = it.h; im.rot = it.rot || 0; renderImgPanel(true); } relBump(); relDirty = true; commit(false); relPanel(true); draw(); }
+function relSet(fn) { const it = relCur(); if (!it) return; fn(it); if (relLinked(it)) { const im = imgById(it.src); im.x = it.x; im.y = it.y; im.w = it.w; im.h = it.h; im.rot = it.rot || 0; im.fx = !!it.fx; im.fy = !!it.fy; renderImgPanel(true); } relBump(); relDirty = true; commit(false); relPanel(true); draw(); }
 // image en niveaux de gris (le côté le plus long ramené à 1024 points)
 function relGridFromImg(im) { const k = Math.min(1, 1024 * relPrecK() / Math.max(im.naturalWidth, im.naturalHeight)), nx = Math.max(2, Math.round(im.naturalWidth * k)), ny = Math.max(2, Math.round(im.naturalHeight * k)), cv = document.createElement('canvas'); cv.width = nx; cv.height = ny; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, nx, ny); const px = g.getImageData(0, 0, nx, ny).data, d = new Uint16Array(nx * ny);
   for (let i = 0; i < nx * ny; i++) { const a = px[i * 4 + 3]; d[i] = a < 128 ? 0 : 1 + Math.round((0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]) / 255 * 65534); } return { nx, ny, d }; }
@@ -380,7 +380,7 @@ function relFromImage() {
   const src = imgData[im.id]; if (!src) { toast(tr('Image illisible.')); return; }
   const el = new Image(); el.onload = () => { const g = relGridFromImg(el);
     S.images = S.images.filter(x => x !== im); S.imgSel = null; renderImgPanel(); // l'image devient le relief : elle quitte la vue 2D
-    relAdd({ kind: 'image', linked: false, top: 0, name: (im.name || tr('Image')).replace(/\.[a-z0-9]{2,5}$/i, ''), x: im.x, y: im.y, w: im.w, h: im.h, rot: im.rot || 0, zH: Math.min(5, S.stock.t / 2), z0: 0, invert: false, smooth: 1, mode: 'add', visible: true }, g);
+    relAdd({ kind: 'image', linked: false, top: 0, name: (im.name || tr('Image')).replace(/\.[a-z0-9]{2,5}$/i, ''), x: im.x, y: im.y, w: im.w, h: im.h, rot: im.rot || 0, fx: !!im.fx, fy: !!im.fy, zH: Math.min(5, S.stock.t / 2), z0: 0, invert: false, smooth: 1, mode: 'add', visible: true }, g);
     commit(false); draw(); toast(tr('Image transformée en relief : déplacez-la et redimensionnez-la dans la vue 2D, réglez son épaisseur Z.')); };
   el.onerror = () => toast(tr('Image illisible.')); el.src = src;
 }
@@ -454,7 +454,7 @@ function stlRaster(T, orient, rx, ry, two) { /* two (0..1, depuis le bas du mod�
 const relOutC = new Map();
 function relOutLoops(it) {
   if (!it || !relGrid[it.id]) return [];
-  const key = JSON.stringify([it.x, it.y, it.w, it.h, it.rot, it.rx, it.ry, it.zH, it.mode, it.invert, relGid(relGrid[it.id]), relGrid[it.id].nx, relGrid[it.id].ny, typeof relClipSig === 'function' ? relClipSig(it) : '', S.stock.w, S.stock.h]), c0 = relOutC.get(it.id);
+  const key = JSON.stringify([it.x, it.y, it.w, it.h, it.rot, it.fx, it.fy, it.rx, it.ry, it.zH, it.mode, it.invert, relGid(relGrid[it.id]), relGrid[it.id].nx, relGrid[it.id].ny, typeof relClipSig === 'function' ? relClipSig(it) : '', S.stock.w, S.stock.h]), c0 = relOutC.get(it.id);
   if (c0 && c0.key === key) return c0.loops;
   { const ex = relStlOutline(it); if (ex) { relOutC.set(it.id, { key, loops: ex }); return ex; } } /* STL : contour exact, tiré des triangles (issue 47) */
   const st = S.stock; let c = Math.max(0.08, Math.min(0.25, Math.max(it.w, it.h) / 1200)); while ((st.w / c + 1) * (st.h / c + 1) > 9e6) c *= 1.25;
@@ -740,6 +740,7 @@ function bindRelPanel() {
   $('#rlW').onchange = () => relSet(i => { const v = num('#rlW'); if (!(v > 0)) return; keepA(i, () => { if ($('#rlLock').checked) { i.h *= v / i.w; i.zH *= v / i.w; } i.w = v; }); });
   $('#rlH').onchange = () => relSet(i => { const v = num('#rlH'); if (!(v > 0)) return; keepA(i, () => { if ($('#rlLock').checked) { i.w *= v / i.h; i.zH *= v / i.h; } i.h = v; }); });
   $('#rlR').onchange = () => relSet(i => { const v = num('#rlR'); if (isFinite(v)) i.rot = v; });
+  $('#rlFx').onclick = () => relSet(i => { i.fx = !i.fx; }); $('#rlFy').onclick = () => relSet(i => { i.fy = !i.fy; }); // 1.712 : miroir
   const relTilt = k => relSet(i => { const v = num(k === 'rx' ? '#rlRx' : '#rlRy'); if (!isFinite(v) || i.kind !== 'stl') return; i[k] = ((v % 360) + 540) % 360 - 180; rvReraster(i, true); });
   $('#rlRx').onchange = () => relTilt('rx'); $('#rlRy').onchange = () => relTilt('ry');
   /* 1.704 : « Mettre à plat » : chaque clic pose le modèle sur la face plane suivante (de la plus grande à la plus petite) */
@@ -1429,7 +1430,7 @@ function rvBuf(attrs, data, idx) { const gl = RV.gl, vao = gl.createVertexArray(
 // reconstruit le maillage quand le relief ou le brut change, et les traits quand le dessin change
 function rvSync() {
   if (!VIEWS.d3 || !RV.gl) return; const st = S.stock; relSyncLinks();
-  const dr = RELDRAG, sig = JSON.stringify([st.w, st.h, st.t, S.relief.items.map(i => [i.id, dr && i.id === dr.id ? dr.x0 : i.x, dr && i.id === dr.id ? dr.y0 : i.y, i.w, i.h, i.rot, i.zH, dr && i.id === dr.id ? dr.t0 : i.top, i.rx, i.ry, i.mode, i.visible, i.smooth, i.invert, i.cut, i.base, relGid(relGrid[i.id]), relGrid[i.id] && relGrid[i.id].nx, relClipSig(i), relFace(i), i.mode]), S.ui.faceView || 'all']);
+  const dr = RELDRAG, sig = JSON.stringify([st.w, st.h, st.t, S.relief.items.map(i => [i.id, dr && i.id === dr.id ? dr.x0 : i.x, dr && i.id === dr.id ? dr.y0 : i.y, i.w, i.h, i.rot, i.fx, i.fy, i.zH, dr && i.id === dr.id ? dr.t0 : i.top, i.rx, i.ry, i.mode, i.visible, i.smooth, i.invert, i.cut, i.base, relGid(relGrid[i.id]), relGrid[i.id] && relGrid[i.id].nx, relClipSig(i), relFace(i), i.mode]), S.ui.faceView || 'all']);
   if (sig !== RV.sig) { const now = performance.now(), wait = Math.max(60, RV.cost || 0) - (now - (RV.lastEnd || 0)); if (RV.sig && wait > 0) { clearTimeout(RV.thT); RV.thT = setTimeout(() => { rvSync(); rvReq(); }, wait + 5); } else { RV.sig = sig; rvBuildMesh(); RV.lastEnd = performance.now(); RV.cost = RV.lastEnd - now; rvReq(); } } /* pendant une manipulation : maillage refait au plus une fois par intervalle */
   if (dr && !RV.dm) { const b = dr.q ? [80000, 150000, 250000][relLevel()] : 30000; RV.dm = { a: relOnly(i => i.id !== dr.id, () => rvMakeMesh(b)), b: relOnly(i => i.id === dr.id, () => rvMakeMesh(b)) }; rvReq(); } /* déplacement : deux maillages, l'élément déplacé est décalé à l'affichage */
   if (!RV.fitted && $('#rvc').clientWidth > 10) { rvFit(true); RV.fitted = true; }

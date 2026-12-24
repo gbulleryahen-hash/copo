@@ -9,7 +9,7 @@
 - **Bibliothèque libre / Free library :** `bibliotheque/` — 195 dessins 2D (SVG : formes, panneaux, lutherie…) et 88 reliefs en niveaux de gris (PNG 16 bits), rangés par catégorie, avec un fichier `bibliotheque-copo.copolib` à importer dans COPO. Sources et licences : `bibliotheque/CREDITS.md` / 195 2D drawings (shapes, panels, lutherie…) and 88 grayscale reliefs, sorted by category, plus a `.copolib` file to import into COPO.
 - **Suivre le projet / Follow the project :** historique des versions dans COPO (Aide › Historique des versions) ou [sur GitHub](https://github.com/gbulleryahen-hash/copo/commits/main) · [discussions triées par dernière activité](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+sort%3Aupdated-desc) (les réponses arrivent souvent dans d'anciennes issues / replies often land in older issues) · étiquette [réponse attendue](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+label%3A%22r%C3%A9ponse+attendue%22) : j'attends une précision ou un essai de votre part / I'm waiting for details or a test from you
 
-**Version 1.711**
+**Version 1.712**
 
 ## Fonctions / Features
 - Dessin : rectangle, ellipse, polygone/étoile, arc, plume (Bézier), texte (aussi sur une courbe), nœuds, chanfreins, congés, dégagements dogbone et T-bone, ajuster, couper, joindre, booléens, réseau, calques, repères, cotes, images de référence, vectorisation d'image (contours), import/export SVG, import DXF (calques, blocs, splines)
@@ -33,8 +33,8 @@
 - Interface en français, anglais et chinois simplifié (sélecteur de langue en haut à droite) / Interface in French, English and Simplified Chinese (language selector at the top right) / 界面支持法语、英语和简体中文（右上角语言选择器）
 
 ## Usage hors ligne / Offline use
-Téléchargez le dossier complet (« Code › Download ZIP »), décompressez-le et ouvrez `index.html` : tout est fourni, rien à installer.
-Download the whole folder (“Code › Download ZIP”), unzip it and open `index.html`: everything is included, nothing to install.
+Téléchargez le dossier complet (« Code › Download ZIP »), décompressez-le et ouvrez `index.html` : tout est fourni, rien à installer. Pour un raccourci sur le bureau, prenez l’icône `copo.ico`.
+Download the whole folder (“Code › Download ZIP”), unzip it and open `index.html`: everything is included, nothing to install. For a desktop shortcut, use the `copo.ico` icon.
 
 - `lib/` : bibliothèques de calcul (`clipper.js`, `opentype.min.js`, `d3-delaunay.js`) et polices de l'interface (`lib/fonts`) / calculation libraries and interface fonts
 - `fonts/` : polices à trait unique et décoratives, catalogue / single-line and decorative fonts, catalogue

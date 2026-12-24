@@ -130,6 +130,7 @@ function imgAct(a) {
   if (!im) { if (a.startsWith('img')) { toast('Sélectionnez d’abord une image.'); return true; } return false; }
   if (a === 'imgFit') imgSet(i => { const st = S.stock, k = Math.min(st.w / i.w, st.h / i.h); i.w *= k; i.h *= k; i.rot = 0; i.x = st.w / 2; i.y = st.h / 2; });
   else if (a === 'imgCenter') imgSet(i => { i.x = S.stock.w / 2; i.y = S.stock.h / 2; });
+  else if (a === 'imgFlipH') imgSet(i => { i.fx = !i.fx; }); else if (a === 'imgFlipV') imgSet(i => { i.fy = !i.fy; }); // 1.712 : miroir
   else if (a === 'imgLock') imgSet(i => { i.locked = !i.locked; });
   else if (a === 'imgReset') imgSet(i => { i.rot = 0; });
   else if (a === 'imgTraceAuto') { const g = vzGray(im); if (!g) return toast('Image pas encore chargée.'), true; vzP(im).t = vzOtsu(g); commit(false); vzSync(im); }
@@ -1005,3 +1006,4 @@ if (/firefox/i.test(navigator.userAgent)) document.documentElement.classList.add
 })();
 
 { const c = document.getElementById('cfgNoFsa'); if (c) { c.checked = LS.get('copo.noFsa') === '1'; c.addEventListener('change', () => { LS.set('copo.noFsa', c.checked ? '1' : '0'); toast(tr('Rechargez la page pour appliquer ce changement.')); }); } }
+try { syncStock(); } catch (e) { console.warn(e); } // 1.712 : brut et origine affichés dès le démarrage, quel que soit le chemin d'ouverture
