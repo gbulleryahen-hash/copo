@@ -176,7 +176,7 @@ footer p{max-width:none}
       <span class="eyebrow">FAO 2D pour CNC · dans le navigateur</span>
       <h1>COPO</h1>
       <p class="lede">COPO dessine vos pièces en vectoriel, calcule les parcours d'outils (profil, poche, V-carving, perçage) et écrit le G-code pour votre machine. Tout se passe dans le navigateur, sans installation et sans compte.</p>
-      <ul class="meta"><li>Version 1.706</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.707</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Ouvrir l'application</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>Dépôt GitHub (code, téléchargement)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -316,6 +316,7 @@ footer p{max-width:none}
       <li><div><b>Dessin et parcours</b>On dessine et on crée les parcours à plat, comme d’habitude. Le milieu de la feuille est le dessus du cylindre ; ses deux bords se rejoignent (0° = 360°).</div></li>
       <li><div><b>Simulation et G-code</b>L’aperçu 3D montre la matière enlevée sur le cylindre. Dans le G-code, Y devient l’angle A, en degrés, et les arcs sont remplacés par de petits segments.</div></li>
     </ol>
+    <p><strong>Modèle 3D tout autour (statuette, pièce d’échecs)</strong> : importez le STL dans l’onglet Relief, couché avec son axe long le long de l’axe du cylindre (X, ou Y selon le réglage) ; <span class="ui">Mettre à plat</span> et les angles X, Y aident à l’orienter. Sa longueur dans l’onglet Relief est sa longueur usinée, centrée à sa position. Dans un parcours <em>Relief</em>, cochez <span class="ui">Autour de l’axe : modèle 3D à 360°</span> : l’ébauche enlève la matière par couches cylindriques, seulement là où il en reste ; la finition fait des lignes le long de l’axe, angle après angle, en aller-retour, l’axe A et les axes linéaires bougeant ensemble (comme DeskProto). Le <em>Ø du noyau laissé</em> (6 mm par défaut) reste au centre là où le modèle n’existe pas, aux bouts et entre deux pièces, pour tenir la pièce jusqu’à la fin. Le modèle est rogné s’il dépasse le diamètre du brut.</p>
     <figure><img src="img/fr-22-rotatif-simu.webp" alt="Simulation de l’exemple rotatif : COPO gravé sur le cylindre." width="1800" height="1125" loading="lazy"><figcaption>Simulation en résolution Haute : le texte en V-carving est creusé dans le cylindre.</figcaption></figure>
     <pre><span class="c">(COPO FAO 2D)</span>
 <span class="c">(Cylindre L 150 x D 90 mm feuille deroulee 150 x 282.743)</span>
@@ -747,7 +748,7 @@ M30</pre>
 
     <h3>Limites actuelles</h3>
     <ul>
-      <li>Les projets rotatifs (4ᵉ axe) ne sont pas encore pris en charge : ▶ Démarrer reste grisé.</li>
+      <li><strong>Projet rotatif (4ᵉ axe)</strong> : si la machine a un axe rotatif déclaré (<span class="ui">Projet › Machine › Axe rotatif installé</span>), une rangée <em>Axe rotatif A</em> apparaît sous le pavé : <span class="ui">A−</span> / <span class="ui">A+</span> (appui court : un pas de 1, 5, 15 ou 90° ; maintenu : rotation continue), angle actuel, <span class="ui">A0 ici</span> (angle 0 de la pièce) et <span class="ui">Aller à A0</span>. Les vérifications signalent une carte qui ne connaît pas l’axe A (position à 3 axes). Placez l’origine Y (ou X) sur l’axe de rotation, et Z selon le réglage du projet (surface du cylindre ou axe). Le temps restant ne compte pas le temps des rotations seules.</li>
       <li>FluidNC se pilote en USB ou en <strong>Wi-Fi</strong> : <span class="ui">Connecter › FluidNC en Wi-Fi</span>, entrez l’adresse IP de la carte (celle que FluidNC affiche au démarrage, ou que donne votre box) ou <code>fluidnc.local</code>. COPO essaie le port 81 (FluidNC 3), puis le port 80 (FluidNC 4) ; pour un autre port, écrivez <code>adresse:port</code>. Chrome ou Edge récents : acceptez la question sur les appareils du réseau local. L’ordinateur doit être sur le même réseau que la carte. Pendant un usinage, une coupure du Wi-Fi arrête l’envoi des lignes (la machine finit les mouvements reçus puis s’arrête) : gardez une bonne liaison, ou préférez l’USB pour les longs usinages.</li>
       <li>Le G-code envoyé est celui des parcours visibles, au format GRBL, avec la machine choisie (Z de sécurité, positions de départ et de fin).</li>
     </ul>
@@ -828,7 +829,7 @@ M30</pre>
       <span class="eyebrow">2D CAM for CNC · in the browser</span>
       <h1>COPO</h1>
       <p class="lede">COPO draws your parts as vectors, calculates toolpaths (profile, pocket, V-carving, drilling) and writes the G-code for your machine. Everything runs in the browser, with no installation and no account.</p>
-      <ul class="meta"><li>Version 1.706</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.707</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Open the app</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>GitHub repository (code, download)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -968,6 +969,7 @@ M30</pre>
       <li><div><b>Drawing and toolpaths</b>Draw and create toolpaths flat, as usual. The middle of the sheet is the top of the cylinder; its two edges meet (0° = 360°).</div></li>
       <li><div><b>Simulation and G-code</b>The 3D preview shows the material removed on the cylinder. In the G-code, Y becomes the A angle, in degrees, and arcs are replaced with short segments.</div></li>
     </ol>
+    <p><strong>3D model all around (statuette, chess piece)</strong>: import the STL in the Relief tab, lying with its long axis along the cylinder axis (X, or Y depending on the setting); <span class="ui">Lay flat</span> and the X, Y angles help orient it. Its length in the Relief tab is its machined length, centred at its position. In a <em>Relief</em> toolpath, check <span class="ui">Around the axis: 3D model, 360°</span>: roughing removes material in cylindrical layers, only where some is left; finishing makes lines along the axis, angle after angle, back and forth, with the A axis and the linear axes moving together (like DeskProto). The <em>Core diameter left</em> (6 mm by default) stays in the centre where the model does not exist, at the ends and between two parts, to hold the part until the end. The model is clipped if it is larger than the stock diameter.</p>
     <figure><img src="img/en-22-rotatif-simu.webp" alt="Simulation of the rotary sample: COPO carved on the cylinder." width="1800" height="1125" loading="lazy"><figcaption>Simulation at High resolution: the V-carved text is cut into the cylinder.</figcaption></figure>
     <pre><span class="c">(COPO 2D CAM)</span>
 <span class="c">(Cylinder L 150 x D 90 mm unrolled sheet 150 x 282.743)</span>
@@ -1396,7 +1398,7 @@ M30</pre>
 
     <h3>Current limits</h3>
     <ul>
-      <li>Rotary projects (4th axis) are not supported yet: ▶ Start stays greyed out.</li>
+      <li><strong>Rotary project (4th axis)</strong>: if the machine has a rotary axis declared (<span class="ui">Project › Machine › Rotary axis installed</span>), a <em>Rotary axis A</em> row appears under the jog pad: <span class="ui">A−</span> / <span class="ui">A+</span> (short press: one step of 1, 5, 15 or 90°; held: continuous rotation), current angle, <span class="ui">A0 here</span> (part angle 0) and <span class="ui">Go to A0</span>. The checks flag a board that does not know the A axis (3-axis position). Put the Y (or X) origin on the rotation axis, and Z as set in the project (cylinder surface or axis). The remaining time does not count rotation-only moves.</li>
       <li>FluidNC can be controlled over USB or <strong>Wi-Fi</strong>: <span class="ui">Connect › FluidNC over Wi-Fi</span>, enter the board’s IP address (shown by FluidNC at startup, or by your router) or <code>fluidnc.local</code>. COPO tries port 81 (FluidNC 3), then port 80 (FluidNC 4); for another port, type <code>address:port</code>. Recent Chrome or Edge: accept the question about devices on the local network. The computer must be on the same network as the board. During a job, a Wi-Fi drop stops the stream of lines (the machine finishes the moves it received, then stops): keep a good link, or prefer USB for long jobs.</li>
       <li>The G-code sent is that of the visible toolpaths, in GRBL format, with the selected machine (safe Z, start and end positions).</li>
     </ul>

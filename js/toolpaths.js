@@ -825,7 +825,70 @@ function isoLines(V, Mk, nx, ny, cx, cy, lev) {
   return out.filter(pl => pl.length > 1);
 }
 const CUT_HOLE_CW = false; // sens des contours de détourage (vérifié sur un carré : comme le profil extérieur en avalant)
+/* 1.707 (issues 122, 123) : usinage rotatif 3D à 360° d'un modèle STL tourné sur l'axe A (comme DeskProto), dans un projet rotatif.
+   Le modèle est placé sur l'axe du cylindre : son axe long suit l'axe du cylindre (X ou Y du projet), centré dans sa section ; sa longueur est celle du relief dans l'onglet Relief.
+   Pour chaque angle φ, le modèle est tourné pour que la direction φ soit vers le haut ; une bande de carte de hauteurs (largeur de la fraise) donne, comme en 3D à plat,
+   le rayon le plus bas où peut descendre le bout de la fraise le long de l'axe (forme de la fraise prise en compte). Les mouvements sont écrits « déroulés » (le long de l'axe,
+   le long de la circonférence du brut, profondeur sous la surface du brut) : COPO les enroule ensuite en A comme les autres parcours rotatifs.
+   Finition : lignes le long de l'axe, en aller-retour, angle après angle. Ébauche : par couches cylindriques, seulement là où il reste de la matière. */
+function buildRot3d(p, tool, M) {
+  const st = S.stock, RT = st.rotary || {}, alongX = RT.axis !== 'y', Dw = +st.t || 0, Rs = Dw / 2, Lax = alongX ? st.w : st.h, Lc = alongX ? st.h : st.w;
+  if (!(Rs > 0)) throw new Error(tr('Diamètre du brut nul.'));
+  const sel = Array.isArray(p.rlItems) ? p.rlItems : null, it = S.relief.items.find(i => i.visible && i.kind === 'stl' && relMesh[i.id] && (!sel || sel.includes(i.id)));
+  if (!it) throw new Error(tr('Usinage autour de l’axe : il faut un relief STL (modèle 3D) coché dans « Reliefs à usiner ».'));
+  const fin = p.rlOp === 'finish', D = tool.dia, g = coneGeom(tool), R0 = Math.max(0.05, D / 2), allow = fin ? 0 : Math.max(0, +p.rlAllow || 0), warns = [];
+  const step = Math.max(0.02, D * (+p.rlStep || (fin ? 10 : 40)) / 100), core = Math.max(0, (p.rlCore === '' || p.rlCore == null ? 6 : +p.rlCore) / 2);
+  /* sommets du modèle dans l'orientation de l'onglet Relief (∠X, ∠Y), puis à l'échelle et sur l'axe */
+  const T = relMesh[it.id], f0 = STL_OR[it.orient || 'z'] || STL_OR.z, ax = (+it.rx || 0) * Math.PI / 180, ay = (+it.ry || 0) * Math.PI / 180, cxr = Math.cos(ax), sxr = Math.sin(ax), cyr = Math.cos(ay), syr = Math.sin(ay), n = T.length / 9;
+  const V = new Float64Array(T.length); let b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < n * 3; k++) { let [x, y, z] = f0(T[k * 3], T[k * 3 + 1], T[k * 3 + 2]); [y, z] = [y * cxr - z * sxr, y * sxr + z * cxr]; [x, z] = [x * cyr + z * syr, -x * syr + z * cyr]; V[k * 3] = x; V[k * 3 + 1] = y; V[k * 3 + 2] = z; for (let a = 0; a < 3; a++) { const v = V[k * 3 + a]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; } }
+  const ia = alongX ? 0 : 1, ip = alongX ? 1 : 0, sc = (alongX ? it.w : it.h) / Math.max(1e-9, b[ia + 3] - b[ia]), ca = (b[ia] + b[ia + 3]) / 2, cp = (b[ip] + b[ip + 3]) / 2, cq = (b[2] + b[5]) / 2, uc = alongX ? it.x : it.y;
+  const U = new Float64Array(n * 3), P = new Float64Array(n * 3), Q = new Float64Array(n * 3); let Rm = 0;
+  for (let k = 0; k < n * 3; k++) { U[k] = uc + (V[k * 3 + ia] - ca) * sc; P[k] = (V[k * 3 + ip] - cp) * sc; Q[k] = (V[k * 3 + 2] - cq) * sc; const r = Math.hypot(P[k], Q[k]); if (r > Rm) Rm = r; }
+  const um0 = uc - (b[ia + 3] - b[ia]) * sc / 2, um1 = uc + (b[ia + 3] - b[ia]) * sc / 2;
+  if (Rm > Rs + 1e-6) warns.push(trf('Le modèle dépasse le brut : Ø {m} mm pour un brut de Ø {d} mm (il sera rogné). Réduisez le relief ou agrandissez le diamètre du brut.', { m: fr(2 * Rm, 1), d: fr(Dw, 1) }));
+  const u0 = Math.max(0, um0 - R0), u1 = Math.min(Lax, um1 + R0); if (!(u1 > u0)) throw new Error(tr('Le modèle est en dehors de la longueur du brut.'));
+  /* grille : pas le long de l'axe, bande latérale de la largeur de la fraise */
+  const c = Math.max(0.08, Math.min(0.35, R0 / 6, step / 2)), nu = Math.max(2, Math.ceil((u1 - u0) / c) + 1), cu = (u1 - u0) / (nu - 1), nl = Math.ceil((R0 + c) / c), NL = 2 * nl + 1, latMax = (nl + 0.5) * c;
+  const OFF = []; for (let dl = -nl; dl <= nl; dl++) for (let di = -Math.ceil(R0 / cu); di <= Math.ceil(R0 / cu); di++) { const d = Math.hypot(di * cu, dl * c); if (d <= R0 + 1e-9) OFF.push([di, dl, g.h(d)]); }
+  const rad = (phi, out) => { /* rayon le plus bas du bout de la fraise le long de l'axe, à l'angle phi */
+    const sn = Math.sin(phi), cs = Math.cos(phi), Hs = new Float32Array(nu * NL).fill(-Infinity);
+    for (let t = 0; t < n; t++) { const o = t * 3; let lmin = Infinity, lmax = -Infinity; const A = [], Lt = [], Ut = [];
+      for (let v = 0; v < 3; v++) { const p_ = P[o + v], q_ = Q[o + v], l = p_ * cs - q_ * sn; A.push(p_ * sn + q_ * cs); Lt.push(l); Ut.push((U[o + v] - u0) / cu); if (l < lmin) lmin = l; if (l > lmax) lmax = l; }
+      if (lmax < -latMax || lmin > latMax) continue;
+      const ax_ = Ut[0], ay_ = Lt[0] / c + nl, bx = Ut[1], by = Lt[1] / c + nl, qx = Ut[2], qy = Lt[2] / c + nl, den = (by - qy) * (ax_ - qx) + (qx - bx) * (ay_ - qy); if (Math.abs(den) < 1e-12) continue;
+      const i0 = Math.max(0, Math.ceil(Math.min(ax_, bx, qx) - 1e-9)), i1 = Math.min(nu - 1, Math.floor(Math.max(ax_, bx, qx) + 1e-9)), j0 = Math.max(0, Math.ceil(Math.min(ay_, by, qy) - 1e-9)), j1 = Math.min(NL - 1, Math.floor(Math.max(ay_, by, qy) + 1e-9));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const l1 = ((by - qy) * (i - qx) + (qx - bx) * (j - qy)) / den, l2 = ((qy - ay_) * (i - qx) + (ax_ - qx) * (j - qy)) / den, l3 = 1 - l1 - l2; if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const z = l1 * A[0] + l2 * A[1] + l3 * A[2], q = i * NL + j; if (z > Hs[q]) Hs[q] = z; } }
+    for (let i = 0; i < nu; i++) { let m = core; for (const [di, dl, h] of OFF) { const ii = i + di; if (ii < 0 || ii >= nu) continue; const z = Hs[ii * NL + nl + dl] - h; if (z > m) m = z; } out[i] = Math.min(Rs + 1, m); } };
+  /* angles : pas latéral mesuré sur le modèle (finition) ou sur le brut (ébauche) */
+  const Rref = fin ? Math.max(core + 0.5, Math.min(Rs, Rm)) : Rs, nA = Math.max(8, Math.ceil(2 * Math.PI * Rref / step)), dv = Lc / nA, RR = []; for (let j = 0; j < nA; j++) { const a = new Float32Array(nu); rad(j / nA * 2 * Math.PI, a); RR.push(a); }
+  const mb = new MB(M), feed = +tool.feed || 1000, plunge = +tool.plunge || feed / 3, XY = (u, v) => alongX ? [u, v] : [v, u], Z = r => r - Rs, top = 0.5;
+  const g1 = (u, v, r, f) => { const [x, y] = XY(u, v); mb.g1(x, y, Z(r), f); }, g0 = (u, v, z) => { const [x, y] = XY(u, v); mb.g0(x, y, z); };
+  const goTo = (u, v, r) => { const [x, y] = XY(u, v); if (mb.x === null) { mb.m.push({ g: 0, x, y, z: mb.z }); mb.x = x; mb.y = y; } else { mb.up(Math.max(mb.z, top)); mb.g0(x, y, mb.z); } if (mb.z > top) mb.g0(x, y, top); mb.g1(x, y, Z(r), plunge); };
+  const uAt = i => u0 + i * cu; let rmin = Infinity;
+  if (fin) {
+    for (let j = 0; j < nA; j++) { const a = RR[j], v = j * dv, fw = j % 2 === 0, idx = i => fw ? i : nu - 1 - i;
+      if (j === 0) goTo(uAt(idx(0)), v, a[idx(0)]); else { const i = idx(0), up = Math.max(a[i], RR[j - 1][i]) + 0.2; const [x, y] = XY(uAt(i), (j - 1) * dv); mb.g1(x, y, Math.min(top, Z(up)), plunge); g1(uAt(i), v, Math.min(Rs + top, up), feed); g1(uAt(i), v, a[i], plunge); }
+      for (let k = 0; k < nu; k++) { const i = idx(k); g1(uAt(i), v, a[i], feed); if (a[i] < rmin) rmin = a[i]; } }
+    { const i = (nA - 1) % 2 === 0 ? nu - 1 : 0, up = Math.max(RR[nA - 1][i], RR[0][i]) + 0.2; g1(uAt(i), (nA - 1) * dv, Math.min(Rs + top, up), plunge); }
+  } else {
+    const pass = Math.max(0.1, p.pass === '' || p.pass == null ? (+tool.pass || D / 2) : +p.pass); let lo = Infinity; for (const a of RR) for (const r of a) if (r + allow < lo) lo = r + allow;
+    const lv = []; for (let r = Rs - pass; r > lo + 1e-6; r -= pass) lv.push(r); lv.push(Math.max(lo, core));
+    for (let k = 0; k < lv.length; k++) { const rk = lv[k], rp = k ? lv[k - 1] : Rs;
+      for (let j = 0; j < nA; j++) { const a = RR[j], v = j * dv, fw = (k * nA + j) % 2 === 0, segs = []; let s0 = -1;
+        for (let kk = 0; kk <= nu; kk++) { const i = fw ? kk : nu - 1 - kk, cut = kk < nu && Math.max(rk, a[i] + allow) < Math.max(rp, a[i] + allow) - 0.01; if (cut && s0 < 0) s0 = kk; if (!cut && s0 >= 0) { segs.push([s0, kk - 1]); s0 = -1; } }
+        if (!segs.length) continue; const idx = kk => fw ? kk : nu - 1 - kk;
+        segs.forEach(([a0, a1], si) => { const i0 = idx(a0); if (si && (a0 - segs[si - 1][1]) * cu < 2 * D) { let hi = 0; for (let kk = segs[si - 1][1]; kk <= a0; kk++) { const i = idx(kk); hi = Math.max(hi, Math.max(rp, a[i] + allow)); } g1(uAt(idx(segs[si - 1][1])), v, Math.min(Rs + top, hi + 0.3), plunge); g1(uAt(i0), v, Math.min(Rs + top, hi + 0.3), feed); g1(uAt(i0), v, Math.max(rk, a[i0] + allow), plunge); }
+          else goTo(uAt(i0), v, Math.max(rk, a[i0] + allow));
+          for (let kk = a0; kk <= a1; kk++) { const i = idx(kk), r = Math.max(rk, a[i] + allow); g1(uAt(i), v, r, feed); if (r < rmin) rmin = r; } }); } }
+  }
+  mb.up(M.safeZ); if (!mb.m.length) throw new Error(tr('Rien à usiner autour de l’axe.'));
+  const info = trf('Autour de l’axe : {a} angles ({s} mm au {r}), {l} mm le long de l’axe · modèle Ø {m} mm · noyau Ø {c} mm.', { a: nA, s: fr(dv, 2), r: fin ? tr('modèle') : tr('brut'), l: fr(u1 - u0, 1), m: fr(2 * Rm, 1), c: fr(2 * core, 1) });
+  if (fin && p.rlFStrat && p.rlFStrat !== 'raster') warns.push(tr('Autour de l’axe : la finition se fait en lignes le long de l’axe (stratégie choisie ignorée).'));
+  return { moves: mb.m, warns, info, stats: { min: rmin - Rs } };
+}
 function buildRelief(p, tool, shapes, M) {
+  if (S.stock.rotary && S.stock.rotary.on && p.rlAround) return buildRot3d(p, tool, M);
   let warnsF = [];
   if (!S.relief.items.some(i => i.visible && relGrid[i.id])) throw new Error(tr('Aucun relief : importez une image en niveaux de gris ou un STL dans l’onglet Relief.'));
   if (!tool) throw new Error("L'outil de ce parcours n'existe plus.");

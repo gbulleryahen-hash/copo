@@ -1048,7 +1048,7 @@ function wkBoot() {
     tp(m) { /* état du projet, langue, grilles de relief (seulement celles qui ont changé) ; le parcours est calculé dans la copie du projet */
       if (m.ld) self.LDICT[m.lang] = m.ld;
       S = m.S; LANG = m.lang; for (const id of Object.keys(relGrid)) if (!m.gridIds.includes(id)) delete relGrid[id];
-      for (const id in m.grids) { relGrid[id] = m.grids[id]; relSm.delete(id); } relDirty = true; relCache = null;
+      for (const id in m.grids) { relGrid[id] = m.grids[id]; relSm.delete(id); } relDirty = true; relCache = null; if (m.meshes) for (const id in m.meshes) relMesh[id] = m.meshes[id]; /* 1.707 : modèles 3D (usinage autour de l'axe) */
       const tp = S.tps.find(t => t.id === m.tid), t0 = performance.now(); computeTP(tp); const r = {}; for (const k of m.keys) r[k] = tp[k]; return { r, ms: performance.now() - t0 }; },
     sim(m) { /* segments reçus sous forme compacte (extrémités, outil, face) ; même passage complet que simTo jusqu'à la fin */
       const S3 = { w: m.w, h: m.h, t: m.t, nx: m.nx, ny: m.ny, cx: m.cx, cy: m.cy, ox: m.ox, oy: m.oy, floor: m.floor, H: new Float32Array(m.nx * m.ny), B: new Float32Array(m.nx * m.ny).fill(-m.t), last: null, idx: 0, frac: 0 }, A = m.A, n = m.F.length;
@@ -1097,8 +1097,9 @@ function tpRunWorker(tp) {
   const S2 = {}; for (const k of ['stock', 'shapes', 'tools', 'images', 'relief', 'layers', 'machine', 'ui', 'meta', 'font', 'guides']) S2[k] = S[k]; S2.tps = S.tps.map(t => t === tp || t.id !== par ? wkStrip(t) : t);
   const pill = !TP_BUSY; if (pill) busyOn(trf('Calcul du parcours « {n} »…', { n: tp.name || '' }), true); const done = () => { if (pill) busyOff(); }; /* pendant « Calcul des parcours : n / t », la barre suffit (pas de roue en plus) */
   const ld = LANG !== 'fr' && LANG !== 'en' && LDICT[LANG] && !(WK.ld || (WK.ld = new Set())).has(LANG) ? LDICT[LANG] : null; if (ld) WK.ld.add(LANG); // dictionnaire envoyé une fois par langue
-  return wkCall('tp', { S: S2, lang: LANG, ld, gridIds, grids, tid: tp.id, keys: TPC_K.concat(['p', 'toolId', 'face']) }).finally(done).then(res => {
-    for (const id in grids) WK.sent.add(grids[id]);
+  const meshes = {}; if (tp.type === 'relief' && tp.p && tp.p.rlAround) for (const it of S.relief.items) { const T = relMesh[it.id]; if (it.kind === 'stl' && T && !WK.sent.has(T)) meshes[it.id] = T; }
+  return wkCall('tp', { S: S2, lang: LANG, ld, gridIds, grids, meshes, tid: tp.id, keys: TPC_K.concat(['p', 'toolId', 'face']) }).finally(done).then(res => {
+    for (const id in grids) WK.sent.add(grids[id]); for (const id in meshes) WK.sent.add(meshes[id]);
     if (!S.tps.includes(tp)) return;
     if (tpSig(tp) !== sig) { tp.stale = true; if (!tpManual()) tpLater(); return; } /* modifié pendant le calcul : refait plus tard */
     const r = res.r; for (const k of TPC_K) tp[k] = r[k]; tp.toolId = r.toolId; tp.face = r.face; if (tp.vclrOf) tp.p = r.p; else Object.assign(tp.p, r.p);

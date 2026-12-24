@@ -45,7 +45,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const say = (m) => { try { toast(m); } catch { } };
 
 /* ---------------- réglages (gardés dans le navigateur) ---------------- */
-const DEF = { pos: [], on: true, steps: [0.1, 1, 10, 50], step: 1, jogF: 1500, plate: 15, blockZ: 15, prbChk: true, blockOff: 10, xyDrop: 0, xyzDepth: 0, holeX: 10, holeY: 10, holeD: 20, probeF: 100, probeDist: 30, retract: 5, sim: 10, baud: 115200, m3: true,
+const DEF = { pos: [], on: true, steps: [0.1, 1, 10, 50], step: 1, jogF: 1500, aStep: 5, jogA: 1800, plate: 15, blockZ: 15, prbChk: true, blockOff: 10, xyDrop: 0, xyzDepth: 0, holeX: 10, holeY: 10, holeD: 20, probeF: 100, probeDist: 30, retract: 5, sim: 10, baud: 115200, m3: true,
   macros: [{ n: 'Parking', g: 'G53 G0 Z-5\nG53 G0 X-5 Y-5' }, { n: 'Aspiration ON', g: 'M8' }, { n: 'Aspiration OFF', g: 'M9' }, { n: 'Au-dessus de X0 Y0', g: 'G53 G0 Z-5\nG90 G0 X0 Y0' }, { n: 'Lever Z', g: 'G53 G0 Z-5' }, { n: 'Infos ($I)', g: '$I' }],
   probe: false, shim: 0, guide: true,
   gp: { on: true, sa: { 0: 'x', 1: 'y', 2: '', 3: 'z' }, si: {}, lock: 4, fn: -1, a: { 0: 'stepP', 1: 'stepN', 2: 'stepR', 3: 'home', 5: 'zeroZ', 9: 'start', 8: 'hold' }, a2: {}, invX: false, invY: false, invZ: false, thr: 25 } };
@@ -450,6 +450,14 @@ function jogStart(v) {
   go(1);
 }
 function jogStop() { if (!jogging) return; jogging = null; rt('\x85'); }
+/* 1.707 (issue 123) : axe rotatif A (ou B) dans l'onglet Usiner, seulement pour un projet rotatif avec une machine déclarée à 4ᵉ axe */
+const aVis = () => !!(S.stock && S.stock.rotary && S.stock.rotary.on && S.machine && S.machine.rotary);
+const aL = () => (S.machine && S.machine.rotL === 'B') ? 'B' : 'A';
+const aPos = () => K.mpos.length > 3 ? K.mpos[3] - (K.wco.length > 3 ? K.wco[3] : 0) : null;
+function jogA(d, cont) { if (!canJog() || jogging) { if (K.st === 'Alarm') say('Machine en alarme : déverrouillez ou faites la prise d’origine.'); return; } if (K.mpos.length < 4) say('La carte ne signale pas d’axe ' + aL() + ' (position à 3 axes) : vérifiez que son firmware gère le 4ᵉ axe.');
+  const F = Math.round(+CF.jogA || 1800); if (cont) { jogging = [0, 0, 0, d]; cmd('$J=G91 ' + aL() + n3(d * 3600) + ' F' + F).catch(() => { }); } else cmd('$J=G91 ' + aL() + n3(d * (+CF.aStep || 5)) + ' F' + F).catch(e => { if (/error/.test(e)) say('Rotation refusée : ' + e); }); }
+async function aZero() { if (!conn() || moving()) return; try { await cmd('G10 L20 P' + K.wcs + ' ' + aL() + '0'); K.aSet = true; say('Angle ' + aL() + '0 de la pièce enregistré.'); } catch (e) { say('Refusé : ' + e); } ui(); }
+async function aGo0() { if (!canJog()) return; try { await cmd('G90 G0 ' + aL() + '0'); } catch (e) { say('Refusé : ' + e); } }
 
 /* ---------------- programme ---------------- */
 function progGcode() {
@@ -605,10 +613,11 @@ function checks() { // chaque point non conforme dit ce qui ne va pas (fix) et p
   c.push(!limOn() || K.homed ? { ok: true, t: limOn() ? 'Prise d’origine faite' : 'Prise d’origine (pas de fins de course)' } : { ok: false, t: 'Prise d’origine machine pas faite', fix: 'Sans elle, la machine ne sait pas où elle est. Retirez tout de la table, placez la fraise au-dessus de la pièce, puis lancez la prise d’origine.', go: { sel: '.cnc-top [data-c=home]', l: '⌂ Prise d’origine' } });
   if (allSet()) c.push({ ok: true, t: 'Origine pièce définie (X, Y et Z)' });
   else { const m = AX.filter(a => !K.ws[a]).map(a => a.toUpperCase()); c.push({ ok: false, t: 'Origine pièce incomplète : ' + m.join(', ') + ' à faire', fix: (!K.ws.z ? 'Z : descendez la fraise sur ' + (zTab() ? 'la table' : 'le dessus de la pièce') + ' (⌖ Palper, manuel ou capteur). ' : '') + (m.some(a => a !== 'Z') ? (EXT ? 'X et Y : amenez la fraise sur le X0 Y0 du fichier, puis ↺ sur la ligne de l’axe.' : 'X et Y : amenez la fraise sur l’origine du projet (' + oriL + '), puis ↺ sur la ligne de l’axe.') : ''), go: !K.ws.z ? { sel: '#cncScroll [data-c=probeT]', l: '⌖ Palper' } : { sel: '#cncScroll [data-c=zero][data-a=' + AX.find(a => !K.ws[a]) + ']', l: '↺ ' + AX.find(a => !K.ws[a]).toUpperCase() } }); }
+  if (aVis() && conn()) { /* 1.707 : projet rotatif : la carte doit connaître l'axe rotatif */ const n4 = K.mpos.length > 3; c.push(n4 ? { ok: true, t: 'Axe ' + aL() + ' reconnu par la carte' + (K.aSet ? ', angle 0 de la pièce défini' : '') } : { ok: false, t: 'La carte ne signale pas d’axe ' + aL(), fix: 'Sa position n’a que 3 axes (X Y Z) : le programme rotatif ne tournerait pas la pièce. Vérifiez que le firmware gère le 4ᵉ axe et la lettre ' + aL() + ' (Projet › Machine).' }); }
   if (P.ext) extChecks(P).forEach(x => c.push(x)); else {
   c.push(P.tps.length > 0 ? { ok: true, t: P.tps.length + ' parcours visible(s) à usiner' } : { ok: false, t: 'Aucun parcours à usiner', fix: 'Dans l’onglet 4 Parcours, calculez au moins un parcours et rendez-le visible (œil)' + (S.tps.some(t => t.visible) ? '. Vérifiez aussi la face choisie (Face 1 ou Face 2, en haut du panneau Données).' : '.') });
   const stale = S.tps.filter(t => t.visible && t.stale); c.push(!stale.length ? { ok: true, t: 'Parcours à jour' } : { ok: false, t: stale.length + ' parcours pas à jour', fix: 'Le dessin ou un réglage a changé depuis le calcul : ' + stale.map(t => '« ' + esc(t.name || t.type) + ' »').join(', ') + '. Recalculez-les avant d’usiner.', go: { act: 'tpRecalc', l: '⟳ Recalculer' } });
-  if (o.rot) c.push({ ok: false, t: 'Projet rotatif (4ᵉ axe) : pas encore pris en charge par l’onglet Usiner', fix: 'Enregistrez le G-code (onglet 5 G-code) et envoyez-le avec un autre logiciel de pilotage.' }); }
+  if (o.rot && !(S.machine && S.machine.rotary)) c.push({ ok: false, t: 'Projet rotatif : la machine n’a pas d’axe rotatif déclaré', fix: 'Cochez « Axe rotatif (4ᵉ axe) installé » dans Projet › Machine, avec la lettre de l’axe (A ou B) : le G-code tournera alors la pièce.' }); }
   if (P.has) { const bot = o.oz - (+st.t || 0), deep = P.mn[2] < bot - 1; c.push(deep ? { ok: true, wa: true, t: 'La fraise descend ' + f2(bot - P.mn[2], 1) + ' mm sous le dessous du brut : martyr nécessaire', fix: P.ext ? 'Le fichier descend à Z ' + f2(P.mn[2], 2) + ', le brut du projet fait ' + f2(+st.t || 0, 1) + ' mm d’épaisseur (onglet 1). Posez une planche martyre sous la pièce, ou vérifiez l’épaisseur du brut et le zéro Z du fichier.' : 'Posez une planche martyre sous la pièce, ou vérifiez la profondeur des parcours.' } : { ok: true, t: 'Profondeur dans l’épaisseur du brut' }); }
   if (P.has && allSet() && K.homed && K.set[130]) { const tr0 = [K.set[130], K.set[131], K.set[132]], bad = [];
     AX.forEach((a, i) => { const lo = K.wco[i] + P.mn[i], hi = K.wco[i] + P.mx[i], neg = K.sp[i] < 0, L0 = neg ? -tr0[i] : 0, L1 = neg ? 0 : tr0[i], up = hi - L1, dn = L0 - lo;
@@ -622,7 +631,7 @@ function checks() { // chaque point non conforme dit ce qui ne va pas (fix) et p
 const ckHtml = (C, fix) => C.map((c, k) => '<div class="cnc-ck ' + (c.ok ? c.wa ? 'wa' : 'ok' : 'no') + '"><i>' + (c.ok ? c.wa ? '!' : '✓' : '✗') + '</i>' + c.t +
   (fix && c.fix && (!c.ok || c.wa) ? '<div class="cnc-ckfix">' + c.fix + (c.go ? ' <button class="cnc-btn sm' + (c.ok ? '' : ' cnc-next') + '" data-c="scFix" data-k="' + k + '">' + c.go.l + '</button>' : '') + '</div>' : '') + '</div>').join('');
 const LAUNCH = [['tool', () => { const P = progInfo(); if (P.ext) return P.tools.length && P.L.findIndex(x => x.tc !== null) < P.L.findIndex(x => x.mv) ? 'La bonne fraise est montée : <b>' + esc(extName(P.tools[0])) + '</b>' : 'La fraise prévue pour ce fichier est montée'; const t = toolByNum(P.tools[0]); return 'La bonne fraise est montée : <b>' + esc(t ? t.name : 'outil ' + (P.tools[0] || 1)) + '</b>'; }], ['clamp', () => 'La pièce est bridée, brides hors du trajet de l’outil'], ['probe', () => 'Le capteur et sa pince sont rangés'], ['spindle', () => CF.m3 ? 'La broche est commandée par la machine (M3)' : 'La défonceuse est allumée'], ['dust', () => 'L’aspiration est en marche'], ['ppe', () => 'Lunettes et protection auditive portées'], ['estop', () => 'Je sais où est l’arrêt d’urgence de la machine']];
-const canStart = () => K.st === 'Idle' && !K.prog && !K.busy && conn() && (EXT ? progInfo().has : progInfo().tps.length > 0 && !stockO().rot && !S.tps.some(t => t.visible && t.stale));
+const canStart = () => K.st === 'Idle' && !K.prog && !K.busy && conn() && (EXT ? progInfo().has : progInfo().tps.length > 0 && (!stockO().rot || !!(S.machine && S.machine.rotary)) && !S.tps.some(t => t.visible && t.stale));
 
 async function progStart() {
   if (K.prog && K.st === 'Hold') { if (K.spOff) { /* 1.691 : broche arrêtée pendant la pause : rallumée, 3 s pour reprendre sa vitesse, puis reprise */ const P = K.prog; rt('\x9E'); K.spOff = false; K.spWait = true; ui(); log('— Broche rallumée : reprise dans 3 s —', 'm'); setTimeout(() => { K.spWait = false; if (K.prog === P && K.st === 'Hold') rt('~'); ui(); }, 3000); return; } rt('~'); return; }
@@ -775,7 +784,7 @@ window.cncOnTab = t => {
 let wakeL = null, wakeP = false;
 function wakeSync() { const want = !!K.T; if (!('wakeLock' in navigator)) return; if (want && !wakeL && !wakeP && document.visibilityState === 'visible') { wakeP = true; navigator.wakeLock.request('screen').then(l => { wakeP = false; if (!K.T) { l.release().catch(() => {}); return; } wakeL = l; l.addEventListener('release', () => { if (wakeL === l) wakeL = null; }); }).catch(() => { wakeP = false; }); } else if (!want && wakeL) { const l = wakeL; wakeL = null; l.release().catch(() => {}); } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wakeSync(); });
-function ui() { wakeSync(); if (!pane) return; tabBtn.classList.toggle('cnc-conn', !!K.T && K.st !== 'Alarm'); tabBtn.classList.toggle('cnc-alarm', K.st === 'Alarm'); if (curTab === 'usiner') { topRender(); drRender(); } tcRender(); live(); }
+function ui() { wakeSync(); if (!pane) return; tabBtn.classList.toggle('cnc-conn', !!K.T && K.st !== 'Alarm'); tabBtn.classList.toggle('cnc-alarm', K.st === 'Alarm'); if (curTab === 'usiner') { topRender(); drRender(); if (U.aVisSig !== aVis()) { U.aVisSig = aVis(); ctlRender(); } /* 1.707 : rangée de l'axe rotatif selon le type de projet */ } tcRender(); live(); }
 
 function stat() { return {
   s1: conn() ? 'done' : '',
@@ -1156,6 +1165,7 @@ function ctlRender() {
     '</div><div class="cnc-zpad"><button class="cnc-pb" data-j="0,0,1"><b class="cz">Z</b>+</button><span></span><button class="cnc-pb" data-j="0,0,-1"><b class="cz">Z</b>−</button></div>' +
     '</div><div class="cnc-stepl"><div><div class="cnc-s cnc-m">Pas (mm)</div><div class="cnc-seg">' + CF.steps.map(s => '<button class="' + (+CF.step === +s ? 'on' : '') + '" data-c="step" data-v="' + s + '">' + f2(s, s < 1 ? 1 : 0) + '</button>').join('') + '</div></div>' +
     '<div class="cnc-jf"><div class="cnc-s cnc-m">Vitesse <b data-live="jf">' + CF.jogF + '</b> mm/min</div><input type="range" min="100" max="6000" step="100" value="' + CF.jogF + '" data-cf="jogF"></div></div></div>' +
+    (aVis() ? '<div class="cnc-arow"><div class="cnc-sec">Axe rotatif ' + aL() + '</div><div class="cnc-row wrap" style="gap:6px;align-items:center"><button class="cnc-pb" data-ja="-1"><b>' + aL() + '</b>−</button><button class="cnc-pb" data-ja="1"><b>' + aL() + '</b>+</button><span class="cnc-s">' + aL() + ' <b data-live="apos">–</b>°</span><button class="cnc-btn sm" data-c="aZero" title="L’angle actuel devient l’angle 0 de la pièce (G10 L20 ' + aL() + '0)">' + aL() + '0 ici</button><button class="cnc-btn sm" data-c="aGo0" title="Tourne jusqu’à l’angle 0 de la pièce">Aller à ' + aL() + '0</button></div><div class="cnc-row" style="gap:6px;margin-top:6px;align-items:center"><span class="cnc-s cnc-m">Pas (°)</span><div class="cnc-seg">' + [1, 5, 15, 90].map(v => '<button class="' + (+CF.aStep === v ? 'on' : '') + '" data-c="aStep" data-v="' + v + '">' + v + '</button>').join('') + '</div></div></div>' : '') +
     '<div class="cnc-runbox"><div class="cnc-sec">Usinage</div><div class="cnc-row" style="gap:6px"><button class="cnc-btn" style="flex:1" data-c="spin" data-live="bspin">' + ci('spin') + '<span>Broche (M3)</span></button><button class="cnc-btn" style="flex:1" data-c="cool" data-live="bcool">' + ci('drop') + '<span>Arrosage (M8)</span></button></div>' +
     '<div class="cnc-run"><button class="cnc-rb go" data-c="start" data-live="bstart">' + ci('play') + '<span>Démarrer</span></button><button class="cnc-rb pa" data-c="pause" data-live="bpause">' + ci('pause') + '<span>Pause</span></button><button class="cnc-rb st" data-c="stop" data-live="bstop" title="Échap">' + ci('stop') + '<span>Arrêt</span></button></div>' +
     '<div class="cnc-ovr"><span>Avance</span><input type="range" min="10" max="200" step="10" value="100" data-ovr="f"><b data-live="ovf">100 %</b></div>' +
@@ -1166,6 +1176,9 @@ function ctlRender() {
     b.onpointerup = () => { clearTimeout(tm); if (cont) jogStop(); else jogStep(v); };
     b.onpointercancel = () => { clearTimeout(tm); jogStop(); };
   });
+  qa('[data-ja]', ctl).forEach(b => { const d = +b.dataset.ja; let tm = 0, cont = false; /* 1.707 : axe rotatif, appui court = un pas, maintenu = continu */
+    b.onpointerdown = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { } cont = false; tm = setTimeout(() => { cont = true; jogA(d, true); }, 350); };
+    b.onpointerup = () => { clearTimeout(tm); if (cont) jogStop(); else jogA(d, false); }; b.onpointercancel = () => { clearTimeout(tm); jogStop(); }; });
   qa('[data-ovr]', ctl).forEach(r => { r.onchange = () => ovrSet(r.dataset.ovr, +r.value); r.ondblclick = () => { r.value = 100; ovrSet(r.dataset.ovr, 100); }; });
   live();
 }
@@ -1224,7 +1237,7 @@ const setL = (k, t) => { for (const e of L$(k)) if (e.textContent !== t) e.textC
 function live() {
   if (U.gridOpen && curTab === 'usiner') { const sg = [conn(), K.st, K.busy, K.busy === 'grid' ? 0 : moving(), !!K.prog, !!(GR && GR.g)].join(); if (sg !== U.gpSig) { U.gpSig = sg; ovRender(); return; } if (K.busy === 'grid') gridLive(); } /* carte « Palper une surface » : suit l'état de la machine */
   if (!pane) return; const w = wpos(), P = K.prog, I = PI_;
-  if (curTab === 'usiner') {
+  if (curTab === 'usiner') { if (aVis()) { const ap = aPos(); setL('apos', ap == null ? '–' : f2(ap)); }
     const o = allSet() || K.T; setL('ox', o ? f2(w[0]) : '–'); setL('oy', o ? f2(w[1]) : '–'); setL('oz', o ? f2(w[2]) : '–'); if (!U.edit) AX.forEach((a, i) => setL('w' + a, f2(w[i]))); qa('[data-wsin]').forEach(e => { if (document.activeElement !== e) { const v = K.T ? (Math.round(w[AX.indexOf(e.dataset.wsin)] * 1000) / 1000).toFixed(3) : ''; if (e.value !== v) e.value = v; } }); AX.forEach((a, i) => setL('m' + a, K.T ? f2(K.mpos[i]) : '–'));
     setL('mp', 'MPos  X ' + f2(K.mpos[0]) + '  Y ' + f2(K.mpos[1]) + '  Z ' + f2(K.mpos[2]));
     const pill = q('#cncPill'); if (pill) { const s = P && P.tc ? 'Tool' : K.busy === 'probe' ? 'Probe' : K.st; pill.className = s; pill.textContent = '● ' + (ST_FR[s] || s) + (K.T && K.ctrl ? ' · ' + K.ctrl : ''); }
@@ -1399,6 +1412,9 @@ async function onClick(e) {
     case 'zeroAll': zeroAll(); break;
     case 'keepG54': keepG54(); break;
     case 'keepXY': keepXY(); break;
+    case 'aZero': aZero(); break;
+    case 'aGo0': aGo0(); break;
+    case 'aStep': CF.aStep = +b.dataset.v; cfSave(); ctlRender(); break;
     case 'wsRedo': K.ws = { x: false, y: false, z: false }; K.finished = false; U.vol = 3; ui(); say('Refaites l’origine pièce : X et Y, puis Z.'); break;
     case 'goto': gotoOrigin(); break;
     case 'go4': U.vol = 4; panel(); break;
