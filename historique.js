@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-24T12:17:44+01:00","m":"choix du type de parcours sur 2 lignes de 4","v":"1.710","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.710"},
+{"d":"2026-12-24T12:27:44+01:00","m":"pas latéral hors limites signalé au lieu d'être remis en silence","v":"1.711","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.711"},
+{"d":"2026-12-24T12:17:44+01:00","m":"choix du type de parcours sur 2 lignes de 4","v":"1.710","u":"https://github.com/gbulleryahen-hash/copo/commit/9222e1578f65"},
 {"d":"2026-12-24T12:01:19+01:00","m":"parcours « Moulure », comme celui d'Aspire (issue 8)","v":"1.709","u":"https://github.com/gbulleryahen-hash/copo/commit/de3e41a80851"},
 {"d":"2026-12-24T11:46:18+01:00","m":"finition « Le long du relief », les passes commencent en haut (issue 8)","v":"1.708","u":"https://github.com/gbulleryahen-hash/copo/commit/2b30d98bfd31"},
 {"d":"2026-12-24T05:04:02+01:00","m":"usinage rotatif 3D à 360° d'un STL et axe A dans l'onglet Usiner (issues 122, 123)","v":"1.707","u":"https://github.com/gbulleryahen-hash/copo/commit/fac8e7d75e4c"},
