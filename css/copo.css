@@ -733,7 +733,7 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 .fbar .stdot{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:var(--r-round);background:#e8912d;box-shadow:0 0 0 2px var(--panel)}
 
 /* 1.644 : calque de bridage */
-.layer .lclampv{grid-column:1/-1;display:flex;align-items:center;gap:var(--sp-6);padding:var(--sp-2) 0 var(--sp-2) var(--sp-26);font-size:var(--fs-12);color:#e8912d}.layer .lclampv svg{width:15px;height:15px}.layer .lclampv input{width:62px;height:24px;padding:0 var(--sp-6)}
+.layer .lclampv{grid-column:1/-1;display:flex;align-items:center;gap:var(--sp-6);padding:var(--sp-2) 0 var(--sp-2) var(--sp-26);font-size:var(--fs-12);color:#e8912d}.layer .lclampv svg{width:15px;height:15px}.layer .l3dv{color:var(--accent)}.layer .lclampv input{width:62px;height:24px;padding:0 var(--sp-6)}
 
 /* barres de raccourcis (issue 106) */
 .stage.qb{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
