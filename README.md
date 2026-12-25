@@ -1,15 +1,15 @@
 # COPO — FAO 2D pour CNC / 2D CAM for CNC
 
-**FR** — COPO est un logiciel de dessin vectoriel et de parcours d'outils (profil, poche, V-carving, perçage) qui fonctionne entièrement dans le navigateur, en français, en anglais ou en chinois simplifié.
-**EN** — COPO is a vector drawing and toolpath program (profile, pocket, V-carving, drilling) that runs entirely in the browser, in French, English or Simplified Chinese.
-**中文** — COPO 是一款矢量绘图与刀路生成软件（轮廓、挖槽、V 形雕刻、钻孔），完全在浏览器中运行，支持法语、英语和简体中文。
+**FR** — COPO est un logiciel de dessin vectoriel et de parcours d'outils (profil, poche, V-carving, perçage) qui fonctionne entièrement dans le navigateur, en français, en anglais, en allemand ou en chinois simplifié.
+**EN** — COPO is a vector drawing and toolpath program (profile, pocket, V-carving, drilling) that runs entirely in the browser, in French, English, German or Simplified Chinese.
+**中文** — COPO 是一款矢量绘图与刀路生成软件（轮廓、挖槽、V 形雕刻、钻孔），完全在浏览器中运行，支持法语、英语、德语和简体中文。
 
 - **Utiliser COPO / Use COPO :** `index.html` (page GitHub Pages de ce dépôt / this repository's GitHub Pages site)
 - **Mode d'emploi / User guide :** `guide.html` · PDF : `COPO-mode-emploi-FR.pdf`, `COPO-user-guide-EN.pdf`
 - **Bibliothèque libre / Free library :** `bibliotheque/` — 195 dessins 2D (SVG : formes, panneaux, lutherie…) et 88 reliefs en niveaux de gris (PNG 16 bits), rangés par catégorie, avec un fichier `bibliotheque-copo.copolib` à importer dans COPO. Sources et licences : `bibliotheque/CREDITS.md` / 195 2D drawings (shapes, panels, lutherie…) and 88 grayscale reliefs, sorted by category, plus a `.copolib` file to import into COPO.
 - **Suivre le projet / Follow the project :** historique des versions dans COPO (Aide › Historique des versions) ou [sur GitHub](https://github.com/gbulleryahen-hash/copo/commits/main) · [discussions triées par dernière activité](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+sort%3Aupdated-desc) (les réponses arrivent souvent dans d'anciennes issues / replies often land in older issues) · étiquette [réponse attendue](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+label%3A%22r%C3%A9ponse+attendue%22) : j'attends une précision ou un essai de votre part / I'm waiting for details or a test from you
 
-**Version 1.715**
+**Version 1.716**
 
 ## Fonctions / Features
 - Dessin : rectangle, ellipse, polygone/étoile, arc, plume (Bézier), texte (aussi sur une courbe), nœuds, chanfreins, congés, dégagements dogbone et T-bone, ajuster, couper, joindre, booléens, réseau, calques, repères, cotes, images de référence, vectorisation d'image (contours), import/export SVG, import DXF (calques, blocs, splines)
@@ -31,7 +31,7 @@
 - Fiche de gamme imprimable : vues 2D des faces, vues dimétriques de la simulation, origine, outils, parcours, vitesses, points de vigilance, liste de contrôle
 - Unités en millimètres ou en pouces (fractions possibles), avances en mm/min, mm/s ou in/min, G-code G21 ou G20
 - Gros projets : parcours et simulations longs calculés en tâche de fond (l'interface reste utilisable), affichage fluide des gros dessins et des gros parcours, historique d'annulation léger
-- Interface en français, anglais et chinois simplifié (sélecteur de langue en haut à droite) / Interface in French, English and Simplified Chinese (language selector at the top right) / 界面支持法语、英语和简体中文（右上角语言选择器）
+- Interface en français, anglais, allemand et chinois simplifié (sélecteur de langue en haut à droite) / Interface in French, English, German and Simplified Chinese (language selector at the top right) / 界面支持法语、英语、德语和简体中文（右上角语言选择器）
 
 ## Usage hors ligne / Offline use
 Téléchargez le dossier complet (« Code › Download ZIP »), décompressez-le et ouvrez `index.html` : tout est fourni, rien à installer. Pour un raccourci sur le bureau, prenez l’icône `copo.ico`.
