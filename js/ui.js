@@ -1236,6 +1236,7 @@ function act(a, btn) {
     case 'tabOutils': case 'libOpen': libOpen(); return;
     case 'libClose': libClose(); return;
     case 'tpToolPick': libOpen({ ftype: (S.form || {}).type, toolId: (S.form || {}).toolId }); return;
+    case 'libProfPick': libProfPick(); return;
     case 'libUse': { const t = libTool(libSel); if (!t || !libPick || !libFits(libPick.ftype, t)) return; const pt = libToProject(t, projMat()); if (libPick.cb) { const cb = libPick.cb; libClose(); cb(pt); commit(false); return; } S.form.toolId = pt.id; S.form.pass = pt.pass; commit(false); libClose(); renderForm(); toast(trf('Outil « {n} » choisi ; profondeur de passe {p} mm.', { n: t.name, p: fr(pt.pass) })); return; }
     case 'libAdd': { const g = libCurGroup(), t = { id: 'u' + uid(), group: g, order: LIB.tools.length, type: 'flat', units: 'mm', dia: 6, angle: 0, flat: 0, flutes: 2, num: null, notes: '', cut: {} }; t.name = libToolName(t); LIB.tools.push(t); if (g) libOpenG.add(g); libSel = t.id; libSave(); libRender(); return; }
     case 'libFolder': { const t = libTool(libSel), parent = t ? (t.group || null) : (LIB.groups.some(g => g.id === libSel) ? libSel : null), g = { id: 'g' + uid(), name: tr('Nouveau dossier'), parent, order: LIB.groups.length }; LIB.groups.push(g); if (parent) libOpenG.add(parent); libSel = g.id; libSave(); libRender(); return; }

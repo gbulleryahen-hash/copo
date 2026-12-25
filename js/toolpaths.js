@@ -104,9 +104,11 @@ function snugIn(L, R) {
   const d = cBool2(ClipperLib.ClipType.ctDifference, b, offLoops(a, SNUG * 1.5));
   return d.reduce((s, l) => s + Math.abs(area(l)), 0) > 0.01 ? b : a;
 }
+/* 1.722 (issue 98) : rayon qui règle le décalage d'un profil : celui du bas pour une fraise quart de rond (pilote contre la pièce) ou de forme (pointe), le rayon de la fraise sinon */
+function toolOffR(tool) { if (tool.type === 'round') return Math.max(0.01, tool.dia / 2 - Math.min(tool.dia / 2, +tool.tipR || 0)); if (tool.type === 'form' && Array.isArray(tool.prof) && tool.prof.length > 1) { let z0 = Infinity, r = 0; for (const q of tool.prof) z0 = Math.min(z0, q[1]); for (const q of tool.prof) if (q[1] <= z0 + 1e-6) r = Math.max(r, q[0]); return Math.max(0.01, r); } return tool.dia / 2; }
 function buildProfile(p, tool, shapes, M) {
   /* fraise conique (option) : décalage de la demi-largeur de coupe à la profondeur, et non du rayon de la queue (isolation de circuit, chanfrein) */
-  const AL = allowOf(p), coneW = !!p.coneW && tool.type === 'v' && p.side !== 'on', R = Math.max(1e-3, (coneW ? coneGeom(tool).r(Math.max(0, +p.depth || 0)) : tool.dia / 2) + (p.side === 'on' ? 0 : AL.surc)), allow = p.side === 'on' ? 0 : AL.fin, o = commonOpts(p, tool), warns = []; /* surépaisseur négative : la fraise passe plus près, comme une fraise plus petite (fraise réaffûtée) */
+  const AL = allowOf(p), coneW = !!p.coneW && tool.type === 'v' && p.side !== 'on', R = Math.max(1e-3, (coneW ? coneGeom(tool).r(Math.max(0, +p.depth || 0)) : toolOffR(tool)) + (p.side === 'on' ? 0 : AL.surc)), allow = p.side === 'on' ? 0 : AL.fin, o = commonOpts(p, tool), warns = []; /* surépaisseur négative : la fraise passe plus près, comme une fraise plus petite (fraise réaffûtée) */
   if (!(+p.depth >= 0) || p.depth === '') throw new Error('Indiquez une profondeur.');
   if (!(+p.depth > 0)) p = { ...p, depth: 0.001 }; // profondeur 0 : une passe à la profondeur de départ (surfaçage, ou fraise posée sur le relief projeté)
   const levels = depthLevelsP(+p.depth, +p.pass > 0 ? +p.pass : tool.pass, p);

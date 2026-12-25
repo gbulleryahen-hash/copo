@@ -384,6 +384,8 @@ function curToolDia() { const t = curTool(); return t ? (+t.dia || 6) : 6; }
 function toolRad(t, h) { // rayon (mm) de la partie coupante à la hauteur h au-dessus de la pointe : fraise droite, hémisphérique, en V, foret
   const R = (t ? +t.dia || 6 : 6) / 2, ty = t ? t.type : 'flat';
   if (ty === 'ball' || ty === 'engball') { const r0 = ty === 'engball' ? Math.min(+t.tipR || R, R) : R; return h >= r0 ? Math.min(R, r0 + (ty === 'engball' ? (h - r0) * Math.tan((+t.angle || 30) * Math.PI / 360) : 0)) : Math.sqrt(Math.max(0, r0 * r0 - (r0 - h) * (r0 - h))); }
+  if (ty === 'round') { const Rq = Math.min(R, +t.tipR || 0); return h >= Rq ? R : R - Math.sqrt(Math.max(0, Rq * Rq - h * h)); }
+  if (ty === 'form' && Array.isArray(t.prof) && t.prof.length > 1) { let m = 0; for (const [r, z] of t.prof) if (z <= h + 1e-9) m = Math.max(m, r); return Math.min(R, m); }
   if (ty === 'v' || ty === 'engrave' || ty === 'taper' || ty === 'drill') { const a = (+t.angle || (ty === 'drill' ? 118 : 90)) * Math.PI / 360, f = ty === 'engrave' ? (+t.flat || 0) / 2 : ty === 'taper' ? +t.tipR || 0 : 0; return Math.min(R, f + h * Math.tan(a)); }
   return R; }
 const toolByNum = n => { const L = (S.tools || []).filter(t => (t.num || 1) === n); if (L.length < 2) return L[0]; const tps = S.tps || [], use = id => tps.some(p => p.toolId === id && p.visible !== false) ? 2 : tps.some(p => p.toolId === id) ? 1 : 0; return L.slice().sort((a, b) => use(b.id) - use(a.id))[0]; }; // deux outils de la bibliothèque avec le même numéro : celui des parcours

@@ -176,7 +176,7 @@ footer p{max-width:none}
       <span class="eyebrow">FAO 2D pour CNC · dans le navigateur</span>
       <h1>COPO</h1>
       <p class="lede">COPO dessine vos pièces en vectoriel, calcule les parcours d'outils (profil, poche, V-carving, perçage) et écrit le G-code pour votre machine. Tout se passe dans le navigateur, sans installation et sans compte.</p>
-      <ul class="meta"><li>Version 1.721</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.722</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Ouvrir l'application</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>Dépôt GitHub (code, téléchargement)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -369,6 +369,7 @@ X74.36 A14.181</pre>
       <tbody>
         <tr><td>Type</td><td>Fraise droite, hémisphérique, trois fraises coniques — <strong>en V</strong> (pointe parfaite : Ø et angle inclus), <strong>javelot</strong> (bout plat : Ø, angle et Ø du plat) et <strong>V à bout rond</strong> (bout rond : Ø de queue D, rayon R et longueur L, angle déduit) — ou foret (angle de pointe, 118° le plus souvent).</td></tr>
         <tr><td>Fraise V à bout rond</td><td>Définie comme sur sa boîte : <strong>diamètre de queue D</strong>, <strong>rayon en bout R</strong> et <strong>longueur d'usinage L</strong>. COPO en déduit l'angle de dépouille, celui du cône tangent à la bille qui atteint le diamètre D à la hauteur L : pour D 6, R 1, L 20, environ 5,99° (11,99° inclus). Les trois fraises coniques servent au V-carving et à l'incrustation, avec leur vraie forme : le bout plat ou rond est compté dans la profondeur, la largeur de coupe, le dégagement et la simulation.</td></tr>
+        <tr><td>Quart de rond, fraise de forme</td><td><strong>Quart de rond</strong> : diamètre D et rayon de l’arrondi R ; le bas (pilote) a un Ø de D − 2R. <strong>Fraise de forme</strong> : dessinez la moitié droite de son profil en vecteur ouvert (axe à gauche, pointe en bas), sélectionnez-le, puis <span class="ui">Prendre le vecteur sélectionné</span> dans la bibliothèque : le diamètre s’en déduit et un aperçu du profil s’affiche. Ces deux fraises se choisissent dans un parcours <em>Profil</em> ; le décalage se fait sur le Ø du bas (le pilote du quart de rond longe le bord de la pièce), et la simulation 3D creuse avec leur vrai profil.</td></tr>
         <tr><td>Diamètre</td><td>Sert au calcul des décalages et des poches. Quand vous le changez (fraise droite ou hémisphérique), vitesses, avances, passes et pas latéraux de chaque matériau sont recalculés dans le rapport des estimations entre l'ancien et le nouveau diamètre : vérifiez-les.</td></tr>
         <tr><td>Numéro d'outil (T)</td><td>Écrit dans le G-code des post-processeurs à changement d'outil (<code>T2 M6</code>, <code>M6 T2</code>).</td></tr>
         <tr><td>Vitesse de broche</td><td>En tr/min, écrite avec <code>M3</code>.</td></tr>
@@ -845,7 +846,7 @@ M30</pre>
       <span class="eyebrow">2D CAM for CNC · in the browser</span>
       <h1>COPO</h1>
       <p class="lede">COPO draws your parts as vectors, calculates toolpaths (profile, pocket, V-carving, drilling) and writes the G-code for your machine. Everything runs in the browser, with no installation and no account.</p>
-      <ul class="meta"><li>Version 1.721</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.722</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Open the app</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>GitHub repository (code, download)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -1038,6 +1039,7 @@ X74.36 A14.181</pre>
       <tbody>
         <tr><td>Type</td><td>End mill, ball nose, three tapered bits — <strong>V-bit</strong> (perfect point: Ø and included angle), <strong>engraving bit (flat tip)</strong> (Ø, angle and flat diameter) and <strong>tapered ball nose</strong> — or drill (point angle, usually 118°).</td></tr>
         <tr><td>Tapered ball nose tool</td><td>Defined as on its box: <strong>shank diameter D</strong>, <strong>tip radius R</strong> and <strong>cutting length L</strong>. COPO derives the side angle, that of the cone tangent to the ball that reaches diameter D at height L: for D 6, R 1, L 20, about 5.99° (11.99° included). The three tapered bits are used for V-carving and inlays with their real shape: the flat or rounded tip counts in the depth, the cut width, the clearance and the simulation.</td></tr>
+        <tr><td>Roundover, form bit</td><td><strong>Roundover</strong>: diameter D and rounding radius R; the bottom (pilot) Ø is D − 2R. <strong>Form bit</strong>: draw the right half of its profile as an open vector (axis on the left, tip at the bottom), select it, then <span class="ui">Use the selected vector</span> in the library: the diameter is derived from it and a preview of the profile is shown. Both bits are chosen in a <em>Profile</em> toolpath; the offset uses the bottom Ø (the roundover pilot follows the edge of the part), and the 3D simulation cuts with their real profile.</td></tr>
         <tr><td>Diameter</td><td>Used to calculate offsets and pockets. When you change it (end mill or ball nose), each material's speeds, feeds, pass depths and stepovers are recalculated in the ratio of the estimates between the old and new diameter: check them.</td></tr>
         <tr><td>Tool number (T)</td><td>Written in the G-code of tool-change post-processors (<code>T2 M6</code>, <code>M6 T2</code>).</td></tr>
         <tr><td>Spindle speed</td><td>In rpm, written with <code>M3</code>.</td></tr>
