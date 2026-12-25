@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-24T16:12:17+01:00","m":"miroir des images et des reliefs, icône copo.ico, brut affiché au premier accès à l'onglet Projet","v":"1.712","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.712"},
+{"d":"2026-12-25T09:03:09+01:00","m":"carte SD par le Wi-Fi (FluidNC, GRBL ESP32)","v":"1.713","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.713"},
+{"d":"2026-12-24T16:12:17+01:00","m":"miroir des images et des reliefs, icône copo.ico, brut affiché au premier accès à l'onglet Projet","v":"1.712","u":"https://github.com/gbulleryahen-hash/copo/commit/2266d744bf30"},
 {"d":"2026-12-24T12:27:44+01:00","m":"pas latéral hors limites signalé au lieu d'être remis en silence","v":"1.711","u":"https://github.com/gbulleryahen-hash/copo/commit/1e28a6ccfd70"},
 {"d":"2026-12-24T12:17:44+01:00","m":"choix du type de parcours sur 2 lignes de 4","v":"1.710","u":"https://github.com/gbulleryahen-hash/copo/commit/9222e1578f65"},
 {"d":"2026-12-24T12:01:19+01:00","m":"parcours « Moulure », comme celui d'Aspire (issue 8)","v":"1.709","u":"https://github.com/gbulleryahen-hash/copo/commit/de3e41a80851"},

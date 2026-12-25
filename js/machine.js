@@ -252,7 +252,8 @@ function onLine(l) {
 function status(l) {
   const f = l.slice(1, -1).split('|'); K.sub = f[0]; const st = f[0].split(':')[0]; let wp = null;
   for (const x of f.slice(1)) { const i = x.indexOf(':'), k = x.slice(0, i), v = x.slice(i + 1).split(',').map(Number);
-    if (k === 'MPos') K.mpos = v; else if (k === 'WPos') wp = v; else if (k === 'WCO') { K.wco = v; K.wcoSeen = true; } else if (k === 'FS') K.fs = v; else if (k === 'F') K.fs = [v[0], 0]; else if (k === 'Ov') K.ov = v; }
+    if (k === 'MPos') K.mpos = v; else if (k === 'WPos') wp = v; else if (k === 'WCO') { K.wco = v; K.wcoSeen = true; } else if (k === 'FS') K.fs = v; else if (k === 'F') K.fs = [v[0], 0]; else if (k === 'Ov') K.ov = v; else if (k === 'SD') { K.sdPct = v[0]; K.sdName = x.slice(i + 1).split(',').slice(1).join(',') || K.sdName; } }
+  if (!f.some(x => x.startsWith('SD:')) && K.sdJob && K.sdPct != null && /^(Idle|Alarm)/.test(f[0])) { const n = K.sdJob; K.sdJob = null; K.sdPct = null; say(f[0].startsWith('Idle') ? 'Programme de la carte SD terminé : ' + n + '.' : 'Programme de la carte SD interrompu (' + f[0] + ').'); setTimeout(() => ui(), 0); } /* 1.713 : usinage depuis la carte SD */
   K.pn = (f.find(x => x.startsWith('Pn:')) || '').slice(3); if (/P/.test(K.pn)) K.prbT = Date.now(); /* 1.675 : dernier contact vu (test fait avant d'appuyer sur Palper) */ K.acc = (f.find(x => x.startsWith('A:')) || '').slice(2); if (wp) K.mpos = wp.map((v, i) => v + K.wco[i]);
   for (let i = 0; i < 3; i++) if (Math.abs(K.mpos[i]) > 0.5) { K.sp[i] = Math.sign(K.mpos[i]); (K.spK = K.spK || [false, false, false])[i] = true; } // 1.706 : sens des coordonnées machine connu (vu à plus de 0,5 mm de 0)
   const prev = K.st; K.st = st; K.lastSt = performance.now(); K.qT0 = 0; if (K.mute) muteCheck();
@@ -631,7 +632,7 @@ function checks() { // chaque point non conforme dit ce qui ne va pas (fix) et p
 const ckHtml = (C, fix) => C.map((c, k) => '<div class="cnc-ck ' + (c.ok ? c.wa ? 'wa' : 'ok' : 'no') + '"><i>' + (c.ok ? c.wa ? '!' : '✓' : '✗') + '</i>' + c.t +
   (fix && c.fix && (!c.ok || c.wa) ? '<div class="cnc-ckfix">' + c.fix + (c.go ? ' <button class="cnc-btn sm' + (c.ok ? '' : ' cnc-next') + '" data-c="scFix" data-k="' + k + '">' + c.go.l + '</button>' : '') + '</div>' : '') + '</div>').join('');
 const LAUNCH = [['tool', () => { const P = progInfo(); if (P.ext) return P.tools.length && P.L.findIndex(x => x.tc !== null) < P.L.findIndex(x => x.mv) ? 'La bonne fraise est montée : <b>' + esc(extName(P.tools[0])) + '</b>' : 'La fraise prévue pour ce fichier est montée'; const t = toolByNum(P.tools[0]); return 'La bonne fraise est montée : <b>' + esc(t ? t.name : 'outil ' + (P.tools[0] || 1)) + '</b>'; }], ['clamp', () => 'La pièce est bridée, brides hors du trajet de l’outil'], ['probe', () => 'Le capteur et sa pince sont rangés'], ['spindle', () => CF.m3 ? 'La broche est commandée par la machine (M3)' : 'La défonceuse est allumée'], ['dust', () => 'L’aspiration est en marche'], ['ppe', () => 'Lunettes et protection auditive portées'], ['estop', () => 'Je sais où est l’arrêt d’urgence de la machine']];
-const canStart = () => K.st === 'Idle' && !K.prog && !K.busy && conn() && (EXT ? progInfo().has : progInfo().tps.length > 0 && (!stockO().rot || !!(S.machine && S.machine.rotary)) && !S.tps.some(t => t.visible && t.stale));
+const canStart = () => K.st === 'Idle' && !K.prog && !K.busy && !K.sdJob && conn() && (EXT ? progInfo().has : progInfo().tps.length > 0 && (!stockO().rot || !!(S.machine && S.machine.rotary)) && !S.tps.some(t => t.visible && t.stale));
 
 async function progStart() {
   if (K.prog && K.st === 'Hold') { if (K.spOff) { /* 1.691 : broche arrêtée pendant la pause : rallumée, 3 s pour reprendre sa vitesse, puis reprise */ const P = K.prog; rt('\x9E'); K.spOff = false; K.spWait = true; ui(); log('— Broche rallumée : reprise dans 3 s —', 'm'); setTimeout(() => { K.spWait = false; if (K.prog === P && K.st === 'Hold') rt('~'); ui(); }, 3000); return; } rt('~'); return; }
@@ -1107,7 +1108,7 @@ function liteBody() { // sans étapes guidées : seulement les outils prise d'or
   const c = conn(), dis = !c || moving() || !!K.prog; let h = '';
   if (K.prog && K.prog.err) h += '<div class="cnc-box err"><b class="t">Erreur de la machine, ligne ' + K.prog.err.ln + '</b><code>' + esc(K.prog.err.line) + '</code> → ' + esc(K.prog.err.e) + '' + errNote(K.prog.err) + '<div class="cnc-row" style="margin-top:7px"><button class="cnc-btn sm" data-c="errGo">Ignorer et reprendre</button><button class="cnc-btn sm" data-c="stop">Arrêter</button></div></div>';
   if (K.prog && K.st === 'Hold' && !K.prog.tc && !K.prog.err && K.prog.m0) h += '<div class="cnc-box warn"><b class="t">Pause demandée par le programme</b>' + esc(K.prog.m0) + '</div>';
-  h += spBox();
+  h += spBox(); h += sdBox();
   return h;
 }
 function illu(a) { // dessins du palpage en vue isométrique, d'après les croquis de l'auteur : pièce jaune, bloc gris troué posé au coin avant gauche, fraise, flèche rouge
@@ -1144,7 +1145,7 @@ function launchBody() {
   let h = '';
   if (K.prog && K.prog.err) h += '<div class="cnc-box err"><b class="t">Erreur de la machine, ligne ' + K.prog.err.ln + '</b><code>' + esc(K.prog.err.line) + '</code> → ' + esc(K.prog.err.e) + '' + errNote(K.prog.err) + '<div class="cnc-row" style="margin-top:7px"><button class="cnc-btn sm" data-c="errGo">Ignorer et reprendre</button><button class="cnc-btn sm" data-c="stop">Arrêter</button></div></div>';
   if (K.prog && K.st === 'Hold' && !K.prog.tc && !K.prog.err) h += K.prog.m0 ? '<div class="cnc-box warn"><b class="t">Pause demandée par le programme</b>' + esc(K.prog.m0) + '<br>Une fois prêt : ▶ Reprendre en bas du panneau.</div>' : '<div class="cnc-box warn"><b class="t">En pause</b>▶ Reprendre en bas du panneau.</div>';
-  h += spBox();
+  h += spBox(); h += sdBox();
   const has2 = S.tps.some(t => t.visible && t.face === 2), has1 = S.tps.some(t => t.visible && t.face !== 2); if (has2 && !has1) U.face = 2; if (has1 && !has2) U.face = 1;
   if (false) h += '<div class="cnc-lbl" style="margin-top:0">Projet double face : une face à la fois</div><div class="cnc-seg"><button class="' + (U.face !== 2 ? 'on' : '') + '" data-c="face" data-v="1" ' + (K.prog ? 'disabled' : '') + '>Face 1 (dessus)</button><button class="' + (U.face === 2 ? 'on' : '') + '" data-c="face" data-v="2" ' + (K.prog ? 'disabled' : '') + '>Face 2 (dessous)</button></div><p class="cnc-s cnc-m" style="margin:5px 0 0">Après la face 1 : retournez la pièce, refaites l’origine pièce (étape 3), puis usinez la face 2.</p>';
   h += '<div class="cnc-lbl"' + (has1 && has2 ? '' : ' style="margin-top:0"') + '>Programme (parcours visibles)</div>' + (P.tps.length ? P.tps.map((t, i) => { const tl = (S.tools || []).find(x => x.id === t.toolId); return '<div class="cnc-op"><span class="cnc-sw" style="background:var(--' + ({ profile: 'pf', pocket: 'pk', vcarve: 'vc', drill: 'dr', thread: 'th', chamfer: 'ch', relief: 'rl' }[t.type] || 'accent') + ')"></span><b>' + (i + 1) + '. ' + esc(t.name) + '</b><span class="cnc-m">' + esc(tl ? tl.name : '') + (t.face === 2 ? ' · face 2' : '') + '</span></div>'; }).join('') : '<p class="cnc-m cnc-s">Aucun parcours visible et calculé.</p>');
@@ -1207,7 +1208,7 @@ function topRender() {
   if (!K.T) h += '<button class="cnc-btn pri big" data-c="conMenu">' + ci('plug') + 'Connecter ' + ci('chev', 14) + '</button><div class="cnc-cmenu"><div class="cnc-ct">USB</div>' +
     (U.ports || []).map((p, i) => '<button class="cnc-ci" data-c="conPort" data-i="' + i + '"><span class="ic">' + ci('plug') + '</span><span><b>' + esc(portName(p)) + '</b><small>Déjà autorisé · ' + CF.baud + ' bauds</small></span></button>').join('') +
     '<button class="cnc-ci" data-c="conSerial" ' + (ser ? '' : 'disabled') + '><span class="ic">' + ci('plus') + '</span><span><b>Choisir un port USB…</b><small>' + (ser ? 'Le navigateur affiche la liste des appareils' : 'Navigateur non compatible : Chrome, Edge ou Firefox 151+') + '</small></span></button>' +
-    '<div class="cnc-ct">Wi-Fi</div><div class="cnc-ci cnc-wifi"><span class="ic">' + ci('wifi') + '</span><span style="flex:1"><b>FluidNC en Wi-Fi</b><small>Adresse IP de la carte ou fluidnc.local</small><span class="cnc-row" style="gap:6px;margin-top:4px"><input id="cncWsHost" type="text" spellcheck="false" placeholder="192.168.1.50" value="' + esc(CF.wsHost || '') + '" style="flex:1;min-width:0"><button class="cnc-btn sm pri" data-c="conWs">Connecter</button></span></span></div>' +
+    '<div class="cnc-ct">Wi-Fi</div><div class="cnc-ci cnc-wifi"><span class="ic">' + ci('wifi') + '</span><span style="flex:1"><b>Wi-Fi : FluidNC ou GRBL ESP32</b><small>Adresse IP de la carte ou fluidnc.local</small><span class="cnc-row" style="gap:6px;margin-top:4px"><input id="cncWsHost" type="text" spellcheck="false" placeholder="192.168.1.50" value="' + esc(CF.wsHost || '') + '" style="flex:1;min-width:0"><button class="cnc-btn sm pri" data-c="conWs">Connecter</button></span></span></div>' +
     '<div class="cnc-ct">Essai sans machine</div><button class="cnc-ci" data-c="conSim" data-k="sim"><span class="ic">' + ci('flask') + '</span><span><b>Machine simulée – GRBL 1.1</b><small>Avec fins de course</small></span></button><button class="cnc-ci" data-c="conSim" data-k="simf"><span class="ic">' + ci('flask') + '</span><span><b>Machine simulée – FluidNC</b><small>Prise d’origine axe par axe</small></span></button><button class="cnc-ci" data-c="conSim" data-k="simn"><span class="ic">' + ci('flask') + '</span><span><b>Machine simulée sans fins de course</b><small>GRBL 1.1</small></span></button>' +
     '<div class="cnc-ct">Aide</div><button class="cnc-ci" data-c="drivers"><span class="ic">' + ci('info') + '</span><span><b>La machine n’apparaît pas ?</b><small>Pilotes USB (Arduino, ESP32, FluidNC…)</small></span></button></div>';
   else h += '<button class="cnc-btn big cnc-conn" data-c="conMenu">' + (K.st === 'Conn' ? 'Connexion…' : '<span class="cnc-cdot ' + (K.st === 'Alarm' ? 'al' : '') + '"></span>' + esc(K.ctrl || 'Connectée') + ' · ' + esc(K.kind === 'sim' ? 'simulée' : K.kind === 'ws' ? 'Wi-Fi' : 'USB')) + ' ' + ci('chev', 14) + '</button><div class="cnc-cmenu"><div class="cnc-ct">' + esc(K.name) + '</div><button class="cnc-ci" data-c="disc"><span class="ic">' + ci('eject') + '</span><span><b>Déconnecter</b></span></button></div>';
@@ -1332,6 +1333,34 @@ async function conSend(id) { const i = document.getElementById(id + 'in'); if (!
 async function runMacro(i) { const m = CF.macros[i]; if (!m || !conn() || K.prog) return; for (const l of m.g.split('\n').map(x => x.trim()).filter(Boolean)) { try { await cmd(l); } catch { break; } } }
 
 /* ---------------- événements ---------------- */
+/* 1.713 : carte SD par le Wi-Fi (FluidNC, et GRBL sur ESP32 : Grbl_Esp32, MKS DLC32, cartes à interface ESP3D).
+   Envoi : POST multipart sur http://<carte>/upload (même requête que l'interface web de la carte) ; la réponse n'est pas lisible depuis COPO (autre origine),
+   donc on vérifie en relisant la liste des fichiers. Liste, lancement, suppression : $SD/List, $SD/Run=, $SD/Delete= (FluidNC et Grbl_Esp32).
+   Pendant l'usinage, la carte lit le fichier elle-même (plus de risque de coupure Wi-Fi) ; l'état donne l'avancement (|SD:pourcentage,fichier). */
+const sdOk = () => K.kind === 'ws' && conn();
+const sdHost = () => String(CF.wsHost || '').trim().replace(/^(wss?|https?):\/\//i, '').replace(/\/.*$/, '').replace(/:\d+$/, '');
+const sdCmd = { list: () => '$SD/List', run: n => '$SD/Run=' + n, del: n => '$SD/Delete=' + n }; /* mêmes commandes sur FluidNC et Grbl_Esp32 (MKS DLC32…) */
+function sdFileName() { const b = String((S.meta && S.meta.name) || document.title || 'copo').replace(/\s*[-–·|].*$/, ''); const a = b.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'copo'; return a + '.nc'; }
+async function sdList() { if (!sdOk()) return []; try { const L = await capture(sdCmd.list()); const F = []; for (const l of L) { const m = /FILE:\s*([^|\]]+)\|SIZE:\s*(\d+)/i.exec(l); if (m) { const n = m[1].trim().replace(/^\/sd(?=\/)/, ''); F.push({ name: n, size: +m[2] }); } } U.sdFiles = F; return F; } catch (e) { say('Liste de la carte SD refusée : ' + e); U.sdFiles = []; return []; } }
+async function sdUpload() { if (!sdOk()) return; if (moving() || K.prog || K.sdJob) { say('Attendez la fin du mouvement en cours.'); return; } const P = progInfo(); if (!P.tps.length) { say('Aucun parcours à envoyer : cochez-en au moins un.'); return; }
+  if (P.L.filter(it => it.tc != null).length > 1 || (P.tools && P.tools.length > 1)) { say('Ce programme utilise plusieurs fraises : depuis la carte SD, la machine ne s’arrêterait pas pour le changement d’outil. Envoyez un programme par fraise (décochez les parcours des autres fraises), ou usinez-le en direct.'); return; }
+  const name = sdFileName(), txt = P.L.map(it => it.raw).join('\n') + '\n', blob = new Blob([txt], { type: 'text/plain' }), fd = new FormData(); fd.append('path', '/'); fd.append(name + 'S', String(blob.size)); fd.append('myfile[]', blob, '/' + name);
+  U.sdBusy = 'Envoi de ' + name + ' (' + Math.round(blob.size / 1024) + ' ko)…'; ui();
+  const hst = sdHost(), tas = /^(localhost|127\.|\[?::1\]?$)/i.test(hst) ? 'loopback' : 'local'; /* espace d'adresses annoncé (Chrome : pas de blocage « contenu mixte » vers le réseau local) */
+  try { try { await fetch('http://' + hst + '/upload', { method: 'POST', body: fd, mode: 'no-cors', targetAddressSpace: tas }); } catch (e1) { await fetch('http://' + hst + '/upload', { method: 'POST', body: fd, mode: 'no-cors' }); } } catch (e) { U.sdBusy = ''; ui(); say('Envoi refusé par le navigateur ou la carte : ' + ((e && e.message) || e) + '. Chrome ou Edge récents, et acceptez la question sur les appareils du réseau local.'); return; }
+  await sleep(600); const F = await sdList(), f = F.find(x => x.name.replace(/^\//, '').toLowerCase() === name.toLowerCase()); U.sdBusy = '';
+  if (f && f.size === blob.size) { U.sdLast = '/' + f.name.replace(/^\//, ''); say('Programme envoyé sur la carte SD : ' + name + ' (' + Math.round(blob.size / 1024) + ' ko, vérifié).'); }
+  else if (f) say('Fichier ' + name + ' trouvé sur la carte, mais sa taille (' + f.size + ' octets) diffère de l’envoi (' + blob.size + ') : renvoyez-le.');
+  else say('Le fichier ' + name + ' n’apparaît pas sur la carte SD. Vérifiez qu’une carte SD est insérée, puis réessayez.');
+  ui(); }
+async function sdRun(n) { if (!sdOk() || !n) return; if (!['Idle'].includes(K.st)) { say('La machine doit être au repos (Idle) pour lancer un programme.'); return; } if (!allSet()) { say('Définissez d’abord l’origine pièce X Y Z : le programme de la carte s’en sert.'); return; }
+  try { K.sdJob = n.replace(/^\//, ''); K.sdPct = null; await cmd(sdCmd.run(n.startsWith('/') ? n : '/' + n)); say('Usinage lancé depuis la carte SD : ' + K.sdJob + '. La carte lit le fichier elle-même ; Pause, Reprendre et Arrêter restent actifs.'); } catch (e) { K.sdJob = null; say('Lancement refusé : ' + e); } ui(); }
+async function sdDel(n) { if (!sdOk() || !n) return; try { await cmd(sdCmd.del(n.startsWith('/') ? n : '/' + n)); } catch (e) { say('Suppression refusée : ' + e); } await sdList(); ui(); }
+function sdBox() { if (!sdOk()) return '';
+  if (K.sdJob) return '<div class="cnc-box"><b class="t">Usinage depuis la carte SD</b>' + esc(K.sdJob) + ' · <b>' + (K.sdPct == null ? '…' : f2(K.sdPct)) + ' %</b><div class="cnc-row wrap" style="gap:6px;margin-top:6px"><button class="cnc-btn sm" data-c="sdPause">' + (K.st === 'Hold' ? 'Reprendre' : 'Pause') + '</button><button class="cnc-btn sm danger" data-c="sdStop">Arrêter</button></div></div>';
+  const F = U.sdFiles || []; return '<div class="cnc-box"><b class="t">Carte SD de la machine (Wi-Fi)</b><div class="cnc-s cnc-m">Le programme est copié sur la carte SD, puis la carte l’usine elle-même : une coupure du Wi-Fi ne l’arrête plus.</div>' +
+    (U.sdBusy ? '<div class="cnc-s" style="margin-top:6px">' + esc(U.sdBusy) + '</div>' : '<div class="cnc-row wrap" style="gap:6px;margin-top:6px"><button class="cnc-btn sm pri" data-c="sdUp">Envoyer le programme sur la carte SD</button><button class="cnc-btn sm" data-c="sdLs">Fichiers de la carte</button></div>') +
+    (F.length ? '<div style="margin-top:6px">' + F.slice(0, 30).map(f => '<div class="cnc-row" style="gap:6px;align-items:center;margin-top:2px"><span class="cnc-s" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(f.name) + '">' + esc(f.name.replace(/^\//, '')) + (U.sdLast && U.sdLast.toLowerCase() === ('/' + f.name.replace(/^\//, '')).toLowerCase() ? ' · <b>envoyé</b>' : '') + ' <span class="cnc-m">' + Math.max(1, Math.round(f.size / 1024)) + ' ko</span></span><button class="cnc-btn sm" data-c="sdRun" data-v="' + esc(f.name) + '">Lancer</button><button class="cnc-btn sm" data-c="sdDel" data-v="' + esc(f.name) + '" title="Supprimer de la carte">✕</button></div>').join('') + '</div>' : '') + '</div>'; }
 function spPauseTog() { if (!(K.prog && K.st === 'Hold' && !K.spWait)) return; rt('\x9E'); K.spOff = !K.spOff; log('— Broche ' + (K.spOff ? 'arrêtée' : 'rallumée') + ' pendant la pause —', 'm'); ovRender(); ui(); }
 async function onClick(e) {
   const b = e.target.closest('[data-c]'); if (!b || b.disabled) return; const c = b.dataset.c;
@@ -1429,6 +1458,12 @@ async function onClick(e) {
     case 'fromOpen': U.fromOpen = true; U.fromLn = 1; U.fromLi = null; ui(); ovRender(); break;
     case 'linkCut': linkCut(); break;
     case 'spPause': spPauseTog(); break;
+    case 'sdUp': sdUpload(); break;
+    case 'sdLs': sdList().then(F => { if (!F.length) say('Aucun fichier sur la carte SD (ou pas de carte insérée).'); ui(); }); break;
+    case 'sdRun': sdRun(b.dataset.v); break;
+    case 'sdDel': sdDel(b.dataset.v); break;
+    case 'sdPause': rt(K.st === 'Hold' ? '~' : '!'); break;
+    case 'sdStop': stopAll(); break;
     case 'doorGo': doorClose(); rt('~'); break;
     case 'doorStop': doorClose(); stopAll(); break;
     case 'doorX': doorClose(); break;
@@ -1596,5 +1631,5 @@ function cfgHook() {
 
 function init() { build(); cfgHook(); const rv = q('#rv3'); if (rv) { rv.addEventListener('pointerenter', () => over = true); rv.addEventListener('pointerleave', () => over = false); } if (ctl) { ctl.addEventListener('pointerenter', () => over = true); ctl.addEventListener('pointerleave', () => over = false); } requestAnimationFrame(gpLoop); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-window.COPO_CNC = { K, CF, U, connect, progInfo, checks, LOG, driversOpen, progDone, extLoad, extClose, ext: () => EXT, progStart, stopAll, jogStart, jogStop, progFrom, resumePlan, cmd, wpos }; // pour les tests
+window.COPO_CNC = { K, CF, U, connect, progInfo, checks, LOG, driversOpen, progDone, extLoad, extClose, ext: () => EXT, progStart, stopAll, jogStart, jogStop, sdUpload, sdList, sdRun, progFrom, resumePlan, cmd, wpos }; // pour les tests
 })();
