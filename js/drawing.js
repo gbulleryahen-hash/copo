@@ -30,7 +30,7 @@ const HINTS = {
   trim: 'Cliquez sur la portion à supprimer entre deux intersections (traits superposés : l’un puis l’autre) ; glissez pour en supprimer plusieurs ; Maj+clic : supprimer un contour fermé qui ne croise rien',
   cut: 'Cliquez sur un vecteur pour le couper à cet endroit',
   extend: ['Cliquez le trait ouvert à prolonger, puis un croisement (rond) sur son prolongement en pointillés', 'Approchez la souris d’une extrémité pour voir son prolongement et ses croisements ; le trait est prolongé jusqu’au croisement cliqué. Échap : choisir un autre trait.'],
-  tabedit: ['Clic sur le parcours : ajouter un pont · clic sur un pont : le retirer · glisser : le déplacer', 'Un pont glissé reste sur le parcours. Échap ou « Terminer » pour finir.'],
+  tabedit: ['Clic sur le parcours : ajouter un pont · clic sur un pont : le retirer · glisser un pont : le déplacer · glisser ailleurs : ligne de ponts', 'La ligne pose un pont partout où elle croise le parcours (aperçu pendant le tracé, Maj : angle par 15°, Échap : annuler). Un pont glissé reste sur le parcours. Échap ou « Terminer » pour finir.'],
   measure: ['Survolez un vecteur pour l’inspecter · clic : le garder · glisser : mesurer entre deux points', 'Le point vert marque le début du segment, le rouge sa fin. Les points s’accrochent aux nœuds, milieux et centres. « Transformer en cote » garde la mesure dans le dessin.'], dim: ['Choisissez le type de cote, puis cliquez dans la vue 2D', 'Un point accroché à un nœud, un milieu ou un centre (point plein) suit le vecteur quand il bouge ; une cote de rayon suit son arc. Avec l’outil Sélection, glissez une cote pour la déplacer ; Suppr l’efface.'],
 };
 const TNAME = { extend: 'Étendre les vecteurs', dogbone: 'Dégagement', select: 'Sélection', nodes: 'Nœuds', pan: 'Vue', rect: 'Rectangle', ellipse: 'Ellipse', circle: 'Cercle', polygon: 'Polygone', slot: 'Trou oblong', poly: 'Plume', arc: 'Arc', text: 'Texte', chamfer: 'Chanfrein', fillet: 'Congé', trim: 'Ajuster', cut: 'Couper', tabedit: 'Ponts', measure: 'Mesure', dim: 'Cote' };
@@ -94,7 +94,7 @@ document.addEventListener('change', e => { const k = e.target.dataset && e.targe
 function arrVis() { $$('[data-arr]').forEach(el => el.hidden = el.dataset.arr !== S.ui.arrMode); $$('[data-arrfit]').forEach(el => el.hidden = !!S.ui.arrPFit); const pt = S.ui.arrSp === 'pitch', a = $('#arrGxL'), b = $('#arrGyL'); if (a) a.textContent = tr(pt ? 'Pas X (mm)' : 'Écart X (mm)'); if (b) b.textContent = tr(pt ? 'Pas Y (mm)' : 'Écart Y (mm)'); }
 
 // ---------- accrochage ----------
-let snapMark = null; let arrCPick = false; /* 1.717 (issue 119) : clic attendu dans la vue 2D pour le centre de la copie circulaire */
+let snapMark = null; let arrCPick = false, jtPick = 0; /* 1.718 (issue 72) : choix d'un bord pour les entures */ /* 1.717 (issue 119) : clic attendu dans la vue 2D pour le centre de la copie circulaire */
 // traits superposés : portions de segments colinéaires qui se recouvrent entre deux vecteurs différents (doublons, copies sur place, imports DXF)
 let ovV = -1, ovC = null, ovG = null;
 function overlaps() {

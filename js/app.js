@@ -222,8 +222,15 @@ function render() {
   measDraw(C);
   if (hoverCorner) { ctx.strokeStyle = C.danger; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx(hoverCorner.p[0]), sy(hoverCorner.p[1]), 8, 0, 7); ctx.stroke(); }
   if (hoverEdge) { ctx.strokeStyle = C.danger; ctx.lineWidth = 3; ctx.globalAlpha = 0.6; pathOf(hoverEdge, false); ctx.stroke(); ctx.globalAlpha = 1; }
+  if (typeof jtPreview === 'function' && document.getElementById('joint') && !document.getElementById('joint').hidden) { ctx.save(); /* 1.718 : bords choisis, survol et aperçu de l'enture */
+    const edge = (E, col, w) => { const s = E && shapeById(E.sid); if (!s) return; const N = s.nodes, a = N[E.k], b = N[(E.k + 1) % N.length]; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(b.x), sy(b.y)); ctx.stroke(); };
+    if (jtPick && JT.hov) edge(JT.hov, C.hi, 5); edge(JT.a, '#2fa84f', 4); edge(JT.b, '#d9822b', 4);
+    const pv = jtPreview(); if (pv) { ctx.setLineDash([5, 3]); ctx.lineWidth = 1.6; for (const [sh, col] of [[pv.a, '#2fa84f'], [pv.b, '#d9822b']]) { ctx.strokeStyle = col; ctx.beginPath(); sh.pts.forEach((q, i) => i ? ctx.lineTo(sx(q[0]), sy(q[1])) : ctx.moveTo(sx(q[0]), sy(q[1]))); ctx.closePath(); ctx.stroke(); } }
+    ctx.restore(); }
   drawSnapMark(C);
-  if (S.ui.tool === 'tabedit') { const tp = tabTpCur(); if (tp && tp.loops) { ctx.save(); ctx.strokeStyle = C.acc; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); for (const l of tp.loops) { pathOf(l, true); ctx.stroke(); } ctx.setLineDash([]); for (const t of tp.tabs || []) { ctx.beginPath(); ctx.arc(sx(t.x), sy(t.y), 7, 0, 7); ctx.fillStyle = C.white; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); } ctx.restore(); } }
+  if (S.ui.tool === 'tabedit') { const tp = tabTpCur(); if (tp && tp.loops) { ctx.save(); ctx.strokeStyle = C.acc; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); for (const l of tp.loops) { pathOf(l, true); ctx.stroke(); } ctx.setLineDash([]); for (const t of tp.tabs || []) { ctx.beginPath(); ctx.arc(sx(t.x), sy(t.y), 7, 0, 7); ctx.fillStyle = C.white; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); }
+    if (drag && drag.mode === 'tabline' && drag.tp === tp && hyp(drag.start, drag.cur) * S.view.s >= 5) { ctx.strokeStyle = C.hi; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(sx(drag.start[0]), sy(drag.start[1])); ctx.lineTo(sx(drag.cur[0]), sy(drag.cur[1])); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = C.hi; for (const q of drag.pts) { ctx.beginPath(); ctx.arc(sx(q[0]), sy(q[1]), 6, 0, 7); ctx.fill(); } ctx.font = '600 11px ' + tok('--f-ui'); ctx.fillText(trf('{n} pont(s)', { n: drag.pts.length }), sx(drag.cur[0]) + 10, sy(drag.cur[1]) - 8); } /* 1.718 : aperçu de la ligne de ponts */
+    ctx.restore(); } }
   drawRulers(C);
   placeCtx(); placeRelBar();
 }
@@ -841,7 +848,7 @@ function previewShape(D) {
 
 // ---------- historique ----------
 let hist = [], hi = -1;
-const snapObj = () => ({ meta: S.meta || {}, stock: S.stock, shapes: S.shapes.map(({ pts, map, ...r }) => r), tps: S.tps.map(tpDef), tools: S.tools, layers: S.layers, layerActive: S.layerActive, guides: S.guides, dims: S.dims, dimsOff: !!S.dimsOff, images: S.images, relief: S.relief, probe: S.probe && S.probe.grids && S.probe.grids.length ? S.probe : undefined });
+const snapObj = () => ({ meta: S.meta || {}, stock: S.stock, shapes: S.shapes.map(({ pts, map, ...r }) => r), tps: S.tps.map(tpDef), tools: S.tools, layers: S.layers, layerActive: S.layerActive, guides: S.guides, dims: S.dims, dimsOff: !!S.dimsOff, images: S.images, relief: S.relief, probe: S.probe && S.probe.grids && S.probe.grids.length ? S.probe : undefined, joints: S.joints && S.joints.length ? S.joints : undefined });
 const snapState = () => JSON.stringify(snapObj());
 /* historique compact : un état est rangé en morceaux de texte (une forme, un parcours, un bloc...) dont la mise bout à bout redonne exactement le texte complet. Les morceaux inchangés sont partagés avec l'état précédent au lieu d'être recopiés. Si la mise bout à bout ne redonne pas le texte exact, on garde le texte complet (comme avant) */
 function snapParts(v, d, out, pool) {
@@ -884,6 +891,7 @@ function restore(s) {
   S.relief = o.relief && Array.isArray(o.relief.items) ? { show: true, res: 0.3, ...o.relief, items: o.relief.items.map(i => ({ ...i })) } : { items: [], show: true, res: 0.3 };
   for (const it of S.relief.items) { if (it.top === undefined) it.top = 0; if (it.kind === 'image' && it.src && it.linked !== false) { const im = S.images.find(x => x.id === it.src); if (im) { it.x = im.x; it.y = im.y; it.w = im.w; it.h = im.h; it.rot = im.rot || 0; it.fx = !!im.fx; it.fy = !!im.fy; S.images = S.images.filter(x => x !== im); } it.linked = false; delete it.src; } } if (S.relSel && !S.relief.items.some(i => i.id === S.relSel)) S.relSel = null; relDirty = true; if (typeof relPanel === 'function') relPanel();
   S.probe = o.probe && Array.isArray(o.probe.grids) ? { grids: o.probe.grids.map(g => ({ ...g })) } : { grids: [] }; /* palpages d'une surface */
+  S.joints = Array.isArray(o.joints) ? o.joints.map(j => ({ ...j })) : []; /* 1.718 : entures entre deux bords */
   S.guides = o.guides || { x: [], y: [] }; S.dims = o.dims || []; S.dimsOff = !!o.dimsOff; S.images = (o.images || []).map(i => ({ ...i })); if (S.imgSel && !imgById(S.imgSel)) S.imgSel = null; if (typeof renderImgPanel === 'function') renderImgPanel();
   for (const id of [...S.sel]) if (!shapeById(id)) S.sel.delete(id); if (S.ne && !shapeById(S.ne.sid)) S.ne = null;
   if (typeof libLinkProject === 'function') libLinkProject(); syncStock(); recomputeAll(); renderTools(); renderSel(); renderLayers(); renderGuides(); autosave();

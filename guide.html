@@ -155,7 +155,7 @@ footer p{max-width:none}
       <li><a href="#fr-parcours">Parcours d'outils</a></li>
       <li><a href="#fr-texte">Texte et V-carving</a></li>
       <li><a href="#fr-lutherie">Lutherie</a></li>
-      <li><a href="#fr-boite">Boîte à entures</a></li>
+      <li><a href="#fr-boite">Boîte à entures</a></li><li><a href="#fr-entures">Entures entre deux bords</a></li>
       <li><a href="#fr-graduations">Graduations rotatives</a></li>
       <li><a href="#fr-circuit">Circuit imprimé (Gerber)</a></li>
       <li><a href="#fr-imbrication">Imbrication</a></li>
@@ -176,7 +176,7 @@ footer p{max-width:none}
       <span class="eyebrow">FAO 2D pour CNC · dans le navigateur</span>
       <h1>COPO</h1>
       <p class="lede">COPO dessine vos pièces en vectoriel, calcule les parcours d'outils (profil, poche, V-carving, perçage) et écrit le G-code pour votre machine. Tout se passe dans le navigateur, sans installation et sans compte.</p>
-      <ul class="meta"><li>Version 1.717</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.718</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Ouvrir l'application</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>Dépôt GitHub (code, téléchargement)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -478,7 +478,7 @@ X74.36 A14.181</pre>
     <p>La bulle ⓘ à côté de <span class="ui">Entrée de l'outil</span> résume les repères : diamètre d'hélice de 1,5 à 2 × Ø dans le bois (1,2 à 1,8 × Ø dans le métal), angle de rampe de 5 à 15° dans le bois tendre et le MDF, 3 à 8° dans le bois dur, 3 à 5° dans le contreplaqué et l'aluminium, 1 à 3° dans l'acier ; avance en rampe à 50 à 70 % de l'avance de coupe. Longueur de rampe = profondeur ÷ tan(angle) : 5 mm à 10° donnent environ 28 mm. Sous 1,2 × Ø, l'hélice travaille presque en plongée ; au-delà de 2 × Ø, une fraise qui ne coupe pas au centre laisse un téton. Les valeurs du fabricant priment, et une fraise qui ne coupe pas au centre ne doit jamais plonger droit.</p>
     <p>Rampes et hélices descendent à 60 % de l’avance de coupe. Dans les vues 2D et 3D, ces descentes sont tracées en orange par-dessus le parcours, pour voir où l’outil entre dans la matière.</p>
     <h3>Ponts d'attache</h3>
-    <p>Les ponts maintiennent une pièce détourée jusqu'à la fin. Réglez leur nombre par contour, leur longueur et leur épaisseur, plats ou triangulaires (plus faciles à casser). <span class="ui">Placer à la main dans la vue 2D…</span> permet d'ajouter un pont d'un clic sur le parcours, de le glisser ou de le retirer.</p>
+    <p>Les ponts maintiennent une pièce détourée jusqu'à la fin. Réglez leur nombre par contour, leur longueur et leur épaisseur, plats ou triangulaires (plus faciles à casser). <span class="ui">Placer à la main dans la vue 2D…</span> permet d'ajouter un pont d'un clic sur le parcours, de le glisser ou de le retirer. Pour une planche pleine de pièces, <strong>glissez</strong> dans la vue au lieu de cliquer : une <strong>ligne de ponts</strong> pose un pont partout où elle croise le parcours, avec un aperçu pendant le tracé (<kbd>Maj</kbd> : angle par 15°, <kbd>Échap</kbd> : annuler) ; deux pièces voisines reçoivent des ponts alignés.</p>
 
     <h2 id="fr-texte">Texte et V-carving</h2>
     <div class="duo">
@@ -528,6 +528,10 @@ X74.36 A14.181</pre>
     <h2 id="fr-boite">Boîte à entures</h2>
     <p>Le menu <span class="ui">Extensions › Boîte à entures…</span> ouvre ce module, qui dessine une boîte assemblée par tenons droits, à la façon du « Box Creator » de Vectric. Réglez les <strong>dimensions extérieures</strong> (largeur X, profondeur Y, hauteur Z), l'<strong>épaisseur du matériau</strong> (celle du brut par défaut), la <strong>largeur des tenons</strong> (leur nombre, toujours impair, s'en déduit), le <strong>jeu d'assemblage</strong> (0,1 à 0,2 mm dans le bois), la <strong>fraise de découpe</strong>, l'<strong>assemblage du dessus</strong> (<em>à entures</em> pour une boîte fermée, par défaut, ou <em>posé à plat</em> pour un couvercle amovible) et les <strong>faces à usiner</strong> (Dessus, Fond de boîte, Côtés, Bouts). Les tenons sont répartis à égalité entre les coins : la zone de coin, de l'épaisseur du matériau, n'existe que là où un autre panneau s'assemble, si bien qu'une boîte ouverte garde le même pas jusqu'en haut. Les tenons peuvent être plus étroits que l'épaisseur ; COPO prévient si les creux deviennent plus étroits que la fraise. L'option <em>Dégagements dogbone</em> ajoute au fond de chaque creux un arc du diamètre de la fraise, pour que les tenons à angles vifs entrent.</p>
     <p>L'aperçu montre les panneaux posés à plat. <span class="ui">Créer la boîte</span> les place sur le brut, espacés pour la fraise : usinez-les en profil extérieur, avec des ponts d'attache. Les volumes des panneaux s'emboîtent exactement : aucun recouvrement ni manque aux coins.</p>
+
+    <h2 id="fr-entures">Entures entre deux bords</h2>
+    <p>Le menu <span class="ui">Extensions › Entures entre deux bords…</span> assemble deux pièces quelconques, dessinées à plat, par des entures droites. Cliquez <span class="ui">1. Choisir le bord 1</span> puis un bord droit d’une pièce fermée, et <span class="ui">2. Choisir le bord 2</span> puis le bord de l’autre pièce qui vient contre lui. Sur la longueur commune, le bord est découpé en un nombre impair de tronçons : la pièce 1 garde les doigts des deux bouts, la pièce 2 les creux correspondants, chacun <strong>aussi profond que l’épaisseur du matériau</strong>, pour que l’angle affleure. L’aperçu en pointillés (vert pour la pièce 1, orange pour la pièce 2) se met à jour à chaque réglage : largeur des doigts, marge ajoutée aux deux bouts, <strong>jeu</strong> qui élargit chaque creux, dégagement <strong>dogbone</strong> ou <strong>T-bone</strong> au fond des creux, au rayon de la fraise choisie.</p>
+    <p>Laissez l’épaisseur vide pour suivre celle du brut : si vous la changez dans l’onglet Projet, <strong>toutes les entures se recalculent</strong>. Chaque enture garde la forme d’origine des deux pièces : <span class="ui">Retirer</span> la leur rend (si la pièce n’a pas été modifiée depuis). Usinez ensuite les pièces en profil extérieur, avec des ponts.</p>
 
     <h2 id="fr-graduations">Graduations rotatives</h2>
     <figure><img src="img/fr-25-graduations.webp" alt="Fenêtre Graduations rotatives : 36 divisions, traits moyens tous les 5 et longs tous les 10, aperçu sur la feuille déroulée et traits enroulés en 3D." width="1800" height="1125" loading="lazy"><figcaption>36 divisions sur le tour d’un cylindre Ø 90 mm : un trait moyen tous les 5, un long tous les 10.</figcaption></figure>
@@ -811,7 +815,7 @@ M30</pre>
       <li><a href="#en-toolpaths">Toolpaths</a></li>
       <li><a href="#en-text">Text and V-carving</a></li>
       <li><a href="#en-lutherie">Lutherie</a></li>
-      <li><a href="#en-box">Finger-joint box</a></li>
+      <li><a href="#en-box">Finger-joint box</a></li><li><a href="#en-joints">Finger joint between two edges</a></li>
       <li><a href="#en-graduations">Rotary graduations</a></li>
       <li><a href="#en-circuit">Circuit board (Gerber)</a></li>
       <li><a href="#en-nesting">Nesting</a></li>
@@ -832,7 +836,7 @@ M30</pre>
       <span class="eyebrow">2D CAM for CNC · in the browser</span>
       <h1>COPO</h1>
       <p class="lede">COPO draws your parts as vectors, calculates toolpaths (profile, pocket, V-carving, drilling) and writes the G-code for your machine. Everything runs in the browser, with no installation and no account.</p>
-      <ul class="meta"><li>Version 1.717</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.718</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Open the app</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>GitHub repository (code, download)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -1134,7 +1138,7 @@ X74.36 A14.181</pre>
     <p>The ⓘ bubble next to <span class="ui">Tool entry</span> sums up the guidelines: helix diameter 1.5 to 2 × Ø in wood (1.2 to 1.8 × Ø in metal), ramp angle 5 to 15° in softwood and MDF, 3 to 8° in hardwood, 3 to 5° in plywood and aluminium, 1 to 3° in steel; ramp feed at 50 to 70% of the cutting feed. Ramp length = depth ÷ tan(angle): 5 mm at 10° gives about 28 mm. Under 1.2 × Ø, the helix almost plunges; beyond 2 × Ø, a bit that does not cut at the center leaves a post. The maker's values come first, and a bit that does not cut at the center must never plunge straight down.</p>
     <p>Ramps and helixes go down at 60% of the cutting feed. In the 2D and 3D views, these descents are drawn in orange over the toolpath, to show where the tool enters the material.</p>
     <h3>Tabs</h3>
-    <p>Tabs hold a cut-out part until the end. Set their count per contour, length and thickness, flat or triangular (easier to break). <span class="ui">Place by hand in the 2D view…</span> lets you add a tab with a click on the toolpath, drag it or remove it.</p>
+    <p>Tabs hold a cut-out part until the end. Set their count per contour, length and thickness, flat or triangular (easier to break). <span class="ui">Place by hand in the 2D view…</span> lets you add a tab with a click on the toolpath, drag it or remove it. For a sheet full of parts, <strong>drag</strong> in the view instead of clicking: a <strong>tab line</strong> places a tab wherever it crosses the toolpath, with a preview while drawing (<kbd>Shift</kbd>: 15° steps, <kbd>Esc</kbd>: cancel); two neighbouring parts get aligned tabs.</p>
 
     <h2 id="en-text">Text and V-carving</h2>
     <div class="duo">
@@ -1185,6 +1189,9 @@ X74.36 A14.181</pre>
     <p>The <span class="ui">Extensions › Finger-joint box…</span> menu opens this module, which draws a box assembled with straight finger joints, like Vectric's “Box Creator”. Set the <strong>outer dimensions</strong> (width X, depth Y, height Z), the <strong>material thickness</strong> (the stock's by default), the <strong>finger width</strong> (their number, always odd, follows), the <strong>joint allowance</strong> (0.1 to 0.2 mm in wood), the <strong>cutting tool</strong>, the <strong>top joint</strong> (<em>finger-jointed</em> for a closed box, the default, or <em>laid flat</em> for a removable lid) and the <strong>faces to machine</strong> (Top, Bottom, Sides, Ends). Fingers are spread evenly between the corners: the corner zone, as thick as the material, only exists where another panel joins, so an open box keeps the same pitch up to the top. Fingers may be narrower than the thickness; COPO warns when the slots become narrower than the tool. The <em>Dogbone reliefs</em> option adds an arc the size of the tool at the bottom of each slot so square fingers fit.</p>
     <p>The preview shows the panels laid flat. <span class="ui">Create the box</span> places them on the stock, spaced for the tool: cut them with an outside profile and tabs. The panel volumes fit exactly: no overlap or gap at the corners.</p>
 
+    <h2 id="en-joints">Finger joint between two edges</h2>
+    <p>The <span class="ui">Extensions › Finger joint between two edges…</span> menu joins any two parts, drawn flat, with straight finger joints. Click <span class="ui">1. Pick edge 1</span> then a straight edge of a closed part, and <span class="ui">2. Pick edge 2</span> then the edge of the other part that meets it. Over the common length, the edge is split into an odd number of sections: part 1 keeps the fingers at both ends, part 2 the matching slots, each <strong>as deep as the material thickness</strong>, so the corner finishes flush. The dashed preview (green for part 1, orange for part 2) updates with every setting: finger width, border added at both ends, <strong>allowance</strong> that widens each slot, <strong>dog-bone</strong> or <strong>T-bone</strong> relief at the bottom of the slots, at the radius of the chosen bit.</p>
+    <p>Leave the thickness empty to follow the stock: if you change it in the Project tab, <strong>every joint updates</strong>. Each joint keeps the original shape of both parts: <span class="ui">Remove</span> gives it back (if the part has not been changed since). Then cut the parts with an outside profile, with tabs.</p>
     <h2 id="en-graduations">Rotary graduations</h2>
     <figure><img src="img/en-25-graduations.webp" alt="Rotary graduations window: 36 divisions, medium lines every 5 and long lines every 10, preview on the unrolled sheet and lines wrapped in 3D." width="1800" height="1125" loading="lazy"><figcaption>36 divisions around a Ø 90 mm cylinder: a medium line every 5, a long one every 10.</figcaption></figure>
     <p>In a <strong>rotary</strong> project, <span class="ui">Extensions › Rotary graduations…</span> draws evenly spaced lines around the cylinder: graduations, verniers, flutes, gear teeth. The lines are always <strong>parallel to the cylinder axis</strong> chosen in the Project tab (horizontal when the cylinder lies along X, vertical along Y) and spread around the circumference (π × D).</p>

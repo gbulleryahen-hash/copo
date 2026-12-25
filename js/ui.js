@@ -35,6 +35,7 @@ cv.addEventListener('pointerdown', e => {
   if (e.button === 1 || t === 'pan' || spaceDown) { drag = { mode: 'pan', X, Y, ox: S.view.ox, oy: S.view.oy }; cv.style.cursor = 'grabbing'; return; }
   if (e.button !== 0) return;
   if (X < RB || Y < RB) { if (X < RB && Y < RB) return; const axis = Y < RB ? 'y' : 'x'; S.guides[axis].push(axis === 'x' ? p[0] : p[1]); guideLk(axis); drag = { mode: 'guide', axis, i: S.guides[axis].length - 1 }; draw(); return; }
+  if (t === 'select' && jtPick) { jtPickClick(p); return; }
   if (t === 'select' && arrCPick) { const q = snap(p), o = outXY(q[0], q[1]); S.ui.arrCx = +o[0].toFixed(3); S.ui.arrCy = +o[1].toFixed(3); arrCPick = false; snapMark = null; bindK(); toast(trf('Centre de la copie circulaire : X {x} · Y {y}.', { x: fr(o[0]), y: fr(o[1]) })); draw(); return; } /* 1.717 (issue 119) */
   if (t === 'select') {
     if (relVecPick) { relVecPickClick(p); return; } /* bouton « Sélectionner » d'un outil relief en attente */
@@ -174,6 +175,7 @@ cv.addEventListener('pointermove', e => {
     if (D.mode === 'swEnd') { relSwDragMove(D, p); return; }
     if (D.mode === 'guide') { const q = snap(p); S.guides[D.axis][D.i] = D.axis === 'x' ? q[0] : q[1]; setCoords(q, 'repère'); draw(); return; }
     if (D.mode === 'imove' || D.mode === 'iscale' || D.mode === 'irot' || D.mode === 'iedge') { if (D.mode === 'imove' && !D.moved && D.X0 !== undefined && Math.hypot(X - D.X0, Y - D.Y0) < DRAG_MIN()) return; imgDragMove(D, p, e); return; }
+    if (D.mode === 'tabline') { D.cur = (e.shiftKey ? (() => { const d = sub(p, D.start), an = Math.round(Math.atan2(d[1], d[0]) / (Math.PI / 12)) * Math.PI / 12, l = Math.hypot(d[0], d[1]); return [D.start[0] + l * Math.cos(an), D.start[1] + l * Math.sin(an)]; })() : p); D.pts = hyp(D.start, D.cur) * S.view.s >= 5 ? tabLineHits(D.tp, D.start, D.cur) : []; draw(); return; }
     if (D.mode === 'tabdrag') { const pr = projectOnLoops(D.tp.loops, p); if (pr) { D.tp.p.tabPts[D.idx] = [pr.x, pr.y]; if (D.tp.tabs && D.tp.tabs[D.idx]) D.tp.tabs[D.idx] = { x: pr.x, y: pr.y, a: pr.a }; if (hyp(p, D.start) * S.view.s > 3) D.moved = true; draw(); } return; }
     if (D.mode === 'pivot') { const q = snap(p); PIV = { key: selKey(), p: q }; D.moved = true; const o = outXY(q[0], q[1]); setCoords(q, tr('Pivot') + ' ' + fr(o[0]) + ' / ' + fr(o[1])); rotSync(); draw(); return; }
     if (D.mode === 'srot') { let ang = (Math.atan2(p[1] - D.c[1], p[0] - D.c[0]) - D.a0) * 180 / Math.PI; ang = normDeg(ang); const r0 = D.ra || 0; { const q = rotStep(e); if (q) ang = normDeg(Math.round((r0 + ang) / q) * q - r0); } /* Maj seule : 15° aussi (habitude Mac, Illustrator…) */ // Ctrl : angle absolu par 15° (0, 15, 30…), Ctrl + Maj : par 1°
@@ -239,6 +241,7 @@ cv.addEventListener('pointermove', e => {
   if (t === 'extend') extHover(p);
   if (t === 'select' && !spaceDown) cv.style.cursor = (relSwHandleAt(X, Y) ? 'grab' : '') || xfCursor(X, Y) || imgCursor(X, Y) || 'default';
   cenHint = [];
+  if (t === 'select' && jtPick) { const h = jtHit(p); JT.hov = h; cv.style.cursor = h ? 'pointer' : 'crosshair'; setCoords(p); draw(); return; }
   if (t === 'select' && arrCPick) { const q = snap(p); cv.style.cursor = 'crosshair'; setCoords(q, tr('Centre')); draw(); return; }
   if (t === 'select' && !spaceDown && S.sel.size && !relVecPick && !relSwPick) { /* 1.717 (issue 120) : survol d'un nœud, milieu ou centre de la sélection : repère d'accroche (c'est ce point qui s'accrochera au déplacement) */
     const a = moveAnchor(p); if (a) { const C = getSnapCache(); let k = 'end'; for (const c of C.pts) if (c.ids.some(id => S.sel.has(id)) && hyp(c.p, a) < 1e-6) { k = c.k === 'int' ? 'end' : c.k; break; } if (!snapMark || hyp(snapMark.p, a) > 1e-9 || snapMark.k !== k) { snapMark = { p: a.slice(), k }; draw(); } cv.style.cursor = 'move'; setCoords(a); return; } }
@@ -256,6 +259,7 @@ function endPointer(e) {
   else if (D.mode === 'pivot') { rotSync(); draw(); }
   else if (D.mode === 'srot') { cv.style.cursor = ROT_CUR; if (D.moved) { for (const [s, , r0] of D.orig) s.rot = normDeg(r0 + D.ang); commit(); renderSel(); } }
   else if (D.mode === 'sscale') { if (D.moved) { commit(); renderSel(); } }
+  else if (D.mode === 'tabline') tabLineEnd(D);
   else if (D.mode === 'tabdrag') { if (!D.moved) D.tp.p.tabPts.splice(D.idx, 1); tabChanged(D.tp); }
   else if (D.mode === 'imove' || D.mode === 'iscale' || D.mode === 'irot' || D.mode === 'iedge') { if (D.rel) { relDragEnd(); if (D.moved) { relGenFollowEnd(D, D.im); relBump(); relDirty = true; commit(false); draw(); } else { if (D.toggleXf) { RXF = !RXF; draw(); } relBarShow('cw', X, Y); } relPanel(); } else { if (D.moved) commit(false); else if (D.toggleXf) { IXF = !IXF; draw(); } renderImgPanel(); } }
   else if (D.mode === 'node' || D.mode === 'handle' || D.mode === 'arcctl') { if (D.moved) commit(); }
@@ -490,10 +494,16 @@ function tabDown(p) {
   if (tp.p.tabMode !== 'manual') { tp.p.tabMode = 'manual'; tp.p.tabPts = (tp.tabs || []).map(t => [t.x, t.y]); }
   const rHit = Math.max(9 / S.view.s, ((+tp.p.tabL || 0) + 2) / 2), idx = tp.p.tabPts.findIndex(q => hyp(q, p) < rHit);
   if (idx >= 0) { drag = { mode: 'tabdrag', tp, idx, moved: false, start: p }; return; }
-  const pr = projectOnLoops(tp.loops, p);
-  if (pr && pr.d * S.view.s < 14) { tp.p.tabPts.push([pr.x, pr.y]); tabChanged(tp); }
-  else toast('Cliquez sur le parcours pour y ajouter un pont.');
+  drag = { mode: 'tabline', tp, start: p, cur: p, pts: [] }; /* 1.718 (issue 70) : un clic ajoute un pont ; un glisser trace une ligne de ponts (aperçu, Échap pour annuler) */
 }
+/* points où le segment a-b croise les contours usinés ; deux croisements trop proches sur un même contour (moins d'une longueur de pont) n'en font qu'un */
+function tabLineHits(tp, a, b) { const out = [], L = +tp.p.tabL || 6;
+  for (const l of tp.loops || []) { const n = l.length; for (let i = 0; i < n; i++) { const p0 = l[i], p1 = l[(i + 1) % n]; if (hyp(p0, p1) < 1e-9) continue; const r = [b[0] - a[0], b[1] - a[1]], q = [p1[0] - p0[0], p1[1] - p0[1]], den = r[0] * q[1] - r[1] * q[0]; if (Math.abs(den) < 1e-12) continue;
+      const w = [p0[0] - a[0], p0[1] - a[1]], t = (w[0] * q[1] - w[1] * q[0]) / den, u = (w[0] * r[1] - w[1] * r[0]) / den; if (t < 0 || t > 1 || u < 0 || u > 1) continue; const x = [a[0] + r[0] * t, a[1] + r[1] * t]; if (!out.some(o => o.l === l && hyp(o.p, x) < L)) out.push({ p: x, t, l }); } }
+  return out.sort((m, k) => m.t - k.t).map(o => o.p); }
+function tabLineEnd(D) { const tp = D.tp; if (tp.p.tabMode !== 'manual' || !Array.isArray(tp.p.tabPts)) { tp.p.tabMode = 'manual'; tp.p.tabPts = (tp.tabs || []).map(t => [t.x, t.y]); } if (hyp(D.start, D.cur) * S.view.s < 5) { const pr = projectOnLoops(tp.loops, D.start); if (pr && pr.d * S.view.s < 14) { tp.p.tabPts.push([pr.x, pr.y]); tabChanged(tp); } else toast(tr('Cliquez sur le parcours pour y ajouter un pont, ou glissez pour tracer une ligne de ponts.')); return; }
+  const L = +tp.p.tabL || 6, add = tabLineHits(tp, D.start, D.cur).filter(x => !tp.p.tabPts.some(q => hyp(q, x) < L)); if (!add.length) { toast(tr('La ligne ne croise aucun contour du parcours.')); draw(); return; }
+  tp.p.tabPts.push(...add); tabChanged(tp); toast(trf('{n} pont(s) posé(s) le long de la ligne.', { n: add.length })); }
 function tabChanged(tp) {
   tp.p.tabs = true;
   if (S.editTp === tp.id && S.form) { S.form.tabs = true; S.form.tabMode = tp.p.tabMode; S.form.tabPts = clone(tp.p.tabPts || []); }
@@ -691,10 +701,12 @@ window.addEventListener('keydown', e => {
   if (k === ' ' && S.ui.tool === 'poly' && pen.length && !e.repeat) { e.preventDefault(); while (pen.length > 1 && Math.hypot(pen[pen.length - 1].x - pen[pen.length - 2].x, pen[pen.length - 1].y - pen[pen.length - 2].y) < 1e-6) pen.pop(); finishPen(false); ciClear(); toast(tr('Ligne terminée : cliquez pour en commencer une nouvelle.')); return; }
   if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
   if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (S.imgSel && !S.sel.size) { imgAct('imgDel'); return; } if (S.relSel && !S.sel.size && (document.activeElement === document.body || document.activeElement === cv || (document.activeElement && document.activeElement.id === 'rvc'))) { imgAct('relDel'); return; } if (S.ui.tool === 'nodes' && S.ne && (neSel().length || (S.ne.seg !== null && S.ne.seg !== undefined))) act('neDel'); else if (S.selDim) { S.dims = S.dims.filter(d => d.id !== S.selDim); S.selDim = null; commit(false); draw(); } else act('del'); return; }
+  if (k === 'Escape' && jtPick) { jtPick = 0; JT.hov = null; draw(); return; }
   if (k === 'Escape' && arrCPick) { arrCPick = false; snapMark = null; draw(); return; }
   if (k === 'Escape' && relVecPick) { relVecPick = null; relPanel(true); return; }
   if (k === 'Escape' && relSwPick) { relSwPick = null; relPanel(true); draw(); return; }
   if (k === 'Escape' && relClipPick) { act('relClipNo'); return; }
+  if (k === 'Escape' && S.ui.tool === 'tabedit' && drag && drag.mode === 'tabline') { drag = null; draw(); return; }
   if (k === 'Escape' && S.ui.tool === 'tabedit') { setTool('select'); return; }
   if (k === 'Escape' && S.ui.tool === 'extend' && extSt) { extSt = null; extHov = null; draw(); return; }
   if (k === 'Escape' && S.ui.dsec && S.ui.tool === 'select' && !S.sel.size) { S.ui.dsec = null; dRefresh(); return; }
@@ -729,7 +741,7 @@ function originChanged() { syncStock(); commit(false); renderSel(); renderGuides
 $$('#stOrigin button').forEach(b => b.onclick = () => { S.stock.originXY = b.dataset.o; originChanged(); });
 $('#stOX').addEventListener('change', e => { S.stock.offX = +e.target.value || 0; originChanged(); });
 $('#stOY').addEventListener('change', e => { S.stock.offY = +e.target.value || 0; originChanged(); });
-[['#stW', 'w'], ['#stH', 'h'], ['#stT', 't']].forEach(([id, k]) => $(id).addEventListener('change', e => { const v = +e.target.value; if (v > 0) { S.stock[k] = v; originChanged(); } }));
+[['#stW', 'w'], ['#stH', 'h'], ['#stT', 't']].forEach(([id, k]) => $(id).addEventListener('change', e => { const v = +e.target.value; if (v > 0) { S.stock[k] = v; originChanged(); if (k === 't' && typeof jtStock === 'function') jtStock(); } }));
 $('#stOZ').onchange = e => { S.stock.originZ = e.target.value; illRefresh(); commit(false); gcDirty = true; };
 function renderSel() {
   const ss = selShapes(), ids = ['#selX', '#selY', '#selW', '#selH']; $('#selCount').textContent = ss.length + (ss.length && units(ss).length !== ss.length ? ' · ' + units(ss).length + ' obj.' : '');
@@ -1309,6 +1321,12 @@ function act(a, btn) {
     case 'instClose': $('#instDlg').hidden = true; return;
     case 'fbOpen': fbOpen(); return;
     case 'boxOpen': boxOpen(); return;
+    case 'jtOpen': jtOpen(); return;
+    case 'jtClose': jtPick = 0; fwClose('joint'); draw(); return;
+    case 'jtPick1': jtPickStart(1); return;
+    case 'jtPick2': jtPickStart(2); return;
+    case 'jtMake': jtMake(); return;
+    case 'jtDel': jtDel(+btn.dataset.i); return;
     case 'boxClose': fwClose('box'); return;
     case 'boxReset': { const o = BOX_DEF(); o.t = S.stock.t; boxFill(o); boxDraw(); return; }
     case 'boxMake': boxMake(); return;

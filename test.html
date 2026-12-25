@@ -19,9 +19,9 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/tokens.css?v=1.717">
-<link rel="stylesheet" href="css/machine.css?v=1.717">
-<link rel="stylesheet" href="css/copo.css?v=1.717">
+<link rel="stylesheet" href="css/tokens.css?v=1.718">
+<link rel="stylesheet" href="css/machine.css?v=1.718">
+<link rel="stylesheet" href="css/copo.css?v=1.718">
 <script>/* Compteur de visites GoatCounter (sans cookie), seulement sur copo-cnc.fr */
 if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('script'); gcs.async = true; gcs.src = 'https://gc.zgo.at/count.js'; gcs.setAttribute('data-goatcounter', 'https://copo-cnc.goatcounter.com/count'); document.head.appendChild(gcs); }</script>
 <style>.testbadge{margin-left:8px;padding:2px 7px;border-radius:5px;background:#d9480f;color:#fff;font:700 11px/1.4 inherit;letter-spacing:.06em;align-self:center}</style>
@@ -61,7 +61,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
         <button data-act="tabParcours">Nouveau parcours sur la sélection</button><button data-act="libOpen">Bibliothèque d’outils…</button><button data-act="tabGcode">Voir le G-code</button><button data-act="v3d">Aperçu 3D de l’usinage</button><hr><button data-act="sheet">Fiche de gamme…</button>
       </div></div>
       <div class="menu"><button class="mtop" id="mExt" aria-expanded="false">Extensions</button><div class="mdrop" hidden>
-        <button data-act="fbOpen">Touche de guitare…</button><button data-act="ilOpen">Incrustation en V (inlay)…</button><button data-act="ipOpen">Incrustation en poche (inlay)…</button><button data-act="boxOpen">Boîte à entures…</button><button data-act="grOpen">Graduations rotatives…</button><button data-act="sfOpen">Surfaçage…</button><button data-act="pcbOpen">Circuit imprimé (Gerber)…</button>
+        <button data-act="fbOpen">Touche de guitare…</button><button data-act="ilOpen">Incrustation en V (inlay)…</button><button data-act="ipOpen">Incrustation en poche (inlay)…</button><button data-act="boxOpen">Boîte à entures…</button><button data-act="jtOpen">Entures entre deux bords…</button><button data-act="grOpen">Graduations rotatives…</button><button data-act="sfOpen">Surfaçage…</button><button data-act="pcbOpen">Circuit imprimé (Gerber)…</button>
       </div></div>
       <div class="menu"><button class="mtop" aria-expanded="false">Aide</button><div class="mdrop" hidden>
         <a class="mlink" id="guideLink" href="guide.html#fr" target="_blank" rel="noopener">Mode d'emploi</a>
@@ -852,7 +852,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.717</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.718</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1175,6 +1175,25 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
     <div class="row"><button data-act="boxReset">Valeurs par défaut</button><button data-act="boxMake" class="primary">Créer la boîte</button></div>
   </div>
 </div>
+<div class="fwin" id="joint" hidden role="dialog" aria-labelledby="jtTt">
+  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><span class="fwin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v3H8v3h3v3H8v3h3v3H3z"/><path d="M21 5h-7v3h3v3h-3v3h3v3h-3v3h7z"/></svg></span><b id="jtTt">Entures entre deux bords</b><button class="iconbtn fwin-x" data-act="jtClose" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fwin-body fb-card">
+    <p class="hint">Cliquez un bord droit d’une pièce, puis le bord de l’autre pièce qui vient contre lui : doigts sur l’une, creux sur l’autre, aussi profonds que l’épaisseur du matériau (affleurant).</p>
+    <div class="row"><button type="button" data-act="jtPick1">1. Choisir le bord 1</button><button type="button" data-act="jtPick2">2. Choisir le bord 2</button></div>
+    <div class="g2">
+      <label title="Vide : l’épaisseur du brut ; les entures se mettent alors à jour quand elle change">Épaisseur du matériau (mm)<input data-u="len" type="number" id="jtT" step="0.5" min="0.1"></label>
+      <label>Largeur des doigts (mm)<input data-u="len" type="number" id="jtJ" step="1" min="1"></label>
+      <label title="Ajoutée au premier et au dernier doigt, aux deux bouts du bord">Marge à chaque bout (mm)<input data-u="len" type="number" id="jtM" step="1" min="0"></label>
+      <label title="Élargit chaque creux pour que les pièces s’emboîtent sans forcer (0,1 à 0,2 mm pour le bois)">Jeu d’assemblage (mm)<input data-u="len" type="number" id="jtG" step="0.05" min="0"></label>
+      <label>Dégagement au fond des creux<select id="jtDog"><option value="dogbone">Dogbone (en diagonale)</option><option value="tbone">T-bone (le long du bord)</option><option value="none">Aucun</option></select></label>
+      <label title="Le dégagement a le rayon de cette fraise">Fraise de découpe<select id="jtTool"></select></label>
+    </div>
+    <label class="chk" title="Si les deux bords n’ont pas la même longueur : compter le motif depuis l’autre bout du bord 2"><input type="checkbox" id="jtInv"> Bord 2 compté depuis l’autre bout</label>
+    <p class="hint mono" id="jtInfo"></p>
+    <div class="row"><button data-act="jtMake" id="jtMake" class="primary">Créer l’enture</button></div>
+    <div id="jtList"></div>
+  </div>
+</div>
 <div class="fwin fwin-wide" id="grad" hidden role="dialog" aria-labelledby="grT">
   <div class="fwin-head"><span class="grip" aria-hidden="true"></span><span class="fwin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="6" cy="12" rx="3" ry="8"/><path d="M6 4h12M6 20h12"/><path d="M18 4a3 8 0 0 1 0 16"/><path d="M9 7.5h4M9.5 12h7M9 16.5h4"/></svg></span><b id="grT">Graduations rotatives</b><button class="iconbtn fwin-x" data-act="grClose" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="fwin-body fb-card">
@@ -1362,30 +1381,30 @@ if (!window.d3) document.write('<script src="https://cdn.jsdelivr.net/npm/d3-del
 window.COPO_LANGS = [
   { k: 'fr', name: 'Français', short: 'FR', ok: 'Interface en français.' },
   { k: 'en', name: 'English', short: 'EN', ok: 'Interface in English.' },
-  { k: 'de', name: 'Deutsch', short: 'DE', ok: 'Oberfläche auf Deutsch.', file: 'lang/de.js?v=1.717', html: 'de', plur: false },
-  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.717', html: 'zh-CN', plur: false },
+  { k: 'de', name: 'Deutsch', short: 'DE', ok: 'Oberfläche auf Deutsch.', file: 'lang/de.js?v=1.718', html: 'de', plur: false },
+  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.718', html: 'zh-CN', plur: false },
 ];
 window.LDICT = {}; window.COPO_LANG = (k, d) => { LDICT[k] = d; };
 (() => { let v = null; try { v = localStorage.getItem('copo.lang'); } catch (e) { } const nav = (navigator.language || '').toLowerCase();
   const L = COPO_LANGS.find(l => l.k === v) || COPO_LANGS.find(l => nav.startsWith(l.k)); if (L && L.file) document.write('<script src="' + L.file + '"><\/script>'); })();
 </script>
 <script>window.COPO_TEST = true;</script>
-<script src="lang/en.js?v=1.717"></script>
-<script src="js/core.js?v=1.717"></script>
-<script src="js/geometry.js?v=1.717"></script>
-<script src="js/toolpaths.js?v=1.717"></script>
-<script src="js/gcode.js?v=1.717"></script>
-<script src="js/shapes.js?v=1.717"></script>
-<script src="js/app.js?v=1.717"></script>
-<script src="js/drawing.js?v=1.717"></script>
-<script src="js/pcb.js?v=1.717"></script>
-<script src="js/ui.js?v=1.717"></script>
-<script src="js/gadgets.js?v=1.717"></script>
-<script src="js/panels.js?v=1.717"></script>
-<script src="js/simulation.js?v=1.717"></script>
-<script src="js/relief.js?v=1.717"></script>
-<script src="js/startup.js?v=1.717"></script>
-<script src="js/machine.js?v=1.717"></script>
+<script src="lang/en.js?v=1.718"></script>
+<script src="js/core.js?v=1.718"></script>
+<script src="js/geometry.js?v=1.718"></script>
+<script src="js/toolpaths.js?v=1.718"></script>
+<script src="js/gcode.js?v=1.718"></script>
+<script src="js/shapes.js?v=1.718"></script>
+<script src="js/app.js?v=1.718"></script>
+<script src="js/drawing.js?v=1.718"></script>
+<script src="js/pcb.js?v=1.718"></script>
+<script src="js/ui.js?v=1.718"></script>
+<script src="js/gadgets.js?v=1.718"></script>
+<script src="js/panels.js?v=1.718"></script>
+<script src="js/simulation.js?v=1.718"></script>
+<script src="js/relief.js?v=1.718"></script>
+<script src="js/startup.js?v=1.718"></script>
+<script src="js/machine.js?v=1.718"></script>
 
 </body>
 </html>
