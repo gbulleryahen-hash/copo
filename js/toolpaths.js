@@ -842,7 +842,7 @@ function buildMoulding(p, tool, shapes, M) {
   const open = shapes.filter(s => !s.closed && s.pts && s.pts.length > 1); if (!open.length) throw new Error(tr('Moulure : sélectionnez le ou les rails puis, en dernier, le profil (une ligne ouverte).'));
   const prof = open[open.length - 1], rails = shapes.filter(s => s !== prof && s.pts && s.pts.length > 1); if (!rails.length) throw new Error(tr('Moulure : il manque le rail (vecteur que suit la moulure). Sélectionnez le rail, puis le profil en dernier.'));
   const fin = p.mlOp !== 'rough', D = +tool.dia, R0 = Math.max(0.05, D / 2), g = { h: toolProfH(tool) }, warns = [], side = p.mlSide === 'left' ? 'left' : 'right', sharp = !!p.mlSharp;
-  const allow = fin ? 0 : Math.max(0, +p.mlAllow || 0), stepPct = +p.mlStep || (fin ? 10 : 40), step = Math.max(0.02, D * stepPct / 100), zOff = +p.mlZ || 0;
+  const allow = fin ? 0 : Math.max(0, +p.mlAllow || 0), stepPct = +p.mlStep || (fin ? 10 : 40), step = Math.max(0.02, stepBase(tool) * stepPct / 100), zOff = +p.mlZ || 0;
   const off = p.mlOff === '' || p.mlOff == null ? R0 * 1.1 : Math.max(0, +p.mlOff || 0);
   /* section : d = distance au rail (depuis le début du profil), z = hauteur (haut du profil à 0 + décalage) */
   const P0 = prof.pts[0], PE = prof.pts[prof.pts.length - 1], sx = PE[0] >= P0[0] ? 1 : -1; let ymax = -Infinity; for (const q of prof.pts) if (q[1] > ymax) ymax = q[1];
@@ -897,7 +897,7 @@ function buildRot3d(p, tool, M) {
   const sel = Array.isArray(p.rlItems) ? p.rlItems : null, it = S.relief.items.find(i => i.visible && i.kind === 'stl' && relMesh[i.id] && (!sel || sel.includes(i.id)));
   if (!it) throw new Error(tr('Usinage autour de l’axe : il faut un relief STL (modèle 3D) coché dans « Reliefs à usiner ».'));
   const fin = p.rlOp === 'finish', D = tool.dia, g = { h: toolProfH(tool) }, R0 = Math.max(0.05, D / 2), allow = fin ? 0 : Math.max(0, +p.rlAllow || 0), warns = [];
-  const step = Math.max(0.02, D * (+p.rlStep || (fin ? 10 : 40)) / 100), core = Math.max(0, (p.rlCore === '' || p.rlCore == null ? 6 : +p.rlCore) / 2);
+  const step = Math.max(0.02, stepBase(tool) * (+p.rlStep || (fin ? 10 : 40)) / 100), core = Math.max(0, (p.rlCore === '' || p.rlCore == null ? 6 : +p.rlCore) / 2);
   /* sommets du modèle dans l'orientation de l'onglet Relief (∠X, ∠Y), puis à l'échelle et sur l'axe */
   const T = relMesh[it.id], f0 = STL_OR[it.orient || 'z'] || STL_OR.z, ax = (+it.rx || 0) * Math.PI / 180, ay = (+it.ry || 0) * Math.PI / 180, cxr = Math.cos(ax), sxr = Math.sin(ax), cyr = Math.cos(ay), syr = Math.sin(ay), n = T.length / 9;
   const V = new Float64Array(T.length); let b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
@@ -1018,7 +1018,7 @@ function buildRelief(p, tool, shapes, M) {
   let warnsF = [];
   if (!S.relief.items.some(i => i.visible && relGrid[i.id])) throw new Error(tr('Aucun relief : importez une image en niveaux de gris ou un STL dans l’onglet Relief.'));
   if (!tool) throw new Error("L'outil de ce parcours n'existe plus.");
-  const fin = p.rlOp === 'finish', st = S.stock, D = tool.dia, step = Math.max(0.02, D * (+p.rlStep || (fin ? 10 : 40)) / 100);
+  const fin = p.rlOp === 'finish', st = S.stock, D = tool.dia, step = Math.max(0.02, stepBase(tool) * (+p.rlStep || (fin ? 10 : 40)) / 100); /* 1.717 (issue 121) : pas en % du Ø utile (pointe d'une V à bout rond ou plate), comme les poches et Aspire */
   const pq = { 1: 1, 2: 1.5, 4: 2, 8: 3 }[typeof relPrecK === 'function' ? relPrecK() : 1] || 1; let c = Math.max(0.05 / pq, Math.min(0.3 / pq, D / 16, step / 2)); while ((st.w / c + 1) * (st.h / c + 1) > 7e6 * Math.min(pq, 2) ** 2) c *= 1.25; /* précision des reliefs : grille plus fine, jusqu'à 28 millions de points */
   const sel = Array.isArray(p.rlItems) ? p.rlItems.filter(id => S.relief.items.some(i => i.id === id && i.visible)) : null; if (sel && !sel.length) throw new Error(tr('Cochez au moins un relief à usiner.'));
   /* reliefs : à usiner (rlItems, null = tous), ignorés (rlIgnore : absents du calcul) ; les autres sont évités : gardés dans la surface, la fraise ne passe jamais au-dessus */

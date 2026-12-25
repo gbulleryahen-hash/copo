@@ -35,6 +35,7 @@ cv.addEventListener('pointerdown', e => {
   if (e.button === 1 || t === 'pan' || spaceDown) { drag = { mode: 'pan', X, Y, ox: S.view.ox, oy: S.view.oy }; cv.style.cursor = 'grabbing'; return; }
   if (e.button !== 0) return;
   if (X < RB || Y < RB) { if (X < RB && Y < RB) return; const axis = Y < RB ? 'y' : 'x'; S.guides[axis].push(axis === 'x' ? p[0] : p[1]); guideLk(axis); drag = { mode: 'guide', axis, i: S.guides[axis].length - 1 }; draw(); return; }
+  if (t === 'select' && arrCPick) { const q = snap(p), o = outXY(q[0], q[1]); S.ui.arrCx = +o[0].toFixed(3); S.ui.arrCy = +o[1].toFixed(3); arrCPick = false; snapMark = null; bindK(); toast(trf('Centre de la copie circulaire : X {x} · Y {y}.', { x: fr(o[0]), y: fr(o[1]) })); draw(); return; } /* 1.717 (issue 119) */
   if (t === 'select') {
     if (relVecPick) { relVecPickClick(p); return; } /* bouton « Sélectionner » d'un outil relief en attente */
     { const hs = relSwHandleAt(X, Y); if (hs) { drag = { mode: 'swEnd', it: hs.it, k: hs.k, r: hs.r, moved: false }; cv.style.cursor = 'grabbing'; return; } } /* bout d'une section du lissage */
@@ -201,7 +202,12 @@ cv.addEventListener('pointermove', e => {
     if (D.mode === 'move') { let dx, dy, q; if (D.anc) { q = snap([D.anc[0] + p[0] - D.praw[0], D.anc[1] + p[1] - D.praw[1]], S.sel); dx = q[0] - D.anc[0]; dy = q[1] - D.anc[1]; } else { q = snap(p, S.sel); const r0 = snapMark && snapMark.k !== 'gd' ? D.praw : D.p0; dx = q[0] - r0[0]; dy = q[1] - r0[1]; } /* issue 101 : accroché à un vecteur, c'est le point saisi qui arrive sur la cible (avant, le décalage de l'accroche au départ, souvent la grille, restait) */ /* l'objet saisi par un de ses points : c'est ce point qui s'accroche */ if (!snapMark || snapMark.k === 'gd') [dx, dy] = moveAlign(D.bb0, dx, dy); if (e.shiftKey || e.ctrlKey || e.metaKey) { if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0; snapMark = null; } /* 1.645 (issue 92) : Maj ou Ctrl : déplacement horizontal ou vertical seulement */ for (const [s, o] of D.orig) { s.nodes = o.map(cloneNode); transformShape(s, v => [v[0] + dx, v[1] + dy]); } if (D.piv0) PIV = { key: selKey(), p: [D.piv0[0] + dx, D.piv0[1] + dy] }; D.moved = D.moved || Math.abs(dx) + Math.abs(dy) > 1e-9; setCoords(q, 'Δ ' + fr(dx) + ' / ' + fr(dy)); draw(); return; }
     if (D.mode === 'band') { D.sx1 = X; D.sy1 = Y; draw(); return; }
     if (D.mode === 'node' && !D.moved && D.X0 !== undefined && Math.hypot(X - D.X0, Y - D.Y0) < DRAG_MIN()) return;
-    if (D.mode === 'node') { const q = snap(p, new Set([D.s.id]), { ext: true, own: D.s, moving: D.ids }), dx = q[0] - D.p0[0], dy = q[1] - D.p0[1]; D.ids.forEach((i, k) => { const n = D.s.nodes[i]; if (n) { n.x = D.orig[k][0] + dx; n.y = D.orig[k][1] + dy; } }); refresh(D.s); D.moved = true; setCoords(q, D.ids.length > 1 ? 'Δ ' + fr(dx) + ' / ' + fr(dy) : ''); draw(); return; }
+    if (D.mode === 'node') { let q = snap(p, new Set([D.s.id]), { ext: true, own: D.s, moving: D.ids });
+      if (e.shiftKey || e.ctrlKey || e.metaKey) { /* 1.717 (issue 120) : Maj = horizontal ou vertical ; Ctrl = dans le sens du tracé (vers le nœud voisin, avant ou après) ; un point accroché est projeté sur cette direction */
+        const raw = sub(p, D.p0); let u; if (e.shiftKey) u = Math.abs(raw[0]) >= Math.abs(raw[1]) ? [1, 0] : [0, 1];
+        else { const N = D.s.nodes, L = N.length, k = D.i, cl = D.s.closed, c = []; for (const j of [k - 1, k + 1]) { if (!cl && (j < 0 || j >= L)) continue; const jj = (j + L) % L, o = D.ids.indexOf(jj) >= 0 ? D.orig[D.ids.indexOf(jj)] : [N[jj].x, N[jj].y]; const v = sub(o, D.p0); if (Math.hypot(v[0], v[1]) > 1e-9) c.push(nrm(v)); } u = c.length ? c.reduce((b, v) => Math.abs(v[0] * raw[0] + v[1] * raw[1]) > Math.abs(b[0] * raw[0] + b[1] * raw[1]) ? v : b) : [1, 0]; }
+        const src = snapMark && snapMark.k !== 'gd' ? q : p, l = (src[0] - D.p0[0]) * u[0] + (src[1] - D.p0[1]) * u[1]; q = [D.p0[0] + u[0] * l, D.p0[1] + u[1] * l]; if (!(snapMark && snapMark.k !== 'gd')) snapMark = { p: q.slice(), k: e.shiftKey ? (u[0] ? 'hor' : 'ver') : 'tan', from: D.p0 }; else snapMark = { ...snapMark, p: q.slice() }; }
+      const dx = q[0] - D.p0[0], dy = q[1] - D.p0[1]; D.ids.forEach((i, k) => { const n = D.s.nodes[i]; if (n) { n.x = D.orig[k][0] + dx; n.y = D.orig[k][1] + dy; } }); refresh(D.s); D.moved = true; setCoords(q, D.ids.length > 1 ? 'Δ ' + fr(dx) + ' / ' + fr(dy) : ''); draw(); return; }
     if (D.mode === 'nband') { D.sx1 = X; D.sy1 = Y; draw(); return; }
     if (D.mode === 'handle' && !D.moved && D.X0 !== undefined && Math.hypot(X - D.X0, Y - D.Y0) < 3) return;
     if (D.mode === 'arcctl') { // point de contrôle d'un arc : l'arc passe par le pointeur, ses extrémités restent en place
@@ -232,7 +238,11 @@ cv.addEventListener('pointermove', e => {
   if (t === 'trim') { if (trimDrag && (e.buttons & 1)) { if (trimAt(p, true, e.shiftKey)) trimDrag.n++; return; } const s = hitEdge(p, 8); hoverEdge = s ? edgePortion(s, p) : null; draw(); }
   if (t === 'extend') extHover(p);
   if (t === 'select' && !spaceDown) cv.style.cursor = (relSwHandleAt(X, Y) ? 'grab' : '') || xfCursor(X, Y) || imgCursor(X, Y) || 'default';
-  cenHint = []; if (snapMark) { snapMark = null; draw(); }
+  cenHint = [];
+  if (t === 'select' && arrCPick) { const q = snap(p); cv.style.cursor = 'crosshair'; setCoords(q, tr('Centre')); draw(); return; }
+  if (t === 'select' && !spaceDown && S.sel.size && !relVecPick && !relSwPick) { /* 1.717 (issue 120) : survol d'un nœud, milieu ou centre de la sélection : repère d'accroche (c'est ce point qui s'accrochera au déplacement) */
+    const a = moveAnchor(p); if (a) { const C = getSnapCache(); let k = 'end'; for (const c of C.pts) if (c.ids.some(id => S.sel.has(id)) && hyp(c.p, a) < 1e-6) { k = c.k === 'int' ? 'end' : c.k; break; } if (!snapMark || hyp(snapMark.p, a) > 1e-9 || snapMark.k !== k) { snapMark = { p: a.slice(), k }; draw(); } cv.style.cursor = 'move'; setCoords(a); return; } }
+  if (snapMark) { snapMark = null; draw(); }
   setCoords(p);
 });
 function endPointer(e) {
@@ -681,6 +691,7 @@ window.addEventListener('keydown', e => {
   if (k === ' ' && S.ui.tool === 'poly' && pen.length && !e.repeat) { e.preventDefault(); while (pen.length > 1 && Math.hypot(pen[pen.length - 1].x - pen[pen.length - 2].x, pen[pen.length - 1].y - pen[pen.length - 2].y) < 1e-6) pen.pop(); finishPen(false); ciClear(); toast(tr('Ligne terminée : cliquez pour en commencer une nouvelle.')); return; }
   if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
   if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (S.imgSel && !S.sel.size) { imgAct('imgDel'); return; } if (S.relSel && !S.sel.size && (document.activeElement === document.body || document.activeElement === cv || (document.activeElement && document.activeElement.id === 'rvc'))) { imgAct('relDel'); return; } if (S.ui.tool === 'nodes' && S.ne && (neSel().length || (S.ne.seg !== null && S.ne.seg !== undefined))) act('neDel'); else if (S.selDim) { S.dims = S.dims.filter(d => d.id !== S.selDim); S.selDim = null; commit(false); draw(); } else act('del'); return; }
+  if (k === 'Escape' && arrCPick) { arrCPick = false; snapMark = null; draw(); return; }
   if (k === 'Escape' && relVecPick) { relVecPick = null; relPanel(true); return; }
   if (k === 'Escape' && relSwPick) { relSwPick = null; relPanel(true); draw(); return; }
   if (k === 'Escape' && relClipPick) { act('relClipNo'); return; }
@@ -1269,6 +1280,9 @@ function act(a, btn) {
       else if (k === s.nodes.length - 1) { s.nodes = reverseNodes(s.nodes); S.ne.ni = 0; S.ne.ms = null; }
       else if (k !== 0) return toast(tr('Sur un vecteur ouvert, le départ est à une extrémité.'));
       refresh(s); commit(); if (typeof syncNe === 'function') syncNe(); draw(); toast(tr('Point de départ placé (point vert).')); return; }
+    case 'neAlX': case 'neAlY': { /* 1.717 (issue 120) : aligner les nœuds choisis sur une même verticale (X) ou horizontale (Y), à leur position moyenne */
+      const s = S.ne && shapeById(S.ne.sid), L = s ? neSel() : []; if (!s || L.length < 2) return toast(tr('Choisissez au moins deux nœuds (Maj+clic ou cadre).'));
+      const ax = a === 'neAlX' ? 'x' : 'y', m = L.reduce((a, i) => a + s.nodes[i][ax], 0) / L.length; L.forEach(i => { s.nodes[i][ax] = m; }); refresh(s); commit(); if (typeof syncNe === 'function') syncNe(); draw(); toast(trf(a === 'neAlX' ? '{n} nœuds alignés en X ({v}).' : '{n} nœuds alignés en Y ({v}).', { n: L.length, v: fr(outXY(ax === 'x' ? m : 0, ax === 'y' ? m : 0)[ax === 'x' ? 0 : 1]) })); return; }
     case 'neRev': { const s = S.ne && shapeById(S.ne.sid); const L = s ? [s] : selShapes(); if (!L.length) return toast(tr('Sélectionnez des vecteurs.')); L.forEach(x => { x.nodes = reverseShapeNodes(x); refresh(x); }); if (S.ne) { S.ne.ni = null; S.ne.ms = null; } commit(); if (typeof syncNe === 'function') syncNe(); draw(); toast(tr('Sens inversé.')); return; }
     case 'reverse': { if (!ss.length) return toast('Sélectionnez des vecteurs.'); ss.forEach(s => { s.nodes = reverseShapeNodes(s); refresh(s); }); commit(); draw(); toast('Sens inversé.'); return; }
     case 'zFront': case 'zUp': case 'zDown': case 'zBack': arrange(a); return;
@@ -1283,6 +1297,7 @@ function act(a, btn) {
     case 'boolI': doBool('inter'); return;
     case 'array': doArray(); return;
     case 'arrPath': S.ui.arrMode = 'path'; dSec('array'); bindK(); return;
+    case 'arrPickC': arrCPick = !arrCPick; if (arrCPick && S.ui.tool !== 'select') setTool('select'); toast(tr(arrCPick ? 'Cliquez dans la vue 2D le centre de la copie circulaire (Échap : annuler).' : 'Choix du centre annulé.')); draw(); return;
     case 'nest': doNest(); return;
     case 'sheet': tpEnsure(sheetOpen, tr('la fiche de gamme')); return;
     case 'sheetPdf': tpEnsure(sheetPdf, tr('la fiche de gamme')); return;

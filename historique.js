@@ -1,6 +1,8 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-25T13:42:36+01:00","m":"interface en allemand (Deutsch)","v":"1.716","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.716"},
+{"d":"2026-12-25T14:25:28+01:00","m":"issues 118 à 121","v":"1.717","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.717"},
+{"d":"2026-12-25T14:13:35+01:00","m":"Traduction chinoise à jour jusqu'à la 1.712 (PR #125 de ker0491)","u":"https://github.com/gbulleryahen-hash/copo/commit/29b835a6dfab"},
+{"d":"2026-12-25T13:42:36+01:00","m":"interface en allemand (Deutsch)","v":"1.716","u":"https://github.com/gbulleryahen-hash/copo/commit/90967cf2f2e6"},
 {"d":"2026-12-25T13:07:17+01:00","m":"dernière passe en profondeur séparée aussi pour un profil sur la ligne (issue 124)","v":"1.715","u":"https://github.com/gbulleryahen-hash/copo/commit/224b1ad5f48d"},
 {"d":"2026-12-25T09:49:38+01:00","m":"Documentation : README et ARCHITECTURE.md à jour (Wi-Fi, carte SD, rotatif 3D, faces indexées, moulure)","u":"https://github.com/gbulleryahen-hash/copo/commit/93a0ae554eb3"},
 {"d":"2026-12-25T09:27:13+01:00","m":"faces indexées en 4 axes (issue 122)","v":"1.714","u":"https://github.com/gbulleryahen-hash/copo/commit/0ff6afd3c9d2"},
