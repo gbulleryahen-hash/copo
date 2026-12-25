@@ -208,7 +208,7 @@ function relTwinSync() {
 // rastérise les deux faces depuis le maillage (crée le jumeau au besoin) ; plan de joint automatique (section la plus large) tant qu'on ne l'a pas déplacé
 const relUc = {}; // contre-dépouilles par relief : { nx, ny, u (bit 1 = dessus, 2 = dessous) }
 function relTwinRaster(it, final, R) { const T = relMesh[it.id]; if (!T || !relTwo(it)) return null;
-  R = R || stlRaster(T, it.orient || 'z', it.rx, it.ry, relJz(it)); if (!it.two.user && Math.abs(R.auto - relJz(it)) > 1e-3) { it.two.jz = +R.auto.toFixed(4); R = stlRaster(T, it.orient || 'z', it.rx, it.ry, relJz(it)); }
+  R = R || stlRaster(T, it.orient || 'z', it.rx, it.ry, relJz(it), it.slc); if (!it.two.user && Math.abs(R.auto - relJz(it)) > 1e-3) { it.two.jz = +R.auto.toFixed(4); R = stlRaster(T, it.orient || 'z', it.rx, it.ry, relJz(it), it.slc); }
   let tw = relTwinOf(it); if (!tw) { tw = { id: it.id + 'f2', twin: it.id }; S.relief.items.splice(S.relief.items.indexOf(it) + 1, 0, tw); } relTwinSync();
   relUc[it.id] = { nx: R.g.nx, ny: R.g.ny, u: R.uc, jz: relJz(it), auto: R.auto };
   if (final) { relStore(it.id, R.g); relStore(tw.id, R.g2); } else { relGrid[it.id] = R.g; relSm.delete(it.id); relGrid[tw.id] = R.g2; relSm.delete(tw.id); } return R; }
@@ -430,31 +430,33 @@ function stlFlatFaces(it) { const T = relMesh[it.id]; if (!T) return [];
   L.sort((p, q) => q.a - p.a); it._ff = { k: key, L }; Object.defineProperty(it, '_ff', { enumerable: false, writable: true, configurable: true }); return L; }
 function stlFlatAngles(N) { const [nx, ny, nz] = N, r = Math.hypot(ny, nz), dg = v => Math.abs(v) < 1e-7 ? 0 : v * 180 / Math.PI; return { rx: r < 1e-9 ? 0 : dg(Math.atan2(-ny, -nz)), ry: dg(Math.atan2(nx, r)) }; }
 // rastérisation vue de dessus : tampon de profondeur (on garde le Z le plus haut)
-function stlRaster(T, orient, rx, ry, two) { /* two (0..1, depuis le bas du modèle) : pièce en deux faces, plan de joint à cette hauteur ; dessus coupé au plan + dessous (g2) + contre-dépouilles (uc) */
+function stlRaster(T, orient, rx, ry, two, slc) { /* 1.718 (issue 74) slc = [bas, haut] (0..1 depuis le bas du modèle) : tranche du modèle, dessus et dessous coupés aux plans */ /* two (0..1, depuis le bas du modèle) : pièce en deux faces, plan de joint à cette hauteur ; dessus coupé au plan + dessous (g2) + contre-dépouilles (uc) */
   const f0 = STL_OR[orient] || STL_OR.z, ax = (+rx || 0) * Math.PI / 180, ay = (+ry || 0) * Math.PI / 180, cl = v => Math.round(v * 1e12) / 1e12, cxr = cl(Math.cos(ax)), sxr = cl(Math.sin(ax)), cyr = cl(Math.cos(ay)), syr = cl(Math.sin(ay));
   const f = (ax || ay) ? (x, y, z) => { let [a, b, c] = f0(x, y, z); [b, c] = [b * cxr - c * sxr, b * sxr + c * cxr]; [a, c] = [a * cyr + c * syr, -a * syr + c * cyr]; return [a, b, c]; } : f0, n = T.length / 9, P = new Float32Array(T.length); let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   for (let i = 0; i < n * 3; i++) { const q = f(T[i * 3], T[i * 3 + 1], T[i * 3 + 2]); P[i * 3] = q[0]; P[i * 3 + 1] = q[1]; P[i * 3 + 2] = q[2]; if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; if (q[2] < z0) z0 = q[2]; if (q[2] > z1) z1 = q[2]; }
-  const W = x1 - x0, Hh = y1 - y0, Z = Math.max(1e-6, z1 - z0), c = Math.max(W, Hh) / (1023 * relPrecK()) || 1, nx = Math.max(2, Math.round(W / c) + 1), ny = Math.max(2, Math.round(Hh / c) + 1), zb = new Float32Array(nx * ny).fill(-Infinity), TW = two !== undefined && two !== null, zl = TW ? new Float32Array(nx * ny).fill(Infinity) : null, ca = TW ? new Uint8Array(nx * ny) : null;
+  const W = x1 - x0, Hh = y1 - y0, Z = Math.max(1e-6, z1 - z0), c = Math.max(W, Hh) / (1023 * relPrecK()) || 1, nx = Math.max(2, Math.round(W / c) + 1), ny = Math.max(2, Math.round(Hh / c) + 1), zb = new Float32Array(nx * ny).fill(-Infinity), TW = two !== undefined && two !== null, SL = Array.isArray(slc), zl = TW || SL ? new Float32Array(nx * ny).fill(Infinity) : null, ca = TW ? new Uint8Array(nx * ny) : null, sLo = SL ? z0 + Math.max(0, slc[0]) * Z : 0, sHi = SL ? z0 + Math.min(1, slc[1]) * Z : 0;
   for (let t = 0; t < n; t++) { const o = t * 9, ax = (P[o] - x0) / c, ay = (y1 - P[o + 1]) / c, az = P[o + 2], bx = (P[o + 3] - x0) / c, by = (y1 - P[o + 4]) / c, bz = P[o + 5], qx = (P[o + 6] - x0) / c, qy = (y1 - P[o + 7]) / c, qz = P[o + 8];
     const den = (by - qy) * (ax - qx) + (qx - bx) * (ay - qy); if (Math.abs(den) < 1e-12) continue;
     const i0 = Math.max(0, Math.ceil(Math.min(ax, bx, qx) - 1e-9)), i1 = Math.min(nx - 1, Math.floor(Math.max(ax, bx, qx) + 1e-9)), j0 = Math.max(0, Math.ceil(Math.min(ay, by, qy) - 1e-9)), j1 = Math.min(ny - 1, Math.floor(Math.max(ay, by, qy) + 1e-9));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const l1 = ((by - qy) * (i - qx) + (qx - bx) * (j - qy)) / den, l2 = ((qy - ay) * (i - qx) + (ax - qx) * (j - qy)) / den, l3 = 1 - l1 - l2; if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const z = l1 * az + l2 * bz + l3 * qz, q = j * nx + i; if (z > zb[q]) zb[q] = z; if (TW) { if (z < zl[q]) zl[q] = z; if (ca[q] < 255) ca[q]++; } } }
-  const d = new Uint16Array(nx * ny); if (!TW) { for (let i = 0; i < d.length; i++) d[i] = zb[i] === -Infinity ? 0 : 1 + Math.round((zb[i] - z0) / Z * 65534); return { g: { nx, ny, d }, W, H: Hh, Z, tris: n }; }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const l1 = ((by - qy) * (i - qx) + (qx - bx) * (j - qy)) / den, l2 = ((qy - ay) * (i - qx) + (ax - qx) * (j - qy)) / den, l3 = 1 - l1 - l2; if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const z = l1 * az + l2 * bz + l3 * qz, q = j * nx + i; if (z > zb[q]) zb[q] = z; if (TW || SL) { if (z < zl[q]) zl[q] = z; if (TW && ca[q] < 255 && (!SL || (z > sLo && z < sHi))) ca[q]++; } } }
+  if (SL) { const lo = sLo, hi = sHi; for (let q = 0; q < zb.length; q++) { if (zb[q] === -Infinity) continue; if (zb[q] <= lo + 1e-9 || zl[q] >= hi - 1e-9) { zb[q] = -Infinity; zl[q] = Infinity; continue; } if (zb[q] > hi) zb[q] = hi; if (zl[q] < lo) zl[q] = lo; } z0 = lo; z1 = hi; let nf = 0, nl = 0; const tl = Math.max(1e-6, (hi - lo) * 0.01); for (let q = 0; q < zb.length; q++) if (zb[q] !== -Infinity) { nf++; if (zl[q] > lo + tl) nl++; } var slLow = nl / (nf || 1); } /* tranche : dessus et dessous ramenés aux plans de coupe (les vides intérieurs ne sont pas vus, comme en deux faces) */
+  const Zs = SL ? Math.max(1e-6, z1 - z0) : Z;
+  const d = new Uint16Array(nx * ny); if (!TW) { for (let i = 0; i < d.length; i++) d[i] = zb[i] === -Infinity ? 0 : 1 + Math.round((zb[i] - z0) / Zs * 65534); return { g: { nx, ny, d }, W, H: Hh, Z: Zs, tris: n, low: SL ? slLow : 0 }; }
   // deux faces : dessus et dessous du modèle sur toute sa hauteur (le dessous vu de dessous, mais rangé dans le repère du dessus : la face 2 retourne la grille elle-même) ; le plan de joint ne fixe que le fond autour de la pièce et les ponts
   const d2 = new Uint16Array(nx * ny), U = new Uint8Array(nx * ny), U2 = new Uint8Array(nx * ny);
-  for (let i = 0; i < d.length; i++) { if (zb[i] === -Infinity) continue; d[i] = 1 + Math.round((zb[i] - z0) / Z * 65534); d2[i] = 1 + Math.round((z1 - zl[i]) / Z * 65534); U[i] = ca[i] >= 4 ? 3 : 0; } // contre-dépouille : quatre traversées ou plus (un vide entre deux épaisseurs, invisible des deux côtés)
+  for (let i = 0; i < d.length; i++) { if (zb[i] === -Infinity) continue; d[i] = 1 + Math.round((zb[i] - z0) / Zs * 65534); d2[i] = 1 + Math.round((z1 - zl[i]) / Zs * 65534); U[i] = ca[i] >= 4 ? 3 : 0; } // contre-dépouille : quatre traversées ou plus (un vide entre deux épaisseurs, invisible des deux côtés)
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i; if (!U[q]) continue; let a = 0, b = 0; for (let v = Math.max(0, j - 1); v <= Math.min(ny - 1, j + 1); v++) for (let u = Math.max(0, i - 1); u <= Math.min(nx - 1, i + 1); u++) { const w = U[v * nx + u]; if (w & 1) a++; if (w & 2) b++; } U2[q] = (a >= 5 ? 1 : 0) | (b >= 5 ? 2 : 0); } // sans les traits d'un point (arêtes comptées deux fois)
   // plan de joint conseillé : la section la plus large (plateau : son milieu)
-  const NB = 200, hist = new Float64Array(NB + 1); for (let i = 0; i < d.length; i++) { if (zb[i] === -Infinity) continue; const a = Math.max(0, Math.floor((zl[i] - z0) / Z * NB)), b = Math.min(NB, Math.ceil((zb[i] - z0) / Z * NB)); hist[a]++; hist[b]--; }
+  const NB = 200, hist = new Float64Array(NB + 1); for (let i = 0; i < d.length; i++) { if (zb[i] === -Infinity) continue; const a = Math.max(0, Math.floor((zl[i] - z0) / Zs * NB)), b = Math.min(NB, Math.ceil((zb[i] - z0) / Zs * NB)); hist[a]++; hist[b]--; }
   let run = 0, mx = 0; const A = new Float64Array(NB); for (let k = 0; k < NB; k++) { run += hist[k]; A[k] = run; if (run > mx) mx = run; } let k0 = -1, k1 = -1, bk0 = 0, bk1 = 0; for (let k = 0; k <= NB; k++) { const on = k < NB && A[k] >= mx * 0.998; if (on && k0 < 0) k0 = k; if (!on && k0 >= 0) { if (k - k0 > bk1 - bk0) { bk0 = k0; bk1 = k; } k0 = -1; } }
-  return { g: { nx, ny, d }, g2: { nx, ny, d: d2 }, uc: U2, W, H: Hh, Z, tris: n, auto: (bk0 + bk1) / 2 / NB };
+  return { g: { nx, ny, d }, g2: { nx, ny, d: d2 }, uc: U2, W, H: Hh, Z: Zs, tris: n, auto: (bk0 + bk1) / 2 / NB };
 }
 // contour d'un relief vu de dessus (son empreinte) en vecteurs fermés, pour le détourer avec un parcours Profil
 // contour d'un relief (boucles fermées, en mm), mis en cache tant que le relief ne change pas
 const relOutC = new Map();
 function relOutLoops(it) {
   if (!it || !relGrid[it.id]) return [];
-  const key = JSON.stringify([it.x, it.y, it.w, it.h, it.rot, it.fx, it.fy, it.rx, it.ry, it.zH, it.mode, it.invert, relGid(relGrid[it.id]), relGrid[it.id].nx, relGrid[it.id].ny, typeof relClipSig === 'function' ? relClipSig(it) : '', S.stock.w, S.stock.h]), c0 = relOutC.get(it.id);
+  const key = JSON.stringify([it.slc, it.x, it.y, it.w, it.h, it.rot, it.fx, it.fy, it.rx, it.ry, it.zH, it.mode, it.invert, relGid(relGrid[it.id]), relGrid[it.id].nx, relGrid[it.id].ny, typeof relClipSig === 'function' ? relClipSig(it) : '', S.stock.w, S.stock.h]), c0 = relOutC.get(it.id);
   if (c0 && c0.key === key) return c0.loops;
   { const ex = relStlOutline(it); if (ex) { relOutC.set(it.id, { key, loops: ex }); return ex; } } /* STL : contour exact, tiré des triangles (issue 47) */
   const st = S.stock; let c = Math.max(0.08, Math.min(0.25, Math.max(it.w, it.h) / 1200)); while ((st.w / c + 1) * (st.h / c + 1) > 9e6) c *= 1.25;
@@ -465,7 +467,7 @@ function relOutLoops(it) {
 /* contour exact d'un relief STL vu de dessus : union des triangles projetés (Clipper), placés comme le relief (taille, rotation), limités au brut.
    Avant, le contour venait d'une grille de 0,1 à 0,25 mm : une arête droite un peu en biais devenait un escalier, jusque dans le parcours. null : autre méthode */
 function relStlOutline(it) {
-  const T = it && it.kind === 'stl' && relMesh[it.id]; if (!T || !T.length || (it.clip && it.clip.length) || typeof ClipperLib === 'undefined') return null;
+  const T = it && it.kind === 'stl' && !it.slc && relMesh[it.id]; if (!T || !T.length || (it.clip && it.clip.length) || typeof ClipperLib === 'undefined') return null;
   try {
     const f0 = STL_OR[it.orient || 'z'] || STL_OR.z, ax = (+it.rx || 0) * Math.PI / 180, ay = (+it.ry || 0) * Math.PI / 180, cxr = Math.cos(ax), sxr = Math.sin(ax), cyr = Math.cos(ay), syr = Math.sin(ay);
     const f = (ax || ay) ? (x, y, z) => { let [a, b, c] = f0(x, y, z); [b, c] = [b * cxr - c * sxr, b * sxr + c * cxr]; [a, c] = [a * cyr + c * syr, -a * syr + c * cyr]; return [a, b, c]; } : f0;
@@ -719,7 +721,7 @@ function relMenu(x, cx, cy) { const A = S.relief.items, i = A.indexOf(x), n = A.
     relSelIds().length > 1 && !x.grp ? { label: 'Grouper la sélection', ico: 'group', kbd: 'Ctrl+G', fn: () => relGroup() } : null,
     x.grp ? { label: 'Dégrouper', ico: 'ungroup', kbd: 'Ctrl+Maj+G', fn: () => relUngroup(x.grp) } : null,
     { label: 'Créer le contour', fn: () => { sel(); relPanel(); act('relOutline'); } },
-    ...(it.kind === 'stl' && relMesh[it.id] ? [{ label: 'Contours par niveau (pièce plate)', fn: () => { sel(); relPanel(); act('relLevels'); } }] : []),
+    ...(it.kind === 'stl' && relMesh[it.id] ? [{ label: 'Contours par niveau (pièce plate)', fn: () => { sel(); relPanel(); act('relLevels'); } }, { label: 'Trancher le modèle…', fn: () => { sel(); relPanel(); slOpen(); } }] : []),
     { label: 'Exporter en STL', fn: () => relExportStl(x) },
     { label: 'Exporter en image (PNG)', fn: () => relExportPng(x) },
     '-',
@@ -1611,7 +1613,7 @@ function rvGizmoDrag(D, mx, my, shift, free) { // shift = pas (Ctrl), free = pro
     it.w = w; it.h = h; const ox = (sg[0] || 0) * w / 2, oy = (sg[1] || 0) * h / 2; it.x = anc[0] + ox * cs - oy * sn; it.y = anc[1] + ox * sn + oy * cs; if (!sg[0]) { it.x = s0.x + (it.x - s0.x); } }
   relAfterXf(it, false);
 }
-function rvReraster(it, final) { const T = relMesh[it.id]; if (!T || it.kind !== 'stl') return; const R = stlRaster(T, it.orient || 'z', it.rx, it.ry, relTwo(it) ? relJz(it) : null), k = it.w / (it.nat ? it.nat[0] : R.W), kz = (+it.zH || 0) / (it.nat ? it.nat[2] : R.Z); it.nat = [R.W, R.H, R.Z]; it.w = R.W * k; it.h = R.H * k; it.zH = R.Z * kz; if (final && it.tabs && it.tabs.on && !it.tabs.hand) setTimeout(() => { relTabAuto(it); relAfterXf(it, false); }, 0); if (relTwo(it)) { relTwinRaster(it, final, R); return; } /* ponts répartis d'office : suivent le nouveau contour */ if (final) relStore(it.id, R.g); else { relGrid[it.id] = R.g; relSm.delete(it.id); } }
+function rvReraster(it, final) { const T = relMesh[it.id]; if (!T || it.kind !== 'stl') return; const R = stlRaster(T, it.orient || 'z', it.rx, it.ry, relTwo(it) ? relJz(it) : null, it.slc), k = it.w / (it.nat ? it.nat[0] : R.W), kz = (+it.zH || 0) / (it.nat ? it.nat[2] : R.Z); it.nat = [R.W, R.H, R.Z]; it.w = R.W * k; it.h = R.H * k; it.zH = R.Z * kz; if (final && it.tabs && it.tabs.on && !it.tabs.hand) setTimeout(() => { relTabAuto(it); relAfterXf(it, false); }, 0); if (relTwo(it)) { relTwinRaster(it, final, R); return; } /* ponts répartis d'office : suivent le nouveau contour */ if (final) relStore(it.id, R.g); else { relGrid[it.id] = R.g; relSm.delete(it.id); } }
 function rvGizmoEnd(D) { const it = D.it; if (!it) return; relDragEnd(); if (D.gz.type === 'ring' && D.gz.k !== 'rz') rvReraster(it, true); relAfterXf(it, true); }
 // après une transformation : image liée, panneau, 2D, 3D, historique
 function relAfterXf(it, done) { const im = relLinked(it); if (im) { im.x = it.x; im.y = it.y; im.w = it.w; im.h = it.h; im.rot = it.rot || 0; } relDirty = true; relPanel(true); draw(); rvReq(); if (done) { relBump(); commit(false); relPanel(); } }

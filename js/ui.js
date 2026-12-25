@@ -1322,6 +1322,9 @@ function act(a, btn) {
     case 'fbOpen': fbOpen(); return;
     case 'boxOpen': boxOpen(); return;
     case 'jtOpen': jtOpen(); return;
+    case 'slOpen': slOpen(); return;
+    case 'slClose': fwClose('slice'); return;
+    case 'slMake': slMake(); return;
     case 'jtClose': jtPick = 0; fwClose('joint'); draw(); return;
     case 'jtPick1': jtPickStart(1); return;
     case 'jtPick2': jtPickStart(2); return;
