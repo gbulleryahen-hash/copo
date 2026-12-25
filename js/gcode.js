@@ -162,7 +162,8 @@ function followMoves(mv, g, ox, oy) { const Z = gridFilled(g), ref = gridAt(g, Z
     for (const q of pts) put(m, q[0], q[1], q[2]); p = [m.x, m.y, m.z]; }
   out.outN = outN; return out; }
 function makeGcode(tps, tools, stock, M, faceMode) {
-  { const P0 = postOf(M); if (P0.vp) return makeGcodeVP(tps, tools, stock, M, vpGet(P0.vp)); if (P0.tc === 'heid') return makeHeid(tps, tools, stock, M); }
+  { const P0 = postOf(M); if (P0.vp && stock.rotary && stock.rotary.on && tps.some(t => t.moves && t.moves.some(m => m.a !== undefined))) { const g = makeGcode(tps, tools, stock, { ...M, post: 'grbl' }, faceMode); return typeof g === 'string' ? '(Faces indexees : post-processeur Vectric remplace par GRBL : il ne sait pas ecrire A bloque + axe lateral)\n' + g : g; } /* 1.714 */
+    if (P0.vp) return makeGcodeVP(tps, tools, stock, M, vpGet(P0.vp)); if (P0.tc === 'heid') return makeHeid(tps, tools, stock, M); }
   const RT = stock.rotary || {}, ROT = !!RT.on && +stock.t > 0, Dw = +stock.t || 0, angA = v => { const t = nf(v / (Math.PI * Dw) * 360); return postOf(M).tc === 'iso' && !/\./.test(t) ? t + '.' : t; };
   const [ox, oy] = originOf(stock), oz = ROT ? (RT.z0 === 'axis' ? Dw / 2 : 0) : stock.originZ === 'bottom' ? stock.t : 0;
   const KU = M.g20 ? 1 / 25.4 : 1, nx0 = v => M.g20 ? (v2 => { const t = (Math.round(v2 * 10000) / 10000).toFixed(4).replace(/\.?0+$/, ''); return t === '-0' ? '0' : t; })(v * KU) : nf(v), fF = v => M.g20 ? nf(v / 25.4) : Math.round(v), UL = M.g20 ? ' in' : ' mm';
@@ -224,7 +225,17 @@ function makeGcode(tps, tools, stock, M, faceMode) {
     }
     cm('Parcours : ' + tp.name);
     const PG = tp.p && tp.p.follow && !ROT && tp.face !== 2 ? probeGrid() : null, FM = PG ? followMoves(tp.moves, PG, ox, oy) : null; if (PG) { cm('Suit la surface palpée « ' + PG.name + ' » (zéro Z à faire sur la pièce en X0 Y0)'); if (FM.outN) cm('ATTENTION : ' + FM.outN + ' point(s) hors de la zone palpée (surface prolongée à plat)'); }
+    /* 1.714 (issue 122) : faces indexées : A bloqué (m.a, angle déroulé), les deux axes linéaires libres ; le latéral est compté depuis le plan de l'axe (pas d'origine) */
+    const IDX = ROT && tp.moves.some(m => m.a !== undefined), AY = RT.axis === 'y'; let aCur = null; if (IDX) { cm('Faces indexees : ' + RL + ' bloque sur chaque face, ' + (AY ? 'X' : 'Y') + '0 = plan de l axe de rotation'); st = { ...st, g: null, x: null, y: null, a: null }; }
     for (const m of dropTiny(mergeLines(FM || (M.arcs === false || ROT ? tp.moves : fitArcs(tp.moves, 0.015)), gcTolTp(M, tp)))) {
+      if (IDX) { if (m.g === 4) { L.push('G4 P' + (ISO ? Math.round(m.p * 1000) : nf(m.p))); continue; } if (m.a !== undefined) aCur = m.a; if (aCur === null || m.x == null) continue;
+        const x = AY ? m.x : m.x - ox, y = AY ? m.y - oy : m.y, z = m.z + oz, aw = RL + angA(aCur - (AY ? ox : oy)), w = [];
+        if (pendH !== null) { L.push('G0 G90 ' + (curCode || 'G54') + ' X' + nx(x) + ' Y' + nx(y) + ' ' + aw); L.push('S' + pendS + ' M3'); L.push('G43 H' + String(pendH).padStart(2, '0') + ' Z' + nx(M.safeZ + oz)); if (ISOP.cool) L.push(ISOP.cool); st = { g: 0, x, y, z: M.safeZ + oz, f: null, a: aw }; pendH = null; }
+        if (st.a !== aw && st.a != null) { const zs = Math.max(st.z === null ? -Infinity : st.z, M.safeZ + oz); if (st.z === null || st.z < zs - 1e-6) { L.push('G0 Z' + nx(zs)); st.z = zs; } L.push('G0 ' + aw); st.a = aw; st.g = 0; } /* rotation seule, toujours au Z de sécurité */
+        if (st.g !== m.g) w.push('G' + m.g);
+        if (st.x === null || nx(x) !== nx(st.x)) w.push('X' + nx(x)); if (st.y === null || nx(y) !== nx(st.y)) w.push('Y' + nx(y)); if (st.a !== aw) w.push(aw); if (st.z === null || nx(z) !== nx(st.z)) w.push('Z' + nx(z));
+        if (!w.length || (w.length === 1 && w[0][0] === 'G')) continue; if (m.g === 1 && st.f !== m.f && m.f) { w.push('F' + fF(m.f)); st.f = m.f; }
+        L.push(w.join(' ')); st = { ...st, g: m.g, x, y, z, a: aw }; continue; }
       if (pendH !== null && m.g !== 4) { const X = (m.cy ? m.cy.x : m.x) - ox, Y = (m.cy ? m.cy.y : m.y) - oy, Zs = M.safeZ + oz; L.push('G0 G90 ' + (curCode || 'G54') + ' ' + cX(X) + ' ' + cY(Y)); L.push('S' + pendS + ' M3'); L.push('G43 H' + String(pendH).padStart(2, '0') + ' Z' + nx(Zs)); if (ISOP.cool) L.push(ISOP.cool); st = { g: 0, x: X, y: Y, z: Zs, f: null }; pendH = null; }
       if (CYC && m.cy) {
         if (m.cy === lastCy) continue;
@@ -247,7 +258,7 @@ function makeGcode(tps, tools, stock, M, faceMode) {
       if (m.g === 1 && st.f !== m.f && m.f) { w.push('F' + fF(m.f)); st.f = m.f; }
       L.push(w.join(' ')); st = { ...st, g: m.g, x, y, z };
     }
-    endCyc();
+    endCyc(); if (IDX) st = { g: null, x: null, y: null, z: st.z, f: st.f, a: null };
   }
   if (st.z === null || nx(st.z) !== nx(M.safeZ + oz)) L.push('G0 Z' + nx(M.safeZ + oz));
   if (ISO) { if (ISOP.cool) L.push('M9'); L.push('M5'); L.push(...RET()); if (M.endHome !== false) { if (ISOP.ret === 'g53') L.push(IS.endY ? 'G53 G0 Y0.' : 'G53 G0 X0. Y0.'); else L.push(IS.endY ? 'G28 G91 Y0.' : 'G28 G91 X0. Y0.', 'G90'); } L.push('M30');

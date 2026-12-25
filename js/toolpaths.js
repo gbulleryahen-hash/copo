@@ -920,6 +920,72 @@ function buildRot3d(p, tool, M) {
       const i0 = Math.max(0, Math.ceil(Math.min(ax_, bx, qx) - 1e-9)), i1 = Math.min(nu - 1, Math.floor(Math.max(ax_, bx, qx) + 1e-9)), j0 = Math.max(0, Math.ceil(Math.min(ay_, by, qy) - 1e-9)), j1 = Math.min(NL - 1, Math.floor(Math.max(ay_, by, qy) + 1e-9));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const l1 = ((by - qy) * (i - qx) + (qx - bx) * (j - qy)) / den, l2 = ((qy - ay_) * (i - qx) + (ax_ - qx) * (j - qy)) / den, l3 = 1 - l1 - l2; if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const z = l1 * A[0] + l2 * A[1] + l3 * A[2], q = i * NL + j; if (z > Hs[q]) Hs[q] = z; } }
     for (let i = 0; i < nu; i++) { let m = core; for (const [di, dl, h] of OFF) { const ii = i + di; if (ii < 0 || ii >= nu) continue; const z = Hs[ii * NL + nl + dl] - h; if (z > m) m = z; } out[i] = Math.min(Rs + 1, m); } };
+  if (p.rlIdx) return rotIdx();
+  /* 1.714 (issue 122) : faces indexées (4 axes « 3+1 ») : A bloqué sur chaque angle, la fraise reste verticale et se décale sur l'axe linéaire latéral ;
+     elle descend dans les creux que le tour complet ne voit pas (intérieur des bras d'une statuette). Mouvements machine : x/y = linéaires (latéral sans origine,
+     0 = plan de l'axe), a = angle déroulé (comme y du tour complet), z = hauteur − rayon du brut ; dmoves = position du bout dans le cylindre déroulé (vue, simulation).
+     Reprise : seulement là où le centre de la fraise descend plus bas que le tour complet avec la même fraise (même rayon, même angle). */
+  function rotIdx() {
+    const NF = Math.max(1, Math.min(24, Math.round(+p.rlIdxN || 4))), a0 = (+p.rlIdxA || 0) * Math.PI / 180, fl = +tool.flen || 0, rsh = Math.max(R0, (+tool.shank || 0) / 2), restOnly = p.rlIdxRest !== false;
+    const Wl = Math.min(Rs, Rm + R0 + c), nlf = Math.ceil(Wl / c), NLf = 2 * nlf + 1, lat = jl => (jl - nlf) * c;
+    const nW = Math.min(720, Math.max(90, Math.ceil(2 * Math.PI * Math.max(Rm, 1) / Math.max(0.3, R0 / 2)))), RW = []; for (let j = 0; j < nW; j++) { const a = new Float32Array(nu); rad(j / nW * 2 * Math.PI, a); RW.push(a); }
+    const tipW = (i, ph) => { let t = ph / (2 * Math.PI) * nW; t = ((t % nW) + nW) % nW; const j0 = Math.floor(t) % nW, f = t - Math.floor(t), j1 = (j0 + 1) % nW; return RW[j0][i] * (1 - f) + RW[j1][i] * f; };
+    const OFF2 = []; if (fl > 0) for (let dl = -Math.ceil(rsh / c); dl <= Math.ceil(rsh / c); dl++) for (let di = -Math.ceil(rsh / cu); di <= Math.ceil(rsh / cu); di++) if (Math.hypot(di * cu, dl * c) <= rsh + 1e-9) OFF2.push([di, dl]);
+    const hFl = l => { const R = core + R0; return Math.max(0, Math.abs(l) < R ? Math.sqrt(R * R - l * l) - R0 : 0); };
+    const zbuf = phi => { const sn = Math.sin(phi), cs = Math.cos(phi), Hs = new Float32Array(nu * NLf).fill(-Infinity);
+      for (let t = 0; t < n; t++) { const o = t * 3, A = [], Lt = [], Ut = [];
+        for (let v = 0; v < 3; v++) { const p_ = P[o + v], q_ = Q[o + v]; A.push(p_ * sn + q_ * cs); Lt.push((p_ * cs - q_ * sn) / c + nlf); Ut.push((U[o + v] - u0) / cu); }
+        if (A[0] < 0 && A[1] < 0 && A[2] < 0) continue;
+        for (let e = 0; e < 3; e++) { const e2 = (e + 1) % 3, ns = Math.ceil(2 * Math.max(Math.abs(Ut[e2] - Ut[e]), Math.abs(Lt[e2] - Lt[e]))) + 1; /* arêtes posées sur les 4 cases voisines : une paroi verticale (vue de la face) n'est jamais manquée entre deux cases (au pire 1 case de trop : matière laissée, jamais d'entaille) */
+          for (let k = 0; k <= ns; k++) { const t = k / ns, fi = Ut[e] + (Ut[e2] - Ut[e]) * t, fj = Lt[e] + (Lt[e2] - Lt[e]) * t, z = A[e] + (A[e2] - A[e]) * t;
+            for (const i of [Math.floor(fi), Math.ceil(fi)]) for (const j of [Math.floor(fj), Math.ceil(fj)]) if (i >= 0 && i < nu && j >= 0 && j < NLf) { const q = i * NLf + j; if (z > Hs[q]) Hs[q] = z; } } }
+        const [ax_, bx, qx] = Ut, [ay_, by, qy] = Lt, den = (by - qy) * (ax_ - qx) + (qx - bx) * (ay_ - qy); if (Math.abs(den) < 1e-12) continue;
+        const i0 = Math.max(0, Math.ceil(Math.min(ax_, bx, qx) - 1e-9)), i1 = Math.min(nu - 1, Math.floor(Math.max(ax_, bx, qx) + 1e-9)), j0 = Math.max(0, Math.ceil(Math.min(ay_, by, qy) - 1e-9)), j1 = Math.min(NLf - 1, Math.floor(Math.max(ay_, by, qy) + 1e-9));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const l1 = ((by - qy) * (i - qx) + (qx - bx) * (j - qy)) / den, l2 = ((qy - ay_) * (i - qx) + (ax_ - qx) * (j - qy)) / den, l3 = 1 - l1 - l2; if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue; const z = l1 * A[0] + l2 * A[1] + l3 * A[2], q = i * NLf + j; if (z > Hs[q]) Hs[q] = z; } }
+      return Hs; };
+    const drop = (Hs, jl, out) => { const l = lat(jl), f0 = hFl(l); let nh = 0; for (let i = 0; i < nu; i++) { let m = f0; for (const [di, dl, h] of OFF) { const ii = i + di, jj = jl + dl; if (ii < 0 || ii >= nu || jj < 0 || jj >= NLf) continue; const z = Hs[ii * NLf + jj] - h; if (z > m) m = z; }
+        if (fl > 0) { let mh = -Infinity; for (const [di, dl] of OFF2) { const ii = i + di, jj = jl + dl; if (ii < 0 || ii >= nu || jj < 0 || jj >= NLf) continue; const z = Hs[ii * NLf + jj] - fl; if (z > mh) mh = z; } if (mh > m + 1e-3) { m = mh; nh++; } }
+        out[i] = Math.min(Rs + 1, m); } return nh; };
+    const XY = (u, v) => alongX ? [u, v] : [v, u];
+    const mv = [], dm = [], Lc2 = Lc / (2 * Math.PI), feed = +tool.feed || 1000, plunge = +tool.plunge || feed / 3, top = 0.5, safe = M.safeZ;
+    let phi = 0, aF = 0, cz = null, cl = 0, cu_ = 0, prevV = null, rmin = Infinity, nHold = 0, nCut = 0;
+    const dmPush = (g, u, l, z, f) => { const h = z + Rs, r = Math.hypot(l, h), v = (phi + Math.atan2(l, h)) * Lc2, vw = ((v % Lc) + Lc) % Lc, zz = r - Rs, [x, y] = XY(u, vw);
+      if (prevV !== null && Math.abs(vw - prevV.v) > Lc / 2 && g === 1) { const pz = Math.max(prevV.z, zz, top); const [px, py] = XY(prevV.u, prevV.v); dm.push({ g: 0, x: px, y: py, z: pz }); dm.push({ g: 0, x, y, z: pz }); dm.push({ g: 1, x, y, z: zz, f: plunge }); }
+      else dm.push(f ? { g, x, y, z: zz, f } : { g, x, y, z: zz }); prevV = { u, v: vw, z: zz }; };
+    const put = (g, u, l, h, f) => { const z = h - Rs, [x, y] = XY(u, l), m = f ? { g, x, y, z, f, a: aF } : { g, x, y, z, a: aF }; mv.push(m); dmPush(g, u, l, z, f); cz = z; cl = l; cu_ = u; if (g === 1) rmin = Math.min(rmin, Math.hypot(l, h) - Rs); };
+    const putZ = (g, z, f) => put(g, cu_, cl, z + Rs, f);
+    const goTo = (u, l, h) => { if (cz === null || cz < top) putZ(0, Math.max(cz === null ? safe : cz, top)); put(0, u, l, Math.max(cz, top) + Rs); if (cz > top) putZ(0, top); put(1, u, l, h, plunge); };
+    const fin = p.rlOp === 'finish', allowI = fin ? 0 : allow, tolN = Math.max(0.08, 0.02 * D);
+    const lines = []; { const k = Math.floor(Wl / step); for (let t = -k; t <= k; t++) lines.push(Math.max(0, Math.min(NLf - 1, Math.round(t * step / c) + nlf))); }
+    const T = new Float32Array(nu), need = new Uint8Array(nu), dil = Math.max(1, Math.ceil(R0 / cu));
+    const spanRun = (segs, hAt, fw, ln) => { const l = lat(ln); segs.forEach(([a0_, a1_], si) => { const idx = k => fw ? k : nu - 1 - k, i0 = idx(a0_);
+        if (si && (a0_ - segs[si - 1][1]) * cu < 2 * D) { let hi = -Infinity; for (let k = segs[si - 1][1]; k <= a0_; k++) hi = Math.max(hi, hAt(idx(k)) + 0.3); hi = Math.min(Rs + top, Math.max(hi, cz + Rs)); put(1, cu_, l, hi, plunge); put(1, u0 + i0 * cu, l, hi, feed); put(1, u0 + i0 * cu, l, hAt(i0), plunge); }
+        else goTo(u0 + i0 * cu, l, hAt(i0));
+        for (let k = a0_ + 1; k <= a1_; k++) { const i = idx(k); if (k < a1_ && Math.abs(hAt(idx(k - 1)) + hAt(idx(k + 1)) - 2 * hAt(i)) < 5e-4) continue; put(1, u0 + i * cu, l, hAt(i), feed); } nCut++; }); };
+    const oW = (typeof originOf === 'function' ? originOf(st) : [0, 0])[alongX ? 1 : 0], Adeg = f => a0 * 180 / Math.PI + f * 360 / NF; /* angle A écrit dans le G-code = angle de la face (origine de l'enroulement comprise) */
+    for (let f = 0; f < NF; f++) { aF = oW + Adeg(f) / 360 * Math.PI * Dw; phi = aF / Lc2; const Hs = zbuf(phi);
+      if (cz !== null) { putZ(0, Math.max(cz, safe)); } prevV = null;
+      { const [x, y] = XY(cu_, cl); const z = Math.max(cz === null ? safe : cz, safe); mv.push({ g: 0, x, y, z, a: aF }); cz = z; }
+      const Tl = lines.map(jl => { const a = new Float32Array(nu); nHold += drop(Hs, jl, a); return a; });
+      if (fin) { lines.forEach((jl, li) => { const Tj = Tl[li], l = lat(jl); need.fill(0);
+          for (let i = 0; i < nu; i++) { const hc = Tj[i] + R0, rc = Math.hypot(l, hc); if (!restOnly || rc < tipW(i, phi + Math.atan2(l, hc)) + R0 - tolN) for (let d = -dil; d <= dil; d++) { const ii = i + d; if (ii >= 0 && ii < nu) need[ii] = 1; } }
+          const fw = li % 2 === 0, segs = []; let s0 = -1; for (let k = 0; k <= nu; k++) { const i = fw ? k : nu - 1 - k, on = k < nu && need[i]; if (on && s0 < 0) s0 = k; if (!on && s0 >= 0) { if (k - 1 > s0) segs.push([s0, k - 1]); s0 = -1; } }
+          if (segs.length) spanRun(segs, i => Tj[i], fw, jl); }); }
+      else { const pass = Math.max(0.1, p.pass === '' || p.pass == null ? (+tool.pass || D / 2) : +p.pass), dh = Math.max(c, 0.2);
+        const MT = lines.map(jl => { const l = lat(jl), a = new Float32Array(nu), h0 = Math.abs(l) < Rs ? Math.sqrt(Rs * Rs - l * l) : -Infinity; for (let i = 0; i < nu; i++) { let m = -Infinity; for (let h = h0; h > hFl(l) - 1e-9; h -= dh) { if (Math.hypot(l, h) < tipW(i, phi + Math.atan2(l, h)) - 1e-6) { m = h; break; } } a[i] = m; } return a; });
+        let hi = -Infinity, lo = Infinity; MT.forEach((a, li) => { for (let i = 0; i < nu; i++) if (a[i] > Tl[li][i] + allowI + 0.01) { hi = Math.max(hi, a[i]); lo = Math.min(lo, Tl[li][i] + allowI); } });
+        if (hi > lo) { const lv = []; for (let h = hi - pass; h > lo + 1e-6; h -= pass) lv.push(h); lv.push(lo);
+          lv.forEach((hk, k) => { const hp = k ? lv[k - 1] : Infinity; lines.forEach((jl, li) => { const Tj = Tl[li], Mj = MT[li], fw = (k * lines.length + li) % 2 === 0, tgt = i => Math.max(hk, Tj[i] + allowI), segs = []; let s0 = -1;
+              for (let kk = 0; kk <= nu; kk++) { const i = fw ? kk : nu - 1 - kk, on = kk < nu && tgt(i) < Math.min(Mj[i], Math.max(hp, Tj[i] + allowI)) - 0.01; if (on && s0 < 0) s0 = kk; if (!on && s0 >= 0) { segs.push([s0, kk - 1]); s0 = -1; } }
+              if (segs.length) spanRun(segs, tgt, fw, jl); }); }); } }
+      if (cz !== null) putZ(0, Math.max(cz, safe)); }
+    if (!nCut) throw new Error(restOnly ? tr('Faces indexées : rien à reprendre, le tour complet atteint déjà toute la surface avec cette fraise.') : tr('Faces indexées : rien à usiner.'));
+    if (nHold) warns.push(trf('Faces indexées : à {n} endroits, le creux est plus profond que la longueur de coupe ({l} mm) : la fraise est remontée pour que le porte-outil ne touche pas la pièce. Une fraise plus longue irait plus loin.', { n: nHold, l: fr(fl, 1) }));
+    else if (!(fl > 0)) warns.push(tr('Faces indexées : la longueur de coupe de la fraise n’est pas renseignée : COPO ne vérifie pas que le porte-outil passe dans les creux profonds.'));
+    if (restOnly) warns.push(tr('Faces indexées : reprise après le tour complet calculée avec cette même fraise ; usinez d’abord le tour complet.'));
+    if (fin && restOnly) warns.push(tr('Faces indexées : là où le tour complet a laissé beaucoup de matière, faites d’abord une ébauche en faces indexées.'));
+    const info = trf('Faces indexées : {n} faces (A bloqué à {a}), {w} mm de large, {l} mm le long de l’axe.', { n: NF, a: Array.from({ length: NF }, (_, k) => fr(Adeg(k), 1).replace(/[,.]0$/, '') + '°').join(', '), w: fr(2 * Wl, 1), l: fr(u1 - u0, 1) });
+    return { moves: mv, dmoves: dm, rotIdx: true, warns, info, stats: { min: rmin } }; }
   /* angles : pas latéral mesuré sur le modèle (finition) ou sur le brut (ébauche) */
   const Rref = fin ? Math.max(core + 0.5, Math.min(Rs, Rm)) : Rs, nA = Math.max(8, Math.ceil(2 * Math.PI * Rref / step)), dv = Lc / nA, RR = []; for (let j = 0; j < nA; j++) { const a = new Float32Array(nu); rad(j / nA * 2 * Math.PI, a); RR.push(a); }
   const mb = new MB(M), feed = +tool.feed || 1000, plunge = +tool.plunge || feed / 3, XY = (u, v) => alongX ? [u, v] : [v, u], Z = r => r - Rs, top = 0.5;
