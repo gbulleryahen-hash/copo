@@ -649,6 +649,7 @@ function libRender() {
     const flat = { ...f, type: (t.type === 'engrave' || t.type === 'taper' || t.type === 'engball') ? 'v' : t.type };
     { const cr = $('#tCrest'); if (cr) { const F = v => LANG === 'fr' ? fr(v, v < 0.1 ? 3 : 2) : v.toFixed(v < 0.1 ? 3 : 2), cs = crestOf(t, f.step), conic = t.type !== 'flat' && t.type !== 'ball'; cr.textContent = conic ? trf('Crêtes laissées sur un fond plat : {a} mm avec le pas latéral, {b} mm avec le pas de la dernière passe.', { a: F(cs), b: F(crestOf(t, f.stepF)) }) : t.type === 'ball' ? trf('Crêtes laissées sur un fond plat avec ce pas latéral : {a} mm.', { a: F(cs) }) : ''; cr.hidden = !cr.textContent; } }
     if (t.type === 'form') libProfShow(t);
+    { const dt = $('#libDefTool'); if (dt) dt.checked = !!(S.stock && S.stock.defTool === t.id); }
     toolFzSync(flat); $('#toolCalc').textContent = t.type === 'taper' ? (() => { const h = taperHalfAngle(t.dia, t.tipR, t.flen); return h > 0 ? trf('Angle déduit : {a}° de dépouille (angle inclus {b}°)', { a: fr(h, 2), b: fr(2 * h, 2) }) : tr('Vérifiez D, R et L : il faut D/2 > R et L > R.'); })() : toolCalcText(flat);
   }
   illRefresh();
@@ -960,3 +961,6 @@ function libProfPick() { const t = libTool(libSel); if (!t || t.type !== 'form')
   if (!sh) return toast(tr('Sélectionnez d’abord un vecteur ouvert : la moitié droite du profil, axe à gauche, pointe en bas.'));
   const P = libProfFrom(sh); let rm = 0; for (const q of P) rm = Math.max(rm, q[0]); if (!(rm > 0.05)) return toast(tr('Ce vecteur n’a pas de largeur : dessinez la moitié du profil, de l’axe vers l’extérieur.'));
   const auto = t.name === libToolName(t); t.prof = P; t.dia = +(2 * rm).toFixed(3); if (auto) t.name = libToolName(t); libChanged(t); libRender(); toast(trf('Profil enregistré : Ø {d} mm.', { d: fr(t.dia, 2) })); }
+
+/* 1.723 (issue 99) : fraise par défaut des nouveaux parcours, gardée dans le projet (et donc dans ses modèles) */
+{ const dt = document.getElementById('libDefTool'); if (dt) dt.addEventListener('change', () => { const t = libTool(libSel); if (!t) return; if (dt.checked) { S.stock.defTool = t.id; toast(trf('« {n} » sera la fraise des nouveaux parcours de ce projet. Enregistrez-le comme modèle pour la garder dans vos nouveaux documents.', { n: t.name })); } else { delete S.stock.defTool; toast(tr('Fraise par défaut : de nouveau la fraise droite de 6 mm, ou la première de la liste.')); } commit(false); }); }

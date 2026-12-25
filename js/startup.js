@@ -368,7 +368,7 @@ async function tplAll() { try { const db = await idb(); return await new Promise
 async function tplGet(key) { try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('recent').objectStore('recent').get(key); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); } catch { return null; } }
 async function tplPut(e) { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('recent', 'readwrite'); tx.objectStore('recent').put(e); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
 function tplText() { const o = JSON.parse(projJSON()); delete o.tpData; return o; } /* les parcours se recalculent à l'ouverture */
-async function tplSaveAs() { closeMenus(); if (!projHasWork()) return toast(tr('Le projet est vide : dessinez ou ouvrez quelque chose avant d’en faire un modèle.'));
+async function tplSaveAs() { closeMenus(); /* 1.723 (issue 99) : un modèle peut ne contenir que des réglages (brut, origine, machine, outils) */
   const def = (curFile || '').replace(/\.copo(-tpl)?$/i, '') || tr('Mon modèle'), nm = ((window.prompt && window.prompt(tr('Nom du modèle'), def)) || '').trim(); if (!nm) return;
   const L = await tplAll(), ex = L.find(x => x.name.toLowerCase() === nm.toLowerCase()); if (ex && !(window.confirm && window.confirm(trf('Le modèle « {n} » existe déjà. Le remplacer ?', { n: ex.name })))) return;
   try { const o = tplText(); await tplPut({ key: ex ? ex.key : 'tpl:' + uid(), name: nm, when: Date.now(), text: JSON.stringify(o), thumb: projThumb(o) }); toast(trf('Modèle « {n} » enregistré : il est sur l’écran d’accueil (Fichier › Nouveau à partir d’un modèle).', { n: nm })); } catch { toast(tr('Copie impossible : la mémoire du navigateur est pleine.')); } }
@@ -432,7 +432,7 @@ function coWelcome() {
     const rx = e.target.closest('[data-recx]'); if (rx) { e.stopPropagation(); const k = rx.dataset.recx; recentDel(k); rx.closest('.cw-it').remove(); if (!w.querySelector('#cwRec .cw-it')) w.querySelector('#cwRecSec').hidden = true; return; }
     const b = e.target.closest('[data-cw],[data-ex],[data-rec],[data-tpl]'); if (!b && e.target !== w) return;
     if (!b) return go();
-    if (b.dataset.cw === 'new') return go(() => { if (S.shapes.length || S.tps.length || S.images.length) { newArm = Date.now(); act('new'); } });
+    if (b.dataset.cw === 'new') return go(() => { if (S.shapes.length || S.tps.length || S.images.length || tplDefKey()) { newArm = Date.now(); act('new'); } });
     if (b.dataset.cw === 'open') return go(() => act('open'));
     if (b.dataset.ex) return go(() => exampleOpen(EXAMPLES.find(x => x.id === b.dataset.ex)));
     if (b.dataset.rec) { const r = REC.find(x => x.key === b.dataset.rec); if (r) return go(() => recentOpen(r)); }

@@ -63,7 +63,9 @@ const S = {
   form: null, editTp: null, activeTp: null, toolSel: 't2', font: null, ne: null, measure: null,
 };
 // outil par défaut : la fraise droite de 6 mm du projet si elle convient, sinon le premier outil qui convient
-const toolDef = ok => S.tools.find(t => ok(t) && t.type === 'flat' && Math.abs(t.dia - 6) < 0.01) || S.tools.find(ok);
+const toolDef = ok => { const d = S.stock && S.stock.defTool; /* 1.723 (issue 99) : fraise par défaut choisie dans la bibliothèque (réglage du projet, donc des modèles) */
+  if (d) { try { let t = S.tools.find(x => x.libId === d && ok(x)); if (!t && typeof libTool === 'function') { const L = libTool(d); if (L && ok(libProjVals(L, projMat()))) t = libToProject(L, projMat()); } if (t) return t; } catch { } }
+  return S.tools.find(t => ok(t) && t.type === 'flat' && Math.abs(t.dia - 6) < 0.01) || S.tools.find(ok); };
 const profDepth = () => S.stock && +S.stock.t > 0 && !(S.stock.rotary && S.stock.rotary.on) ? +(+S.stock.t).toFixed(3) : 6; // profil : par défaut toute l'épaisseur du brut
 // relief : fraise proposée = la plus proche de 6 mm (droite en ébauche, hémisphérique en finition, sinon conique à bout rond)
 const relToolDef = fin => { const near = L => L.sort((a, c) => Math.abs(a.dia - 6) - Math.abs(c.dia - 6) || a.dia - c.dia)[0]; return fin ? near(S.tools.filter(t => t.type === 'ball')) || near(S.tools.filter(t => t.type === 'v' && +t.tipR > 0)) : near(S.tools.filter(t => t.type === 'flat')); };
