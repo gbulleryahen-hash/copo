@@ -220,7 +220,7 @@ function makeSim(stock, tps, tools, rapid, target) {
     for (const m of (tp.dmoves || tp.moves)) {
       if (m.g === 4) { T += (m.p || 0) / 60; continue; }
       if (m.thS && tp.threads && tp.threads[m.thS - 1]) thr.push({ g: tp.threads[m.thS - 1], face, t0: T, t1: T });
-      if (p) { const len = Math.hypot(m.x - p[0], m.y - p[1], m.z - p[2]), dt = len / (m.g === 0 ? rapid : (m.f || 1000)); segs.push({ a: p, b: [m.x, m.y, m.z], K, C, tool, g: m.g, face, tp: tp.id, type: tp.type }); T += dt; cum.push(T); }
+      if (p) { const len = Math.hypot(m.x - p[0], m.y - p[1], m.z - p[2]), dt = len / (m.g === 0 ? rapid : (m.f || 1000)); segs.push({ a: p, b: [m.x, m.y, m.z], K, C, tool, g: m.g, face, tp: tp.id, type: tp.type, af: m.af }); T += dt; cum.push(T); }
       if (m.thE && thr.length) thr[thr.length - 1].t1 = T;
       p = [m.x, m.y, m.z];
     }
@@ -308,9 +308,9 @@ function simTo(S3, T) { // avance (seulement) jusqu'au temps T ; renvoie la posi
   const { segs, cum } = S3;
   while (S3.idx < segs.length) {
     const s = segs[S3.idx], t1 = cum[S3.idx], t0 = S3.idx ? cum[S3.idx - 1] : 0;
-    if (T >= t1) { simSeg(S3, s, S3.frac, 1); if (s.C) simColl(S3, s, S3.frac, 1, t0, t1); S3.idx++; S3.frac = 0; continue; }
-    const f = t1 > t0 ? Math.max(0, (T - t0) / (t1 - t0)) : 1; if (f > S3.frac) { simSeg(S3, s, S3.frac, f); if (s.C) simColl(S3, s, S3.frac, f, t0, t1); S3.frac = f; }
-    thrCutTo(S3, T); const a = s.a, b = s.b; return { p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], tool: s.tool, face: s.face };
+    if (T >= t1) { if (!S3.vox) { simSeg(S3, s, S3.frac, 1); if (s.C) simColl(S3, s, S3.frac, 1, t0, t1); } S3.idx++; S3.frac = 0; continue; }
+    const f = t1 > t0 ? Math.max(0, (T - t0) / (t1 - t0)) : 1; if (f > S3.frac) { if (!S3.vox) { simSeg(S3, s, S3.frac, f); if (s.C) simColl(S3, s, S3.frac, f, t0, t1); } S3.frac = f; }
+    thrCutTo(S3, T); const a = s.a, b = s.b; return { p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], tool: s.tool, face: s.face, af: s.af };
   }
   if (!S3.collAll) S3.collAll = (S3.coll || []).slice(); /* liste complète, gardée quand on revient en arrière */
   thrCutTo(S3, T); const l = segs[segs.length - 1]; return l ? { p: l.b.slice(), tool: l.tool, face: l.face } : null;
@@ -591,8 +591,10 @@ function v3Render() {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, V3.tex); gl.uniform1i(u('uH'), 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, V3.texB); gl.uniform1i(u('uB'), 1);
   const show = $('#v3Show').value;
-  if (show !== 'paths') { gl.bindVertexArray(V3.vao); gl.uniform1f(u('uBot'), 0); gl.drawElements(gl.TRIANGLES, V3.onlyKeep ? V3.nNoFrame : V3.nIdx, gl.UNSIGNED_INT, 0);
+  if (show !== 'paths' && !S3.vox) { gl.bindVertexArray(V3.vao); gl.uniform1f(u('uBot'), 0); gl.drawElements(gl.TRIANGLES, V3.onlyKeep ? V3.nNoFrame : V3.nIdx, gl.UNSIGNED_INT, 0);
     if (!wrapInfo()) { gl.uniform1f(u('uBot'), 1); gl.drawElements(gl.TRIANGLES, V3.nGrid, gl.UNSIGNED_INT, 0); } gl.bindVertexArray(null); }
+  if (show !== 'paths' && S3.vox && V3.vx) { gl.useProgram(V3.tprog); const t = n => gl.getUniformLocation(V3.tprog, n); gl.uniform4f(t('uWrap'), 0, 0, 0, 1); gl.uniformMatrix4fv(t('uMVP'), false, mvp); gl.uniformMatrix4fv(t('uModel'), false, model); gl.uniform3fv(t('uL'), L); gl.uniform3fv(t('uC'), mat3d().top); gl.uniform1f(t('uTZ'), 1); gl.uniform3fv(t('uOff'), [0, 0, 0]); gl.uniform1f(t('uCut'), 0);
+    gl.bindVertexArray(V3.vx.vao); gl.drawElements(gl.TRIANGLES, V3.vx.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null); }
   if (show !== 'stock' && V3.lvao) {
     gl.useProgram(V3.lprog); wrapU(gl, V3.lprog); const lu = n => gl.getUniformLocation(V3.lprog, n);
     gl.uniformMatrix4fv(lu('uMVP'), false, mvp); gl.uniformMatrix4fv(lu('uModel'), false, model); gl.uniform1f(lu('uLift'), show === 'both' ? 0.0015 : 0);
@@ -623,6 +625,8 @@ function v3Render() {
   }
   if ($('#v3Tool').checked && V3.cur && V3.cur.tool) {
     const m = v3ToolMesh(V3.cur.tool); gl.useProgram(V3.tprog); wrapU(gl, V3.tprog); const t = n => gl.getUniformLocation(V3.tprog, n);
+    if (V3.cur.af !== undefined && wrapInfo()) { /* 1.725 : faces indexées : la fraise reste parallèle à la direction de la face (A bloqué), pas tournée vers l'axe */ const Wi = wrapInfo(), w = wrapPt(V3.cur.p), th = V3.cur.af - Wi.c / Wi.R, c_ = Math.cos(th), s_ = Math.sin(th), Rm = Wi.ax ? [c_, 0, -s_, 0, 0, 1, 0, 0, s_, 0, c_, 0, w[0], w[1], w[2], 1] : [1, 0, 0, 0, 0, c_, s_, 0, 0, -s_, c_, 0, w[0], w[1], w[2], 1];
+      gl.uniform4f(t('uWrap'), 0, 0, 0, 1); gl.uniformMatrix4fv(t('uMVP'), false, mvp); gl.uniformMatrix4fv(t('uModel'), false, m4mul(model, Rm)); gl.uniform1f(t('uTZ'), 1); gl.uniform3fv(t('uOff'), [0, 0, 0]); gl.uniform3fv(t('uL'), L); gl.uniform3fv(t('uC'), V3.collNow ? [0.92, 0.22, 0.2] : [0.78, 0.8, 0.84]); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); gl.bindVertexArray(null); v3Cube(); return; }
     const c2 = V3.cur.face === 2, tp_ = c2 ? [V3.cur.p[0], V3.cur.p[1], -S3.t - V3.cur.p[2]] : V3.cur.p; gl.uniformMatrix4fv(t('uMVP'), false, mvp); gl.uniformMatrix4fv(t('uModel'), false, model); gl.uniform1f(t('uTZ'), c2 ? -1 : 1); gl.uniform3fv(t('uOff'), tp_); gl.uniform3fv(t('uL'), L); gl.uniform3fv(t('uC'), V3.collNow ? [0.92, 0.22, 0.2] : [0.78, 0.8, 0.84]);
     gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); gl.bindVertexArray(null);
   }
@@ -927,6 +931,69 @@ async function sheetPdf() {
   finally { fr0.remove(); }
 }
 $('#shPdf').onclick = () => tpEnsure(sheetPdf, tr('la fiche de gamme'));
+/* ---------- 1.725 (issue 122) : simulation volumique d'un projet rotatif ----------
+   La grille de hauteurs (un rayon par angle) ne peut pas garder un surplomb : une fraise passée sous le bras d'une statuette (faces indexées) effaçait le bras.
+   Ici la pièce est une grille de cubes (voxels) dans son propre repère (u le long de l'axe, p, q en travers) : chaque passe retire le volume balayé par la fraise,
+   tenue verticale sur la face (faces indexées) ou dirigée vers l'axe (tour complet, parcours enroulés). Surface extraite par « surface nets », lissée. */
+const vxIdx = tp => tp.type === 'relief' && tp.p && tp.p.rlAround && tp.p.rlIdx && tp.moves && tp.moves.some(m => m.a !== undefined);
+function vxWant(tps) { return !!(wrapInfo() && tps.some(vxIdx)); }
+function vxBuild(tps, q) {
+  const st = S.stock, W = wrapInfo(), alongX = !W.ax, Rs = W.R, Lax = alongX ? st.w : st.h, target = [1e7, 2.2e7, 4e7][Math.max(0, Math.min(2, (q || 1) - 1))];
+  const c = Math.max(0.15, Math.cbrt(Lax * (2 * Rs + 2) * (2 * Rs + 2) / target)), N0 = Math.ceil(Lax / c) + 1, N1 = Math.ceil((2 * Rs + 2 * c) / c) + 1, N2 = N1, o1 = -(Rs + c), N12 = N1 * N2;
+  const G = new Uint8Array(N0 * N12); { const sl = new Uint8Array(N12); for (let j = 0; j < N1; j++) for (let k = 0; k < N2; k++) { const p = o1 + j * c, qq = o1 + k * c; if (p * p + qq * qq <= Rs * Rs) sl[j * N2 + k] = 1; } for (let i = 0; i < N0; i++) G.set(sl, i * N12); }
+  let nSt = 0;
+  for (const tp of tps) { const tool = S.tools.find(x => x.id === tp.toolId); if (!tool || !tp.moves || (tp.face === 2)) continue; if (tool.type === 'thread') continue;
+    const R0 = Math.max(c * 0.5, tool.dia / 2), pf = toolProf(tool), NT = 48, PT = new Float32Array(NT + 1); for (let k = 0; k <= NT; k++) PT[k] = pf(R0 * k / NT);
+    const Hc = Math.max(tool.dia, 3 * c, PT[NT] + c), R2 = R0 * R0;
+    const stamp = (u, l, h, phi) => { const sn = Math.sin(phi), cs = Math.cos(phi), tp_ = h * sn + l * cs, tq = h * cs - l * sn; nSt++;
+      /* boîte : rectangle de la fraise dans le repère de la face (latéral ±R0, hauteur 0..Hc), tourné */
+      let pmin = Infinity, pmax = -Infinity, qmin = Infinity, qmax = -Infinity; for (const dl of [-R0, R0]) for (const dh of [0, Hc]) { const pp = tp_ + dh * sn + dl * cs, qq = tq + dh * cs - dl * sn; if (pp < pmin) pmin = pp; if (pp > pmax) pmax = pp; if (qq < qmin) qmin = qq; if (qq > qmax) qmax = qq; }
+      const i0 = Math.max(0, Math.ceil((u - R0) / c)), i1 = Math.min(N0 - 1, Math.floor((u + R0) / c)), j0 = Math.max(0, Math.ceil((pmin - o1) / c)), j1 = Math.min(N1 - 1, Math.floor((pmax - o1) / c)), k0 = Math.max(0, Math.ceil((qmin - o1) / c)), k1 = Math.min(N2 - 1, Math.floor((qmax - o1) / c));
+      for (let i = i0; i <= i1; i++) { const du = i * c - u, du2 = du * du; if (du2 > R2) continue; const bi = i * N12;
+        for (let j = j0; j <= j1; j++) { const P = o1 + j * c - tp_, bj = bi + j * N2;
+          for (let k = k0; k <= k1; k++) { const q_ = bj + k; if (!G[q_]) continue; const Q = o1 + k * c - tq, dl = P * cs - Q * sn, rr = du2 + dl * dl; if (rr > R2) continue; const dh = P * sn + Q * cs; if (dh < 0 || dh > Hc) continue;
+            const x = Math.sqrt(rr) / R0 * NT, kk = Math.min(NT - 1, x | 0), f = x - kk; if (dh >= PT[kk] * (1 - f) + PT[kk + 1] * f - 1e-6) G[q_] = 0; } } } };
+    const idx = vxIdx(tp), mv = idx ? tp.moves : (tp.dmoves || tp.moves); let pr = null;
+    for (const m of mv) { if (m.g === 4 || typeof m.x !== 'number') { continue; }
+      let u, l, h, ph; if (idx) { u = alongX ? m.x : m.y; l = alongX ? m.y : m.x; h = m.z + Rs; ph = m.a / Rs; } else { u = alongX ? m.x : m.y; const v = alongX ? m.y : m.x; l = 0; h = m.z + Rs; ph = v / Rs; }
+      const cur = { u, l, h, ph, g: m.g };
+      if (pr && (cur.h < Rs + 1e-6 || pr.h < Rs + 1e-6) && Math.abs(cur.ph - pr.ph) < Math.PI) { const dv = (cur.ph - pr.ph) * Math.max(cur.h, pr.h), L = Math.hypot(cur.u - pr.u, cur.l - pr.l, cur.h - pr.h, dv), n = Math.max(1, Math.ceil(L / (0.6 * c)));
+        for (let s = 1; s <= n; s++) { const f = s / n; stamp(pr.u + (cur.u - pr.u) * f, pr.l + (cur.l - pr.l) * f, pr.h + (cur.h - pr.h) * f, pr.ph + (cur.ph - pr.ph) * f); }
+      }
+      pr = cur; } }
+  return { G, N0, N1, N2, c, o1, Rs, W, alongX, nSt };
+}
+/* surface nets sur la grille binaire, deux tranches en mémoire ; sommets lissés (Laplace) puis placés dans la vue (même angle que la vue enroulée) */
+function vxMesh(V) {
+  const { G, N0, N1, N2, c, o1, W, alongX } = V, N12 = N1 * N2, at = (i, j, k) => (i < 0 || j < 0 || k < 0 || i >= N0 || j >= N1 || k >= N2) ? 0 : G[i * N12 + j * N2 + k];
+  const C1 = N1 + 1, C2 = N2 + 1; let prevS = new Int32Array(C1 * C2).fill(-1), curS = new Int32Array(C1 * C2).fill(-1);
+  let P = new Float32Array(1 << 18), nv = 0; const Q = []; const grow = () => { const n = new Float32Array(P.length * 2); n.set(P); P = n; };
+  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], OF = [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 1, 1]];
+  for (let i = -1; i < N0; i++) { curS.fill(-1);
+    for (let j = -1; j < N1; j++) for (let k = -1; k < N2; k++) { let m = 0; for (let b = 0; b < 8; b++) if (at(i + OF[b][0], j + OF[b][1], k + OF[b][2])) m |= 1 << b; if (m === 0 || m === 255) continue;
+      let sx = 0, sy = 0, sz = 0, ne = 0; for (const [a, b] of E) if (((m >> a) & 1) !== ((m >> b) & 1)) { sx += (OF[a][0] + OF[b][0]) / 2; sy += (OF[a][1] + OF[b][1]) / 2; sz += (OF[a][2] + OF[b][2]) / 2; ne++; }
+      if ((nv + 1) * 3 > P.length) grow(); P[nv * 3] = i + sx / ne; P[nv * 3 + 1] = j + sy / ne; P[nv * 3 + 2] = k + sz / ne; const ci = (j + 1) * C2 + (k + 1); curS[ci] = nv++;
+      /* arêtes partant du coin 0 (i, j, k) selon chaque axe : un quadrilatère avec les cellules voisines */
+      const v0 = m & 1; if (j >= 0 && k >= 0 && (v0 !== ((m >> 4) & 1))) { const a = curS[ci], b = curS[ci - C2], d = curS[ci - 1], e = curS[ci - C2 - 1]; if (a >= 0 && b >= 0 && d >= 0 && e >= 0) Q.push(a, b, e, d); } /* axe u : cellules (i, j-1..j, k-1..k) */
+      if (i >= 0 && k >= 0 && (v0 !== ((m >> 2) & 1))) { const a = curS[ci], b = prevS[ci], d = curS[ci - 1], e = prevS[ci - 1]; if (a >= 0 && b >= 0 && d >= 0 && e >= 0) Q.push(a, b, e, d); } /* axe p */
+      if (i >= 0 && j >= 0 && (v0 !== ((m >> 1) & 1))) { const a = curS[ci], b = prevS[ci], d = curS[ci - C2], e = prevS[ci - C2]; if (a >= 0 && b >= 0 && d >= 0 && e >= 0) Q.push(a, b, e, d); } /* axe q */ }
+    const t = prevS; prevS = curS; curS = t; }
+  if (!nv) return null;
+  /* lissage : 3 passes de Laplace (voisins le long des quadrilatères) */
+  const nq = Q.length / 4; for (let it = 0; it < 4; it++) { const A = new Float32Array(nv * 3), Cn = new Uint16Array(nv);
+    for (let f = 0; f < nq; f++) for (let e = 0; e < 4; e++) { const a = Q[f * 4 + e], b = Q[f * 4 + (e + 1) % 4]; A[a * 3] += P[b * 3]; A[a * 3 + 1] += P[b * 3 + 1]; A[a * 3 + 2] += P[b * 3 + 2]; Cn[a]++; A[b * 3] += P[a * 3]; A[b * 3 + 1] += P[a * 3 + 1]; A[b * 3 + 2] += P[a * 3 + 2]; Cn[b]++; }
+    for (let v = 0; v < nv; v++) if (Cn[v]) for (let d = 0; d < 3; d++) P[v * 3 + d] = P[v * 3 + d] * 0.4 + A[v * 3 + d] / Cn[v] * 0.6; }
+  /* vers la vue : u, p, q (mm) puis rotation de -c/R comme l'enroulement */
+  const be = -W.c / W.R, cb = Math.cos(be), sb = Math.sin(be), out = new Float32Array(nv * 6);
+  for (let v = 0; v < nv; v++) { const u = P[v * 3] * c, p = o1 + P[v * 3 + 1] * c, q = o1 + P[v * 3 + 2] * c, p2 = p * cb + q * sb, q2 = q * cb - p * sb; if (alongX) { out[v * 6] = u; out[v * 6 + 1] = W.c + p2; } else { out[v * 6] = W.c + p2; out[v * 6 + 1] = u; } out[v * 6 + 2] = q2 - W.R; }
+  const ix = new Uint32Array(nq * 6); for (let f = 0; f < nq; f++) { const a = Q[f * 4], b = Q[f * 4 + 1], d = Q[f * 4 + 2], e = Q[f * 4 + 3]; ix.set([a, b, d, a, d, e], f * 6);
+    for (const [x, y, z] of [[a, b, d], [a, d, e]]) { const ux = out[y * 6] - out[x * 6], uy = out[y * 6 + 1] - out[x * 6 + 1], uz = out[y * 6 + 2] - out[x * 6 + 2], vx = out[z * 6] - out[x * 6], vy = out[z * 6 + 1] - out[x * 6 + 1], vz = out[z * 6 + 2] - out[x * 6 + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const w of [x, y, z]) { out[w * 6 + 3] += nx; out[w * 6 + 4] += ny; out[w * 6 + 5] += nz; } } }
+  return { vb: out, ix, nv, nt: nq * 2 };
+}
+function vxUpload(M) { const gl = V3.gl; if (V3.vx) { gl.deleteVertexArray(V3.vx.vao); V3.vx = null; } if (!M) return; const vao = gl.createVertexArray(), vbo = gl.createBuffer(), ibo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, M.vb, gl.STATIC_DRAW);
+  const P = V3.tprog; let l = gl.getAttribLocation(P, 'aP'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 24, 0); l = gl.getAttribLocation(P, 'aN2'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 24, 12);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.ix, gl.STATIC_DRAW); gl.bindVertexArray(null); V3.vx = { vao, n: M.ix.length }; }
 function v3Open() {
   const tps = S.tps.filter(t => t.visible && !t.err && t.moves && t.moves.length);
   if (!tps.length) { toast('Aucun parcours à simuler : calculez d’abord un parcours.'); return; }
@@ -935,10 +1002,12 @@ function v3Open() {
   closeMenus && closeMenus();
   const t0 = performance.now(), q = +$('#v3Q').value || 1;
   const S3 = V3.S3 = makeSim(S.stock, tps, S.tools, S.machine.rapid, [500000, 1500000, 3500000][Math.max(0, Math.min(2, q - 1))]); V3.toolMesh.clear();
+  S3.vox = null; if (vxWant(tps)) { try { const t1 = performance.now(); const V = vxBuild(tps, q), Mx = vxMesh(V); vxUpload(Mx); S3.vox = { c: V.c, n: V.N0 * V.N1 * V.N2, ms: Math.round(performance.now() - t1), tri: Mx ? Mx.nt : 0 }; V.G = null; } catch (e) { console.error(e); S3.vox = null; } } else vxUpload(null); /* 1.725 (issue 122) : faces indexées : simulation volumique (surplombs gardés) */
   v3BuildMesh(); v3BuildPaths(); v3BuildThreads(); v3ResetView(); V3.T = 0;
-  const info = () => { const ms = Math.round(performance.now() - t0); $('#v3Info').textContent = S3.nx + ' × ' + S3.ny + ' points · ' + fr(S3.cx, 2) + ' mm' + (S3.ox || S3.oy || S3.nx * S3.cx < S3.w - 0.01 || S3.ny * S3.cy < S3.h - 0.01 ? ' (' + tr('zone usinée') + ')' : '') + ' · calcul ' + ms + ' ms'; };
+  const info = () => { const ms = Math.round(performance.now() - t0); if (S3.vox) { $('#v3Info').textContent = trf('Simulation volumique (faces indexées) : cubes de {c} mm, {t} triangles · état final de la pièce · calcul {ms} ms', { c: fr(S3.vox.c, 2), t: S3.vox.tri, ms }); return; } $('#v3Info').textContent = S3.nx + ' × ' + S3.ny + ' points · ' + fr(S3.cx, 2) + ' mm' + (S3.ox || S3.oy || S3.nx * S3.cx < S3.w - 0.01 || S3.ny * S3.cy < S3.h - 0.01 ? ' (' + tr('zone usinée') + ')' : '') + ' · calcul ' + ms + ' ms'; };
   const fin = () => { V3.busy = false; v3Busy(false); V3.cur = simTo(S3, S3.total); V3.T = S3.total; V3.dirty = true; v3Play(false); v3Ui(); v3Req(); info(); };
   /* simulation longue : calcul en tâche de fond, la fenêtre 3D reste utilisable (brut affiché en attendant) ; résultat identique au calcul direct */
+  if (S3.vox) { S3.idx = S3.segs.length; S3.frac = 0; fin(); return; } /* la matière est déjà calculée en volume : pas de grille de hauteurs */
   if (!WK.off && S3.segs.length > 20000) {
     const n = S3.segs.length, A = new Float64Array(n * 6), KI = new Int32Array(n), F = new Uint8Array(n), Ks = [];
     for (let i = 0; i < n; i++) { const g = S3.segs[i], o = i * 6; A[o] = g.a[0]; A[o + 1] = g.a[1]; A[o + 2] = g.a[2]; A[o + 3] = g.b[0]; A[o + 4] = g.b[1]; A[o + 5] = g.b[2]; let k = Ks.indexOf(g.K); if (k < 0) { k = Ks.length; Ks.push(g.K); } KI[i] = k; F[i] = g.face; }

@@ -777,3 +777,4 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 .seg[data-f="type"] button:nth-child(4n+1){border-left:0}
 .seg[data-f="type"] button:nth-child(-n+4){border-top:0}
 .ilprep{margin:var(--sp-6) 0;padding:var(--sp-4) 0}.ilprep summary{cursor:pointer;font-weight:600}.ilprep[open] summary{margin-bottom:var(--sp-4)}
+button.ib{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 var(--sp-4)}button.ib svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round} /* 1.725 : miroirs du relief (icônes absentes) */

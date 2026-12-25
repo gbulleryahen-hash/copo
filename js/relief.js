@@ -1432,7 +1432,7 @@ function rvBuf(attrs, data, idx) { const gl = RV.gl, vao = gl.createVertexArray(
 // reconstruit le maillage quand le relief ou le brut change, et les traits quand le dessin change
 function rvSync() {
   if (!VIEWS.d3 || !RV.gl) return; const st = S.stock; relSyncLinks();
-  const dr = RELDRAG, sig = JSON.stringify([st.w, st.h, st.t, S.relief.items.map(i => [i.id, dr && i.id === dr.id ? dr.x0 : i.x, dr && i.id === dr.id ? dr.y0 : i.y, i.w, i.h, i.rot, i.fx, i.fy, i.zH, dr && i.id === dr.id ? dr.t0 : i.top, i.rx, i.ry, i.mode, i.visible, i.smooth, i.invert, i.cut, i.base, relGid(relGrid[i.id]), relGrid[i.id] && relGrid[i.id].nx, relClipSig(i), relFace(i), i.mode]), S.ui.faceView || 'all']);
+  const dr = RELDRAG, sig = JSON.stringify([st.w, st.h, st.t, JSON.stringify(wrapInfo()), rvRotOn(), S.relief.items.map(i => [i.id, dr && i.id === dr.id ? dr.x0 : i.x, dr && i.id === dr.id ? dr.y0 : i.y, i.w, i.h, i.rot, i.fx, i.fy, i.zH, dr && i.id === dr.id ? dr.t0 : i.top, i.rx, i.ry, i.mode, i.visible, i.smooth, i.invert, i.cut, i.base, relGid(relGrid[i.id]), relGrid[i.id] && relGrid[i.id].nx, relClipSig(i), relFace(i), i.mode]), S.ui.faceView || 'all']);
   if (sig !== RV.sig) { const now = performance.now(), wait = Math.max(60, RV.cost || 0) - (now - (RV.lastEnd || 0)); if (RV.sig && wait > 0) { clearTimeout(RV.thT); RV.thT = setTimeout(() => { rvSync(); rvReq(); }, wait + 5); } else { RV.sig = sig; rvBuildMesh(); RV.lastEnd = performance.now(); RV.cost = RV.lastEnd - now; rvReq(); } } /* pendant une manipulation : maillage refait au plus une fois par intervalle */
   if (dr && !RV.dm) { const b = dr.q ? [80000, 150000, 250000][relLevel()] : 30000; RV.dm = { a: relOnly(i => i.id !== dr.id, () => rvMakeMesh(b)), b: relOnly(i => i.id === dr.id, () => rvMakeMesh(b)) }; rvReq(); } /* déplacement : deux maillages, l'élément déplacé est décalé à l'affichage */
   if (!RV.fitted && $('#rvc').clientWidth > 10) { rvFit(true); RV.fitted = true; }
@@ -1445,8 +1445,25 @@ function rvBuildMesh() {
   if (!S.relief.items.some(i => i.visible && relGrid[i.id])) return;
   // grille d'affichage limitée à l'emprise des reliefs, assez fine pour un rendu lisse ; plus grossière pendant une manipulation, puis affinée à l'arrêt
   const now = performance.now(), rapid = now - (RV.lastBuild || 0) < 300; RV.lastBuild = now; if (rapid) RV.fineT = setTimeout(() => { RV.lastBuild = 0; rvBuildMesh(); rvReq(); }, 320);
-  const m = rvMakeMesh(rapid ? 150000 : [200000, 700000, 1600000][relLevel()]); RV.hf = m ? m.R : null; if (m) { RV.mesh = m; RV.depth = m.depth; m.R = null; }
+  const rot = rvRotOn(), m = rot ? relOnly(i => !rvRotIt(i), () => rvMakeMesh(rapid ? 150000 : [200000, 700000, 1600000][relLevel()])) : rvMakeMesh(rapid ? 150000 : [200000, 700000, 1600000][relLevel()]); RV.hf = m ? m.R : null; if (m) { RV.mesh = m; RV.depth = m.depth; m.R = null; }
+  if (RV.mesh3) { gl.deleteVertexArray(RV.mesh3.vao); RV.mesh3 = null; } if (rot) RV.mesh3 = rvRotMesh();
 }
+/* 1.725 : projet rotatif : un modèle 3D usiné « autour de l'axe » est montré tel qu'il sera usiné, centré sur l'axe du cylindre (même mise en place que le parcours),
+   et non plus comme un relief vu de dessus enroulé sur le cylindre (forme étrange, hors de l'axe) */
+const rvRotIt = i => i.visible && i.kind === 'stl' && relMesh[i.id];
+function rvRotOn() { if (!wrapInfo() || !S.relief.items.some(rvRotIt)) return false; const R = S.tps.filter(t => t.type === 'relief'); return !R.length || R.some(t => t.p && t.p.rlAround); }
+function rvRotMesh() { const st = S.stock, W = wrapInfo(), alongX = !W.ax, out = [], idx = []; let nv = 0;
+  const be = -W.c / W.R, cb = Math.cos(be), sb = Math.sin(be);
+  for (const it of S.relief.items.filter(rvRotIt)) { const T = relMesh[it.id], f0 = STL_OR[it.orient || 'z'] || STL_OR.z, ax = (+it.rx || 0) * Math.PI / 180, ay = (+it.ry || 0) * Math.PI / 180, cxr = Math.cos(ax), sxr = Math.sin(ax), cyr = Math.cos(ay), syr = Math.sin(ay), n = T.length / 9;
+    const V = new Float32Array(T.length), b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < n * 3; k++) { let [x, y, z] = f0(T[k * 3], T[k * 3 + 1], T[k * 3 + 2]); [y, z] = [y * cxr - z * sxr, y * sxr + z * cxr]; [x, z] = [x * cyr + z * syr, -x * syr + z * cyr]; V[k * 3] = x; V[k * 3 + 1] = y; V[k * 3 + 2] = z; for (let a = 0; a < 3; a++) { const v = V[k * 3 + a]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; } }
+    const ia = alongX ? 0 : 1, ip = alongX ? 1 : 0, sc = (alongX ? it.w : it.h) / Math.max(1e-9, b[ia + 3] - b[ia]), ca = (b[ia] + b[ia + 3]) / 2, cp = (b[ip] + b[ip + 3]) / 2, cq = (b[2] + b[5]) / 2, uc = alongX ? it.x : it.y; /* comme buildRot3d (toolpaths.js) */
+    const WP = new Float32Array(n * 9); for (let k = 0; k < n * 3; k++) { const u = uc + (V[k * 3 + ia] - ca) * sc, p = (V[k * 3 + ip] - cp) * sc, q = (V[k * 3 + 2] - cq) * sc, p2 = p * cb + q * sb, q2 = q * cb - p * sb;
+      if (alongX) { WP[k * 3] = u; WP[k * 3 + 1] = W.c + p2; } else { WP[k * 3] = W.c + p2; WP[k * 3 + 1] = u; } WP[k * 3 + 2] = q2 - W.R; }
+    for (let t = 0; t < n; t++) { const o = t * 9, ux = WP[o + 3] - WP[o], uy = WP[o + 4] - WP[o + 1], uz = WP[o + 5] - WP[o + 2], vx = WP[o + 6] - WP[o], vy = WP[o + 7] - WP[o + 1], vz = WP[o + 8] - WP[o + 2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      for (let v = 0; v < 3; v++) out.push(WP[o + v * 3], WP[o + v * 3 + 1], WP[o + v * 3 + 2], nx, ny, nz); idx.push(nv, nv + 1, nv + 2); nv += 3; } }
+  if (!nv) return null; const all = new Float32Array(out), ix = new Uint32Array(idx);
+  return { vao: rvBuf([[RV.prog, 3, 'aP'], [RV.prog, 3, 'aN']], all, ix), n: ix.length }; }
 function rvMakeMesh(budget) { // reliefs des deux faces : ceux de la face 2 sont posés sous le brut (Z retourné), vus du dessus par transparence
   const fv = S.ui.faceView === '1' || S.ui.faceView === '2' ? +S.ui.faceView : 0, t = S.stock.t, parts = [];
   const has = f => S.relief.items.some(i => i.visible && relGrid[i.id] && relFace(i) === f), both = !fv && has(1) && has(2);
@@ -1701,6 +1718,7 @@ function rvRender() {
   const hh = RV.dist * Math.tan(0.35), hw = hh * Wd / Hd, fa = RV.dist * 20, ortho = [1 / hw, 0, 0, 0, 0, 1 / hh, 0, 0, 0, 0, -2 / (2 * fa), 0, 0, 0, 0, 1]; // projection orthogonale (pas d'effet de perspective)
   const mvp = m4mul(ortho, m4look(e, RV.tgt, camUp(RV))); RV.mvp = mvp;
   if ((RV.mesh || RV.dm) && curTab !== 'usiner') { /* onglet Usiner : pas de relief */ gl.useProgram(RV.prog); wrapU(gl, RV.prog); gl.uniformMatrix4fv(gl.getUniformLocation(RV.prog, 'uMVP'), false, mvp); gl.uniform3fv(gl.getUniformLocation(RV.prog, 'uL'), v3n([0.35, -0.55, 0.85])); gl.uniform3fv(gl.getUniformLocation(RV.prog, 'uC'), mat3d().top); const uO = gl.getUniformLocation(RV.prog, 'uOff'), dr = RELDRAG && RV.dm, dit = dr && S.relief.items.find(i => i.id === RELDRAG.id); for (const [m, o] of dr ? [[RV.dm.a, [0, 0, 0]], [RV.dm.b, dit ? [dit.x - RELDRAG.x0, dit.y - RELDRAG.y0, (RELDRAG.t0 - (+dit.top || 0)) * (relFace(dit) === 2 ? -1 : 1)] : [0, 0, 0]]] : [[RV.mesh, [0, 0, 0]]]) { if (!m) continue; gl.uniform3fv(uO, o); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); } gl.uniform3fv(uO, [0, 0, 0]); gl.bindVertexArray(null); }
+  if (RV.mesh3 && curTab !== 'usiner') { gl.useProgram(RV.prog); gl.uniform4f(gl.getUniformLocation(RV.prog, 'uWrap'), 0, 0, 0, 1); gl.uniformMatrix4fv(gl.getUniformLocation(RV.prog, 'uMVP'), false, mvp); gl.uniform3fv(gl.getUniformLocation(RV.prog, 'uL'), v3n([0.35, -0.55, 0.85])); gl.uniform3fv(gl.getUniformLocation(RV.prog, 'uC'), mat3d().top); gl.uniform3fv(gl.getUniformLocation(RV.prog, 'uOff'), [0, 0, 0]); gl.bindVertexArray(RV.mesh3.vao); gl.drawElements(gl.TRIANGLES, RV.mesh3.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null); wrapU(gl, RV.prog); } /* 1.725 : modèle 3D autour de l'axe, en vraie grandeur (pas d'enroulement) */
   gl.useProgram(RV.lprog); wrapU(gl, RV.lprog); gl.uniformMatrix4fv(gl.getUniformLocation(RV.lprog, 'uMVP'), false, mvp);
   rvFocusSync(); for (const [k, on] of [['lStock', RV.showStock], ['lAxes', RV.showAxes], ['lDraw', RV.showDraw], ['lTp', RV.showTp], ['lTpX', !RV.showTp || !(rvFocusTp() || {}).visible]]) if (on && RV[k]) { if (RV[k].flat) gl.uniform4f(gl.getUniformLocation(RV.lprog, 'uWrap'), 0, 0, 0, 1); gl.bindVertexArray(RV[k].vao); gl.drawArrays(gl.LINES, 0, RV[k].n); if (RV[k].flat) wrapU(gl, RV.lprog); }
   gl.bindVertexArray(null); v3Cube($('#rvcube'), RV);

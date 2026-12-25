@@ -953,7 +953,7 @@ function buildRot3d(p, tool, M) {
     let phi = 0, aF = 0, cz = null, cl = 0, cu_ = 0, prevV = null, rmin = Infinity, nHold = 0, nCut = 0;
     const dmPush = (g, u, l, z, f) => { const h = z + Rs, r = Math.hypot(l, h), v = (phi + Math.atan2(l, h)) * Lc2, vw = ((v % Lc) + Lc) % Lc, zz = r - Rs, [x, y] = XY(u, vw);
       if (prevV !== null && Math.abs(vw - prevV.v) > Lc / 2 && g === 1) { const pz = Math.max(prevV.z, zz, top); const [px, py] = XY(prevV.u, prevV.v); dm.push({ g: 0, x: px, y: py, z: pz }); dm.push({ g: 0, x, y, z: pz }); dm.push({ g: 1, x, y, z: zz, f: plunge }); }
-      else dm.push(f ? { g, x, y, z: zz, f } : { g, x, y, z: zz }); prevV = { u, v: vw, z: zz }; };
+      else dm.push(f ? { g, x, y, z: zz, f, af: phi } : { g, x, y, z: zz, af: phi }); prevV = { u, v: vw, z: zz }; }; /* af : angle de la face, pour dessiner la fraise dans sa vraie direction (vue, simulation) */
     const put = (g, u, l, h, f) => { const z = h - Rs, [x, y] = XY(u, l), m = f ? { g, x, y, z, f, a: aF } : { g, x, y, z, a: aF }; mv.push(m); dmPush(g, u, l, z, f); cz = z; cl = l; cu_ = u; if (g === 1) rmin = Math.min(rmin, Math.hypot(l, h) - Rs); };
     const putZ = (g, z, f) => put(g, cu_, cl, z + Rs, f);
     const goTo = (u, l, h) => { if (cz === null || cz < top) putZ(0, Math.max(cz === null ? safe : cz, top)); put(0, u, l, Math.max(cz, top) + Rs); if (cz > top) putZ(0, top); put(1, u, l, h, plunge); };
