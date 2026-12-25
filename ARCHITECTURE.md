@@ -15,8 +15,8 @@ rien à construire.
 | `lang/en.js`, `lang/zh.js` | traductions (dictionnaire : texte français de l'interface → traduction), voir `lang/README.md` |
 | `js/core.js` | champs numériques, langue (`tr`, `trf`), unités d'affichage |
 | `js/geometry.js` | géométrie de base, décalages (Clipper), constructeur de mouvements |
-| `js/toolpaths.js` | calcul des parcours : profil, poche, V-carving (axe médian), usinage du relief, filetage, perçage, ponts, imbrication |
-| `js/gcode.js` | G-code : arcs G2/G3, post-processeurs intégrés, fichiers `.pp` (format Vectric) |
+| `js/toolpaths.js` | calcul des parcours : profil, poche, V-carving (axe médian), chanfrein, moulure (profil le long de rails), usinage du relief (à plat, autour de l'axe en rotatif, faces indexées), filetage, perçage, ponts, imbrication |
+| `js/gcode.js` | G-code : arcs G2/G3, post-processeurs intégrés, fichiers `.pp` (format Vectric), axe rotatif (enroulement en A, faces indexées avec A bloqué) |
 | `js/shapes.js` | courbes de Bézier des formes, arcs exacts, congés et chanfreins |
 | `js/app.js` | état du projet (`S`), réglages (`LS`), calques, vue, historique, recalcul des parcours, tâche de fond (Web Worker) |
 | `js/drawing.js` | onglets, outils de dessin, accrochage, tests de clic, texte, import SVG et DXF |
@@ -27,7 +27,7 @@ rien à construire.
 | `js/simulation.js` | simulation 3D (carte des hauteurs, WebGL), fiche de gamme |
 | `js/relief.js` | images de fond, relief 2,5D, vues 2D / 3D, vectorisation |
 | `js/startup.js` | démarrage, bulles d'aide, accueil, import PDF, paramètres, bibliothèque de machines, type de projet |
-| `js/machine.js` | onglet Usiner (pilotage GRBL / grblHAL / FluidNC par USB) et positions de départ / de fin |
+| `js/machine.js` | onglet Usiner (pilotage GRBL / grblHAL / FluidNC par USB, FluidNC et GRBL ESP32 par Wi-Fi, envoi et lancement sur la carte SD, axe A) et positions de départ / de fin |
 | `test.html` | version test (badge TEST, réglages à part) : fabriquée par `tools/make-test.js` |
 | `guide.html` | mode d'emploi |
 | `historique.js` | historique des versions (Aide › Historique des versions), chargé seulement à l'ouverture de la fenêtre : écrit par `tools/historique.js` à partir de git |

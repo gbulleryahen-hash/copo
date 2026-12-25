@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-25T09:27:13+01:00","m":"faces indexées en 4 axes (issue 122)","v":"1.714","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.714"},
+{"d":"2026-12-25T09:49:38+01:00","m":"Documentation : README et ARCHITECTURE.md à jour (Wi-Fi, carte SD, rotatif 3D, faces indexées, moulure)","u":"https://github.com/gbulleryahen-hash/copo/commit/aad85f085640"},
+{"d":"2026-12-25T09:27:13+01:00","m":"faces indexées en 4 axes (issue 122)","v":"1.714","u":"https://github.com/gbulleryahen-hash/copo/commit/0ff6afd3c9d2"},
 {"d":"2026-12-25T09:03:09+01:00","m":"carte SD par le Wi-Fi (FluidNC, GRBL ESP32)","v":"1.713","u":"https://github.com/gbulleryahen-hash/copo/commit/a55e265289a3"},
 {"d":"2026-12-24T16:12:17+01:00","m":"miroir des images et des reliefs, icône copo.ico, brut affiché au premier accès à l'onglet Projet","v":"1.712","u":"https://github.com/gbulleryahen-hash/copo/commit/2266d744bf30"},
 {"d":"2026-12-24T12:27:44+01:00","m":"pas latéral hors limites signalé au lieu d'être remis en silence","v":"1.711","u":"https://github.com/gbulleryahen-hash/copo/commit/1e28a6ccfd70"},
