@@ -776,3 +776,4 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 .seg[data-f="type"] button{border-left:1px solid var(--line);border-top:1px solid var(--line);min-width:0;white-space:nowrap}
 .seg[data-f="type"] button:nth-child(4n+1){border-left:0}
 .seg[data-f="type"] button:nth-child(-n+4){border-top:0}
+.ilprep{margin:var(--sp-6) 0;padding:var(--sp-4) 0}.ilprep summary{cursor:pointer;font-weight:600}.ilprep[open] summary{margin-bottom:var(--sp-4)}

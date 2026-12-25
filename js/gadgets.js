@@ -224,7 +224,8 @@ function ilOpen() {
   ilFill('#ilTool', 'v', o.tool); ilClrIds = (o.clrTools || (o.clrTool ? [o.clrTool] : [])).filter(id => S.tools.some(t => t.id === id)); ilClrRender();
   $('#ilD').value = o.D; $('#ilGap').value = o.gap; $('#ilB').value = +(+o.Sg).toFixed(3); $('#ilName').value = o.name && o.name !== tr('Incrustation V') ? o.name : ''; $('#ilClr').checked = !!o.clr; $('#ilMargin').value = o.margin === '' || o.margin == null ? '' : o.margin; $('#ilTp').checked = o.tp !== false; $('#ilRel').checked = !!o.rel; ilShape = o.shape === 'follow' ? 'follow' : 'rect'; ilShapeUi();
   $('#ilSel').textContent = trf('{n} vecteur(s) sélectionné(s) comme motif.', { n: ss.length });
-  gadSec('il'); ilInfo();
+  $('#ilPrepH').value = o.prepH != null ? o.prepH : +(o.D / 2).toFixed(2); $('#ilPrepJ').value = o.prepJ != null ? o.prepJ : 0.05; ilPrepMark = null;
+  gadSec('il'); ilInfo(); ilPrepInfo();
 }
 let ilClrIds = [], ilShape = 'rect';
 function ilShapeUi() { document.querySelectorAll('#ilShapeB button').forEach(b => b.classList.toggle('on', b.dataset.v === ilShape)); }
@@ -391,7 +392,7 @@ function ipMake() {
   toast(err ? err : tr(wantTp ? 'Incrustation créée : poche femelle et pièce rapportée (calque à part), les deux parcours sont visibles.' : 'Incrustation créée : contours de la poche et de la pièce rapportée, sans parcours (calques « Incrustation en poche »).') + (mb.x1 > S.stock.w ? ' ' + tr('La pièce rapportée dépasse du brut : déplacez-la si besoin.') : ''));
 }
 // ---------- signaler un bug ----------
-const COPO_VERSION = '1.720', BUG_REPO = 'https://github.com/gbulleryahen-hash/copo';
+const COPO_VERSION = '1.721', BUG_REPO = 'https://github.com/gbulleryahen-hash/copo';
 const ERRLOG = [];
 window.addEventListener('error', e => { ERRLOG.push((e.message || 'Erreur') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); if (ERRLOG.length > 5) ERRLOG.shift(); });
 window.addEventListener('unhandledrejection', e => { ERRLOG.push('Promise : ' + ((e.reason && e.reason.message) || e.reason)); if (ERRLOG.length > 5) ERRLOG.shift(); });
@@ -822,3 +823,25 @@ function slSum(R) { const F = v => fr(v, 2), lines = [];
     lines.push(trf('Tourillons Ø{d} : trous de {p} mm sur le dessus de chaque tranche (face 1) et sur le dessous de la suivante (face 2).', { d: F(R.dd), p: F(R.dp) })); }
   setTimeout(() => showText(tr('Notice d’assemblage'), lines.join('\n'), tr('À copier ou imprimer : l’ordre et le sens des pièces au collage.')), 0); }
 ['#slMode', '#slBy', '#slT', '#slN', '#slLast', '#slList', '#slSec', '#slHollow', '#slWall', '#slNum', '#slDow', '#slDD', '#slDP', '#slTool', '#slTp'].forEach(id => { const el = document.querySelector(id); if (el) { el.addEventListener('input', slInfo); el.addEventListener('change', slInfo); } });
+/* ---------- 1.721 (issue 116) : préparer le dessin d'une incrustation en V ----------
+   largeur de la fraise à la profondeur minimale (+ jeu) : ouverture (pointes trop fines arrondies) puis fermeture (fentes trop étroites comblées) */
+let ilPrepMark = null; // zones retouchées (boucles en mm), montrées en rouge tant que la section est ouverte
+function ilPrepW() { const tool = S.tools.find(t => t.id === $('#ilTool').value), h = Math.max(0, +$('#ilPrepH').value || 0), j = Math.max(0, +$('#ilPrepJ').value || 0); if (!tool || !(h > 0)) return null;
+  const a = (+tool.angle || 90) * Math.PI / 360, w = Math.min(+tool.dia || Infinity, 2 * Math.tan(a) * h + (+tool.flat || 0) + 2 * (+tool.tipR || 0) * (1 - Math.sin(a))); return { tool, h, j, w: w + j, wt: w }; }
+function ilPrepInfo() { const el = $('#ilPrepInfo'); if (!el) return; const P = ilPrepW(); el.textContent = P ? trf('Largeur minimale : {w} mm (fraise {t} mm à {h} mm de profondeur, plus le jeu)', { w: fr(P.w, 3), t: fr(P.wt, 3), h: fr(P.h, 2) }) : tr('Indiquez la profondeur minimale.'); }
+function ilPrepGeom(ss, w) { const R = loopsOf(cUnion(ss.map(s => toCP(s.pts)))), r = w / 2 + 1e-4;
+  const op = offLoops(offLoops(R, -r), r), cl = offLoops(offLoops(op, r), -r);
+  const diff = cBool2(ClipperLib.ClipType.ctXor, R, cl).filter(l => Math.abs(area(l)) > 1e-4);
+  return { R, out: cl, diff }; }
+function ilPrep() { const ss = ilSel(); if (!ss.length) return toast(tr('Sélectionnez d’abord le motif à incruster (formes fermées).')); const P = ilPrepW(); if (!P) return toast(tr('Indiquez la profondeur minimale.'));
+  try { const q = JSON.parse(LS.get('copo.inlay') || '{}'); q.prepH = P.h; q.prepJ = P.j; LS.set('copo.inlay', JSON.stringify(q)); } catch { }
+  const G = ilPrepGeom(ss, P.w); if (!G.out.length) return toast(tr('Tout le motif est plus fin que la fraise à cette profondeur : réduisez la profondeur minimale.'));
+  if (Math.abs(G.diff.reduce((a, l) => a + area(l), 0)) < Math.max(1e-3, P.w * P.w * 0.01)) { ilPrepMark = null; draw(); return toast(trf('Rien à retoucher : aucune partie plus fine que {w} mm.', { w: fr(P.w, 3) })); }
+  const lid = ss[0].layer, face = faceOf(ss[0]); let lo = S.layers.find(l => l.name === tr('Incrustation V · dessin d’origine')); if (!lo) { lo = { id: uid(), name: tr('Incrustation V · dessin d’origine'), visible: false, locked: false, color: '#9a9a9a' }; if (face === 2) lo.face = 2; S.layers.push(lo); }
+  for (const s of ss) { s.layer = lo.id; S.sel.delete(s.id); }
+  const g = G.out.length > 1 ? uid() : null, made = [];
+  for (const l of G.out) { const pts = dedupe(l, true); if (pts.length < 3) continue; const F = typeof fitShape === 'function' ? fitShape({ pts, closed: true }, { type: 'arc', tol: Math.min(0.01, P.w / 20), corner: true, ang: 20 }) : null; const s = mkShape(F ? F.nodes : pts.map(q => NODE(q[0], q[1])), true, { layer: lid, g }); if (s) made.push(s); }
+  ilPrepMark = G.diff; S.sel = new Set(made.map(s => s.id)); commit(); renderLayers(); renderSel(); ilInfo(); draw();
+  const da = Math.abs(G.diff.reduce((a, l) => a + area(l), 0)), nz = G.diff.filter(l => area(l) > 0).length;
+  toast(trf('Dessin préparé pour {w} mm : zones retouchées en rouge ({a} mm²). L’original est sur le calque masqué « {l} » ; le nouveau dessin est sélectionné.', { w: fr(P.w, 3), a: fr(da, 1), l: lo.name })); }
+['#ilPrepH', '#ilPrepJ', '#ilTool'].forEach(id => { const el = document.querySelector(id); if (el) { el.addEventListener('input', ilPrepInfo); el.addEventListener('change', ilPrepInfo); } });

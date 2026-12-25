@@ -1366,6 +1366,7 @@ function act(a, btn) {
     case 'ilClrLib': libOpen({ ftype: 'flatonly', cb: pt => { if (!ilClrIds.includes(pt.id)) ilClrIds.push(pt.id); ilClrRender(); ilInfo(); toast(trf('Fraise « {n} » ajoutée.', { n: pt.name })); } }); return;
     case 'ilLib': libOpen({ ftype: 'vonly', toolId: $('#ilTool').value, cb: pt => { ilFill('#ilTool', 'v', pt.id); ilInfo(); toast(trf('Fraise « {n} » choisie.', { n: pt.name })); } }); return;
     case 'ilMake': ilMake(); return;
+    case 'ilPrep': ilPrep(); return;
     case 'fbClose': fwClose('fb'); return;
     case 'fullscreen': fsToggle(); return;
     case 'snapOpen': snapOpen(); return;

@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-25T20:49:09+01:00","m":"calque placé dans une vue 3D éclatée (issue 113)","v":"1.720","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.720"},
+{"d":"2026-12-25T20:58:17+01:00","m":"préparer le dessin d'une incrustation en V (issue 116)","v":"1.721","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.721"},
+{"d":"2026-12-25T20:49:09+01:00","m":"calque placé dans une vue 3D éclatée (issue 113)","v":"1.720","u":"https://github.com/gbulleryahen-hash/copo/commit/2e8cccb2984f"},
 {"d":"2026-12-25T20:34:00+01:00","m":"trancher un modèle 3D (issues 73 et 74)","v":"1.719","u":"https://github.com/gbulleryahen-hash/copo/commit/595a0a88f7ed"},
 {"d":"2026-12-25T20:09:52+01:00","m":"ligne de ponts (issue 70), entures entre deux bords (issue 72)","v":"1.718","u":"https://github.com/gbulleryahen-hash/copo/commit/162fa1a8a5ce"},
 {"d":"2026-12-25T14:25:28+01:00","m":"issues 118 à 121","v":"1.717","u":"https://github.com/gbulleryahen-hash/copo/commit/3a51e5ce7432"},
