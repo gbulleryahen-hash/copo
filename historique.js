@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-26T11:38:56+01:00","m":"Bibliothèque COPO hors ligne, sauvegarde et réinitialisation de la configuration","v":"1.728","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.728"},
+{"d":"2026-12-26T11:55:08+01:00","m":"moulure et « Le long du relief », la fraise balaie le profil sans revenir en haut (issue 8)","v":"1.729","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.729"},
+{"d":"2026-12-26T11:38:56+01:00","m":"Bibliothèque COPO hors ligne, sauvegarde et réinitialisation de la configuration","v":"1.728","u":"https://github.com/gbulleryahen-hash/copo/commit/f3635ad132db"},
 {"d":"2026-12-26T10:07:41+01:00","m":"croix de fermeture visible sur les fenêtres Entures et Trancher le modèle","v":"1.727","u":"https://github.com/gbulleryahen-hash/copo/commit/827b87926532"},
 {"d":"2026-12-26T09:32:28+01:00","m":"outils supprimés qui ne reviennent plus, fraise par défaut plus solide (issue 99)","v":"1.726","u":"https://github.com/gbulleryahen-hash/copo/commit/957d1f1bf8d5"},
 {"d":"2026-12-25T22:27:08+01:00","m":"simulation volumique des faces indexées, modèle 3D rotatif centré sur l'axe, icônes des miroirs du relief (issue 122)","v":"1.725","u":"https://github.com/gbulleryahen-hash/copo/commit/d495ecce49d8"},

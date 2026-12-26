@@ -874,7 +874,8 @@ function buildMoulding(p, tool, shapes, M) {
       /* postes le long du profil : pas mesuré sur la surface (pas variable) ou à l'horizontale */
       const st = [0]; let acc = 0; for (let i = 1; i < nF; i++) { acc += p.mlVary === false ? FD[i] - FD[i - 1] : Math.hypot(FD[i] - FD[i - 1], FZ[i] - FZ[i - 1]); if (acc >= step - 1e-9) { st.push(i); acc = 0; } } if (st[st.length - 1] !== nF - 1) st.push(nF - 1);
       const zs = st.map(i => FZ[i]), tolZ = Math.max(0.02, step * 0.1), done = new Uint8Array(st.length); let last = -9, at = null, fw = true;
-      const ready = k => { const a = k > 0 ? zs[k - 1] : -Infinity, b = k + 1 < zs.length ? zs[k + 1] : -Infinity; return (a <= zs[k] + tolZ && b <= zs[k] + tolZ) || (k > 0 && done[k - 1] && a >= zs[k] - tolZ) || (k + 1 < zs.length && done[k + 1] && b >= zs[k] - tolZ); };
+      /* 1.729 (issue 8) : une passe est prête si c'est un sommet du profil, ou si une voisine est déjà faite (qu'elle monte ou qu'elle descende : elle n'enlève qu'une bande d'un côté) ; seule la 1re passe d'une zone part d'un sommet, puis la fraise balaie le profil sans revenir en haut */
+      const ready = k => { const a = k > 0 ? zs[k - 1] : -Infinity, b = k + 1 < zs.length ? zs[k + 1] : -Infinity; return (a <= zs[k] + tolZ && b <= zs[k] + tolZ) || (k > 0 && done[k - 1]) || (k + 1 < zs.length && done[k + 1]); };
       for (let left = st.length; left > 0; left--) { let cand = []; for (let k = 0; k < st.length; k++) if (!done[k] && ready(k)) cand.push(k); if (!cand.length) for (let k = 0; k < st.length; k++) if (!done[k]) cand.push(k);
         const nb = cand.filter(k => Math.abs(k - last) === 1); let k; if (nb.length) k = nb[0]; else { let zt = -Infinity; for (const q of cand) if (zs[q] > zt) { zt = zs[q]; k = q; } }
         done[k] = 1; const z = zs[k]; if (z > -1e-4) { last = k; continue; } // au ras du brut : rien à couper
@@ -1300,7 +1301,8 @@ function buildRelief(p, tool, shapes, M) {
     const zMean = runs.map(P => P.reduce((a, q) => a + q[2], 0) / P.length), tolZ = Math.max(0.05, Math.min(0.3, step * 0.2)), zPL = PL.map(() => -Infinity), doneP = new Uint8Array(PL.length);
     { const sm = PL.map(() => [0, 0]); runs.forEach((P, k) => { sm[runPi[k]][0] += zMean[k] * P.length; sm[runPi[k]][1] += P.length; }); sm.forEach((a, i) => { if (a[1]) zPL[i] = a[0] / a[1]; }); }
     /* une passe est prête si sa voisine plus haute sur le profil est faite (ou si c'est un sommet du profil) : un V se fait bord puis fond, un côté après l'autre ; un jonc, le haut puis chaque flanc */
-    const ready = pi => { const a = pi > 0 ? zPL[pi - 1] : -Infinity, b = pi + 1 < PL.length ? zPL[pi + 1] : -Infinity, z = zPL[pi]; return (a <= z + tolZ && b <= z + tolZ) || (pi > 0 && doneP[pi - 1] && a >= z - tolZ) || (pi + 1 < PL.length && doneP[pi + 1] && b >= z - tolZ); };
+    /* 1.729 (issue 8) : prête aussi si une voisine est faite, même plus basse : on remonte l'autre flanc d'un creux sans repartir du haut */
+    const ready = pi => { const a = pi > 0 ? zPL[pi - 1] : -Infinity, b = pi + 1 < PL.length ? zPL[pi + 1] : -Infinity, z = zPL[pi]; return (a <= z + tolZ && b <= z + tolZ) || (pi > 0 && doneP[pi - 1]) || (pi + 1 < PL.length && doneP[pi + 1]); };
     const used = new Uint8Array(runs.length); let last = null;
     for (let left = runs.length; left > 0; left--) { let bi = -1, bd = Infinity, rv = false; const at = last || [0, 0]; const lastPi = last ? runPi[used.lastK] : -9; let cand = []; for (let k = 0; k < runs.length; k++) if (!used[k] && ready(runPi[k])) cand.push(k); if (!cand.length) for (let k = 0; k < runs.length; k++) if (!used[k]) cand.push(k);
       { const nb = cand.filter(k => Math.abs(runPi[k] - lastPi) <= 1); if (nb.length) cand = nb; else { let zt = -Infinity; for (const k of cand) if (zMean[k] > zt) zt = zMean[k]; cand = cand.filter(k => zMean[k] >= zt - tolZ); } }
