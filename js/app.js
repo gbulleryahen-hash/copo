@@ -65,6 +65,7 @@ const S = {
 // outil par défaut : la fraise droite de 6 mm du projet si elle convient, sinon le premier outil qui convient
 const toolDef = ok => { const d = S.stock && S.stock.defTool; /* 1.723 (issue 99) : fraise par défaut choisie dans la bibliothèque (réglage du projet, donc des modèles) */
   if (d) { try { let t = S.tools.find(x => x.libId === d && ok(x)); if (!t && typeof libTool === 'function') { const L = libTool(d); if (L && ok(libProjVals(L, projMat()))) t = libToProject(L, projMat()); } if (t) return t; } catch { } }
+  { const sp = S.stock && S.stock.defToolSpec; if (sp) { try { const same = x => x.type === sp.type && Math.abs(+x.dia - sp.dia) < 0.01; let t = S.tools.find(x => same(x) && ok(x)); if (!t && typeof LIB !== 'undefined') { const L = LIB.tools.find(same); if (L && ok(libProjVals(L, projMat()))) t = libToProject(L, projMat()); } if (t) return t; } catch { } } } /* 1.726 (issue 99) : lien perdu (fraise recréée) : même type et même diamètre */
   return S.tools.find(t => ok(t) && t.type === 'flat' && Math.abs(t.dia - 6) < 0.01) || S.tools.find(ok); };
 const profDepth = () => S.stock && +S.stock.t > 0 && !(S.stock.rotary && S.stock.rotary.on) ? +(+S.stock.t).toFixed(3) : 6; // profil : par défaut toute l'épaisseur du brut
 // relief : fraise proposée = la plus proche de 6 mm (droite en ébauche, hémisphérique en finition, sinon conique à bout rond)

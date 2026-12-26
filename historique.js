@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-25T22:27:08+01:00","m":"simulation volumique des faces indexées, modèle 3D rotatif centré sur l'axe, icônes des miroirs du relief (issue 122)","v":"1.725","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.725"},
+{"d":"2026-12-26T09:32:28+01:00","m":"outils supprimés qui ne reviennent plus, fraise par défaut plus solide (issue 99)","v":"1.726","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.726"},
+{"d":"2026-12-25T22:27:08+01:00","m":"simulation volumique des faces indexées, modèle 3D rotatif centré sur l'axe, icônes des miroirs du relief (issue 122)","v":"1.725","u":"https://github.com/gbulleryahen-hash/copo/commit/d495ecce49d8"},
 {"d":"2026-12-25T21:48:32+01:00","m":"avance de la dernière passe jusqu'à 400 % (issue 124)","v":"1.724","u":"https://github.com/gbulleryahen-hash/copo/commit/0a3356d36d63"},
 {"d":"2026-12-25T21:40:57+01:00","m":"Documentation : mode d'emploi complété (FR et EN)","u":"https://github.com/gbulleryahen-hash/copo/commit/e4e51c4539b2"},
 {"d":"2026-12-25T21:15:39+01:00","m":"modèles de réglages et fraise par défaut (issue 99)","v":"1.723","u":"https://github.com/gbulleryahen-hash/copo/commit/226bca1269eb"},
