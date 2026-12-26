@@ -71,7 +71,7 @@ cv.addEventListener('pointerdown', e => {
       else if (hr) { const G = relGrpOf(hr), inG = G && S.ui.relGrp === G.id && !S.relSel, was = inG || (!G && S.relSel === hr.id) || (G && S.relSel === hr.id); if (!was) { RXF = false; if (G && !(S.relSel === hr.id)) relGrpSel(G); else selectRel(hr.id); if (curTab !== 'relief') setTab('relief'); }
         const gm = G && S.ui.relGrp === G.id && !S.relSel ? relGrpMembers(G).filter(i => i !== hr).map(i => ({ it: i, x: i.x, y: i.y })) : null; /* 1.627 : groupe choisi : tous ses reliefs suivent ; relief choisi seul dans la liste : lui seul */
         drag = { mode: 'imove', im: hr, off: [hr.x - p[0], hr.y - p[1]], gx0: hr.x, gy0: hr.y, rel: true, toggleXf: was, X0: X, Y0: Y, gm }; if (!gm) relDragPrep(hr); }
-      else { S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } if (S.relSel && !swKeep) { S.relSel = null; relPanel(); } if (!e.shiftKey && !e.altKey) S.sel.clear(); renderSel(); drag = { mode: 'band', sx0: X, sy0: Y, sx1: X, sy1: Y, alt: e.altKey }; }
+      else { S.selDim = null; if (S.imgSel) { S.imgSel = null; renderImgPanel(); } if (S.relSel && !swKeep) { S.relSel = null; relPanel(); } if (!e.shiftKey && !e.altKey) S.sel.clear(); renderSel(); drag = { mode: 'band', sx0: X, sy0: Y, sx1: X, sy1: Y, w0: [wx(X), wy(Y)], alt: e.altKey }; }
     }
   } else if (t === 'nodes') nodesDown(p, e, X, Y);
   else if (['rect', 'ellipse', 'circle', 'polygon', 'slot'].includes(t)) { const q = snap(p); drag = { mode: t, p0: q, p1: q, shift: e.shiftKey }; }
@@ -158,7 +158,7 @@ function nodesDown(p, e, X, Y) {
     }
     if (edgeDist(s, p) < tol) { S.ne.h = null; const u = paramAt(s, p).u; S.ne.seg = Math.min(nseg(s) - 1, Math.floor(u)); S.ne.ni = null; S.ne.ms = null; return; }
     const h0 = hitEdge(p, 7);
-    if (!h0 || h0.id === s.id) { drag = { mode: 'nband', sx0: X, sy0: Y, sx1: X, sy1: Y, add: e.shiftKey, s }; return; }
+    if (!h0 || h0.id === s.id) { drag = { mode: 'nband', sx0: X, sy0: Y, sx1: X, sy1: Y, w0: [wx(X), wy(Y)], add: e.shiftKey, s }; return; }
   }
   const h = hitShape(p);
   if (h) { S.ne = { sid: h.id, ni: null, seg: null }; S.sel.clear(); S.sel.add(h.id); renderSel(); }
@@ -202,7 +202,7 @@ cv.addEventListener('pointermove', e => {
     }
     if (D.mode === 'move' && !D.moved && D.X0 !== undefined && Math.hypot(X - D.X0, Y - D.Y0) < DRAG_MIN()) return; // un clic avec un léger tremblement ne déplace rien
     if (D.mode === 'move') { let dx, dy, q; if (D.anc) { q = snap([D.anc[0] + p[0] - D.praw[0], D.anc[1] + p[1] - D.praw[1]], S.sel); dx = q[0] - D.anc[0]; dy = q[1] - D.anc[1]; } else { q = snap(p, S.sel); const r0 = snapMark && snapMark.k !== 'gd' ? D.praw : D.p0; dx = q[0] - r0[0]; dy = q[1] - r0[1]; } /* issue 101 : accroché à un vecteur, c'est le point saisi qui arrive sur la cible (avant, le décalage de l'accroche au départ, souvent la grille, restait) */ /* l'objet saisi par un de ses points : c'est ce point qui s'accroche */ if (!snapMark || snapMark.k === 'gd') [dx, dy] = moveAlign(D.bb0, dx, dy); if (e.shiftKey || e.ctrlKey || e.metaKey) { if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0; snapMark = null; } /* 1.645 (issue 92) : Maj ou Ctrl : déplacement horizontal ou vertical seulement */ for (const [s, o] of D.orig) { s.nodes = o.map(cloneNode); transformShape(s, v => [v[0] + dx, v[1] + dy]); } if (D.piv0) PIV = { key: selKey(), p: [D.piv0[0] + dx, D.piv0[1] + dy] }; D.moved = D.moved || Math.abs(dx) + Math.abs(dy) > 1e-9; setCoords(q, 'Δ ' + fr(dx) + ' / ' + fr(dy)); draw(); return; }
-    if (D.mode === 'band') { D.sx1 = X; D.sy1 = Y; draw(); return; }
+    if (D.mode === 'band') { D.sx1 = X; D.sy1 = Y; bandSync(D); draw(); return; }
     if (D.mode === 'node' && !D.moved && D.X0 !== undefined && Math.hypot(X - D.X0, Y - D.Y0) < DRAG_MIN()) return;
     if (D.mode === 'node') { let q = snap(p, new Set([D.s.id]), { ext: true, own: D.s, moving: D.ids });
       if (e.shiftKey || e.ctrlKey || e.metaKey) { /* 1.717 (issue 120) : Maj = horizontal ou vertical ; Ctrl = dans le sens du tracé (vers le nœud voisin, avant ou après) ; un point accroché est projeté sur cette direction */
@@ -210,7 +210,7 @@ cv.addEventListener('pointermove', e => {
         else { const N = D.s.nodes, L = N.length, k = D.i, cl = D.s.closed, c = []; for (const j of [k - 1, k + 1]) { if (!cl && (j < 0 || j >= L)) continue; const jj = (j + L) % L, o = D.ids.indexOf(jj) >= 0 ? D.orig[D.ids.indexOf(jj)] : [N[jj].x, N[jj].y]; const v = sub(o, D.p0); if (Math.hypot(v[0], v[1]) > 1e-9) c.push(nrm(v)); } u = c.length ? c.reduce((b, v) => Math.abs(v[0] * raw[0] + v[1] * raw[1]) > Math.abs(b[0] * raw[0] + b[1] * raw[1]) ? v : b) : [1, 0]; }
         const src = snapMark && snapMark.k !== 'gd' ? q : p, l = (src[0] - D.p0[0]) * u[0] + (src[1] - D.p0[1]) * u[1]; q = [D.p0[0] + u[0] * l, D.p0[1] + u[1] * l]; if (!(snapMark && snapMark.k !== 'gd')) snapMark = { p: q.slice(), k: e.shiftKey ? (u[0] ? 'hor' : 'ver') : 'tan', from: D.p0 }; else snapMark = { ...snapMark, p: q.slice() }; }
       const dx = q[0] - D.p0[0], dy = q[1] - D.p0[1]; D.ids.forEach((i, k) => { const n = D.s.nodes[i]; if (n) { n.x = D.orig[k][0] + dx; n.y = D.orig[k][1] + dy; } }); refresh(D.s); D.moved = true; setCoords(q, D.ids.length > 1 ? 'Δ ' + fr(dx) + ' / ' + fr(dy) : ''); draw(); return; }
-    if (D.mode === 'nband') { D.sx1 = X; D.sy1 = Y; draw(); return; }
+    if (D.mode === 'nband') { D.sx1 = X; D.sy1 = Y; bandSync(D); draw(); return; }
     if (D.mode === 'handle' && !D.moved && D.X0 !== undefined && Math.hypot(X - D.X0, Y - D.Y0) < 3) return;
     if (D.mode === 'arcctl') { // point de contrôle d'un arc : l'arc passe par le pointeur, ses extrémités restent en place
       if (!D.moved && Math.hypot(X - D.X0, Y - D.Y0) < 3) return; const s = D.s, n = s.nodes.length, a = s.nodes[D.k], b2 = s.nodes[(D.k + 1) % n], m = snap([p[0] + D.off[0], p[1] + D.off[1]], new Set([s.id]), { own: s, moving: [] }), nb = bOf3([a.x, a.y], m, [b2.x, b2.y]);
@@ -263,12 +263,12 @@ function endPointer(e) {
   else if (D.mode === 'tabdrag') { if (!D.moved) D.tp.p.tabPts.splice(D.idx, 1); tabChanged(D.tp); }
   else if (D.mode === 'imove' || D.mode === 'iscale' || D.mode === 'irot' || D.mode === 'iedge') { if (D.rel) { relDragEnd(); if (D.moved) { relGenFollowEnd(D, D.im); relBump(); relDirty = true; commit(false); draw(); } else { if (D.toggleXf) { RXF = !RXF; draw(); } relBarShow('cw', X, Y); } relPanel(); } else { if (D.moved) commit(false); else if (D.toggleXf) { IXF = !IXF; draw(); } renderImgPanel(); } }
   else if (D.mode === 'node' || D.mode === 'handle' || D.mode === 'arcctl') { if (D.moved) commit(); }
-  else if (D.mode === 'nband') {
+  else if (D.mode === 'nband') { bandSync(D);
     if (Math.abs(D.sx1 - D.sx0) + Math.abs(D.sy1 - D.sy0) <= 4) { if (!D.add) { S.ne = null; S.sel.clear(); renderSel(); } }
     else { const x0 = wx(Math.min(D.sx0, D.sx1)), x1 = wx(Math.max(D.sx0, D.sx1)), y0 = wy(Math.max(D.sy0, D.sy1)), y1 = wy(Math.min(D.sy0, D.sy1)); const inR = []; D.s.nodes.forEach((n, i) => { if (n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1) inR.push(i); }); neSetSel(D.add ? [...new Set([...neSel(), ...inR])] : inR); }
     syncNe();
   }
-  else if (D.mode === 'band') {
+  else if (D.mode === 'band') { bandSync(D);
     const a = [wx(Math.min(D.sx0, D.sx1)), wy(Math.max(D.sy0, D.sy1))], b = [wx(Math.max(D.sx0, D.sx1)), wy(Math.min(D.sy0, D.sy1))];
     const touch = D.sx1 < D.sx0; // tiré vers la gauche : tout ce que le cadre touche ; vers la droite : ce qui est entièrement dedans
     const picked = s => { if (touch) return ptsTouchRect(s.pts, s.closed, a[0], a[1], b[0], b[1]); const bb = bbox([s]); return bb.x0 >= a[0] && bb.x1 <= b[0] && bb.y0 >= a[1] && bb.y1 <= b[1]; };
@@ -2373,3 +2373,6 @@ $$('.stfold').forEach(g => { let t = 0; const set = (on, ms) => { clearTimeout(t
   g.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || g.classList.contains('open')) return; const h = e.target.closest('.stg-h, [data-tgl="snapAll"]'); if (h) { e.preventDefault(); e.stopPropagation(); stgOpen(g, true); g.dataset.tapOpen = '1'; } }, true);
   g.addEventListener('click', e => { if (g.dataset.tapOpen) { delete g.dataset.tapOpen; e.preventDefault(); e.stopPropagation(); } }, true); });
 document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; $$('.stfold.open').forEach(g => { if (!g.contains(e.target) && !g.classList.contains('pin')) stgOpen(g, false); }); });
+
+/* 1.730 (issue 127) : cadre de sélection attaché au dessin : son coin de départ suit le zoom et le déplacement de la vue */
+function bandSync(D) { if (D && D.w0) { D.sx0 = sx(D.w0[0]); D.sy0 = sy(D.w0[1]); } }

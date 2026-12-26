@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-26T11:55:08+01:00","m":"moulure et « Le long du relief », la fraise balaie le profil sans revenir en haut (issue 8)","v":"1.729","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.729"},
+{"d":"2026-12-26T13:08:53+01:00","m":"flèches de sens lisibles, cadre de sélection qui suit le zoom (issue 127)","v":"1.730","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.730"},
+{"d":"2026-12-26T11:55:08+01:00","m":"moulure et « Le long du relief », la fraise balaie le profil sans revenir en haut (issue 8)","v":"1.729","u":"https://github.com/gbulleryahen-hash/copo/commit/c08c59bf502e"},
 {"d":"2026-12-26T11:38:56+01:00","m":"Bibliothèque COPO hors ligne, sauvegarde et réinitialisation de la configuration","v":"1.728","u":"https://github.com/gbulleryahen-hash/copo/commit/f3635ad132db"},
 {"d":"2026-12-26T10:07:41+01:00","m":"croix de fermeture visible sur les fenêtres Entures et Trancher le modèle","v":"1.727","u":"https://github.com/gbulleryahen-hash/copo/commit/827b87926532"},
 {"d":"2026-12-26T09:32:28+01:00","m":"outils supprimés qui ne reviennent plus, fraise par défaut plus solide (issue 99)","v":"1.726","u":"https://github.com/gbulleryahen-hash/copo/commit/957d1f1bf8d5"},
