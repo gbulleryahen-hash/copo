@@ -177,7 +177,7 @@ footer p{max-width:none}
       <span class="eyebrow">FAO 2D pour CNC · dans le navigateur</span>
       <h1>COPO</h1>
       <p class="lede">COPO dessine vos pièces en vectoriel, calcule les parcours d'outils (profil, poche, V-carving, perçage) et écrit le G-code pour votre machine. Tout se passe dans le navigateur, sans installation et sans compte.</p>
-      <ul class="meta"><li>Version 1.733</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.734</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Ouvrir l'application</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>Dépôt GitHub (code, téléchargement)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -366,7 +366,7 @@ X74.36 A14.181</pre>
     <p><strong>Vos modifications sont enregistrées dans la bibliothèque</strong> : elles servent à tous les parcours et à tous les projets qui utilisent cet outil avec ce matériau (une bulle le rappelle à la première modification). Un bandeau <em>Vous avez modifié ces réglages</em> les signale, avec le bouton <span class="ui">Revenir aux valeurs d'origine</span> qui rétablit les réglages livrés avec COPO, ou l'estimation, pour ce matériau. Le commentaire sous l'avance par dent passe en orange quand l'avance par dent sort des repères ou quand la profondeur de passe dépasse k × Ø.</p>
     <ul>
       <li><strong>Matériau</strong> (en haut) : c'est le matériau du projet, aussi réglable dans l'onglet Projet (<em>Matériau des outils</em>). En le changeant, tous les outils du projet reprennent les réglages de ce matériau et les parcours sont recalculés. Le bouton <strong>+</strong> ajoute un matériau.</li>
-      <li><strong>Arbre</strong> (à gauche) : cliquez sur un dossier pour l'ouvrir, double-cliquez pour le renommer ; la recherche filtre par nom ; « utilisé » marque les outils des parcours du projet. En bas : nouvel outil, nouveau dossier, dupliquer, supprimer et revenir à la bibliothèque par défaut (deux clics). Les boutons <span class="ui">Importer…</span> et <span class="ui">Exporter…</span> sont en haut à droite.</li>
+      <li><strong>Arbre</strong> (à gauche) : cliquez sur un dossier pour l'ouvrir, double-cliquez pour le renommer ; la recherche filtre par nom ; « utilisé » marque les outils des parcours du projet. En bas : nouvel outil, nouveau dossier, dupliquer, supprimer et revenir à la bibliothèque par défaut (deux clics). Un outil supprimé, seul ou avec son dossier, quitte aussi le projet ouvert s’il ne sert à aucun parcours, et ne revient plus : ni depuis un projet, ni depuis un modèle, ni dans les outils de départ d’un nouveau document (ceux-ci sont pris dans la bibliothèque). Les matériaux ne contiennent pas d’outils, seulement leurs vitesses de coupe. Les boutons <span class="ui">Importer…</span> et <span class="ui">Exporter…</span> sont en haut à droite.</li>
       <li><strong>Réglages</strong> (à droite) : la géométrie (nom, type, diamètre, angle, pointe des fraises de gravure, nombre de dents, numéro T, notes), puis les réglages de coupe pour le matériau choisi. Le nom se met à jour seul tant que vous ne l'avez pas modifié.</li>
     </ul>
     <div class="tbl"><table>
@@ -869,7 +869,7 @@ M30</pre>
       <span class="eyebrow">2D CAM for CNC · in the browser</span>
       <h1>COPO</h1>
       <p class="lede">COPO draws your parts as vectors, calculates toolpaths (profile, pocket, V-carving, drilling) and writes the G-code for your machine. Everything runs in the browser, with no installation and no account.</p>
-      <ul class="meta"><li>Version 1.733</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.734</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Open the app</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>GitHub repository (code, download)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -1058,7 +1058,7 @@ X74.36 A14.181</pre>
     <p><strong>Your changes are saved in the library</strong>: they are used by every toolpath and every project that uses this tool with this material (a bubble says so at the first change). A <em>You changed these settings</em> banner flags them, with a <span class="ui">Restore the original values</span> button that brings back the settings shipped with COPO, or the estimate, for this material. The comment under the feed per tooth turns orange when the feed per tooth leaves the reference range or when the pass depth exceeds k × Ø.</p>
     <ul>
       <li><strong>Material</strong> (top): this is the project material, also set in the Project tab (<em>Tool material</em>). Changing it makes every project tool take that material's settings and recomputes the toolpaths. The <strong>+</strong> button adds a material.</li>
-      <li><strong>Tree</strong> (left): click a folder to open it, double-click to rename it; the search box filters by name; “used” marks the tools of the project's toolpaths. At the bottom: new tool, new folder, duplicate, delete and back to the default library (two clicks). The <span class="ui">Import…</span> and <span class="ui">Export…</span> buttons are at the top right.</li>
+      <li><strong>Tree</strong> (left): click a folder to open it, double-click to rename it; the search box filters by name; “used” marks the tools of the project's toolpaths. At the bottom: new tool, new folder, duplicate, delete and back to the default library (two clicks). A deleted bit, alone or with its folder, also leaves the open project if no toolpath uses it, and never comes back: not from a project, not from a template, not in the starting bits of a new document (these are taken from the library). Materials hold no bits, only their cutting speeds. The <span class="ui">Import…</span> and <span class="ui">Export…</span> buttons are at the top right.</li>
       <li><strong>Settings</strong> (right): geometry (name, type, diameter, angle, engraving tip, number of flutes, T number, notes), then cutting settings for the chosen material. The name updates itself as long as you have not edited it.</li>
     </ul>
     <div class="tbl"><table>

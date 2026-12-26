@@ -172,11 +172,11 @@ var BLANK_START = false;
   syncMachine(); bindK(); setTool('select'); resize();
   let loaded = false; const saved = LS.get(WKY('copeau.project')); tpBoot = true;
   if (saved) { try { const o = JSON.parse(saved); if (o.shapes && o.shapes.length) { restore(saved); hist = [histEntry(null)]; delete hist[0].full; hi = 0; S.form = newForm(); renderForm(); loaded = true; } } catch (e) { console.warn(e); } }
-  if (!loaded) { tpBoot = false; if (!LS.get('copo.used') && !WIN_LEGACY) loadSample(); else BLANK_START = true; } /* première visite : l'exemple ; ensuite une nouvelle fenêtre s'ouvre sur un document vierge */
+  if (!loaded) { tpBoot = false; if (!LS.get('copo.used') && !WIN_LEGACY) loadSample(); else { BLANK_START = true; COPO_READY.then(() => { libLinkProject(); renderTools(); }); } } /* première visite : l'exemple ; ensuite une nouvelle fenêtre s'ouvre sur un document vierge */
   else { let alive = false; try { alive = sessionStorage.getItem('copo.alive') === '1'; } catch { }
     if (!alive) { // nouvelle session (pas un simple rechargement de la page) : document vierge ; la session précédente reste dans les fichiers récents
       try { const o = JSON.parse(saved), f = LS.get(WKY('copo.curFile')) || ''; recentPut({ key: '~session:' + WID, name: f || tr('Sans titre'), file: f, when: Date.now(), text: saved, thumb: projThumb(o) }); } catch { }
-      BLANK_START = true; COPO_READY.then(() => { tpBoot = false; newArm = Date.now(); act('new'); hist = [histEntry(null)]; delete hist[0].full; hi = 0; }); } }
+      BLANK_START = true; COPO_READY.then(() => { tpBoot = false; newArm = Date.now(); act('new'); libLinkProject(); renderTools(); /* 1.734 (issue 99) : outils de départ reliés à la bibliothèque (ceux qu'on y a supprimés ne reviennent plus) */ hist = [histEntry(null)]; delete hist[0].full; hi = 0; }); } }
   try { sessionStorage.setItem('copo.alive', '1'); } catch { } LS.set('copo.used', '1');
   bindImgPanel(); bindRelPanel(); bindRelGrp(); relPanel(); loadImgData(); viewsApply(); dgInit(); icoInit(); dRefresh();
   renderTools(); renderSel(); renderLayers(); renderGuides(); renderImgPanel(); trStart(); requestAnimationFrame(fit);

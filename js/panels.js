@@ -604,17 +604,22 @@ function libSameTool(pt, m) { const v = libProjVals(m, projMat()), n = x => +x |
   return v.type === pt.type && eq(v.dia, pt.dia, 0.005) && (pt.type === 'flat' || pt.type === 'ball' || eq(v.angle, pt.angle, 0.05)) && eq(v.tipR, pt.tipR, 0.005) && eq(v.flat, pt.flat, 0.005) && (!n(pt.tipR) || eq(v.flen, pt.flen, 0.05)) && !!v.noCenter === !!pt.noCenter
     && rel(v.rpm, pt.rpm) && rel(v.feed, pt.feed) && rel(v.plunge, pt.plunge) && rel(v.pass, pt.pass); }
 function libLinkProject() {
-  let added = 0;
+  let added = 0; const drop = [];
   for (const pt of S.tools) {
     if (pt.libId && libTool(pt.libId)) continue;
     const m = LIB.tools.find(t => libSameTool(pt, t));
     if (m) { pt.libId = m.id; continue; } // identique : simplement relié, rien ne change dans le projet
-    if (libGone(pt)) continue; // 1.726 (issue 99) : outil supprimé de la bibliothèque par l'utilisateur : on ne le recrée pas
+    if (!S.tps.some(tp => tp.toolId === pt.id) && DEFAULT_TOOLS().some(d => d.id === pt.id && d.type === pt.type && Math.abs(d.dia - pt.dia) < 1e-6 && +d.feed === +pt.feed && +d.rpm === +pt.rpm && +d.pass === +pt.pass)) { /* 1.734 (issue 99) : outil de départ d'un nouveau document, pas encore utilisé : relié à son équivalent de la bibliothèque (mêmes type, diamètre, angle), dont il prend les réglages ; s'il n'y en a plus (supprimé par l'utilisateur), il quitte le projet. Avant, chacun était recopié dans « Outils des projets » et revenait après chaque suppression. */
+      const eqv = LIB.tools.filter(t => t.type === pt.type && Math.abs(t.dia - pt.dia) < 0.01 && (pt.type === 'flat' || pt.type === 'ball' || Math.abs((+t.angle || 0) - (+pt.angle || 0)) < 0.1) && !(+t.flat > 0) && !(+t.tipR > 0)), m2 = eqv.find(t => t.group !== 'g_proj') || eqv[0];
+      if (m2) { const num = pt.num; Object.assign(pt, libProjVals(m2, projMat())); if (S.tools.some(x => x !== pt && +x.num === +pt.num)) pt.num = num; pt.libId = m2.id; continue; }
+      if (libGone(pt) || (LIB.gone || []).some(g => g.type === pt.type && Math.abs(g.dia - pt.dia) < 1e-3)) { drop.push(pt); continue; } }
+    if (libGone(pt)) { if (!S.tps.some(tp => tp.toolId === pt.id)) drop.push(pt); continue; } // 1.726 (issue 99) : outil supprimé de la bibliothèque par l'utilisateur : on ne le recrée pas ; 1.734 : retiré aussi du projet (modèle, nouveau document) s'il ne sert à aucun parcours
     let g = LIB.groups.find(x => x.id === 'g_proj'); if (!g) { g = { id: 'g_proj', name: 'Outils des projets', parent: null, order: 99 }; LIB.groups.push(g); }
     const tipR = pt.type === 'v' ? +pt.tipR || 0 : 0, fl = pt.type === 'v' && !tipR ? +pt.flat || 0 : 0, type = tipR > 0 ? 'taper' : fl > 0 ? 'engrave' : pt.type; // V à bout rond, V à méplat : la bibliothèque garde leur vraie forme
     const step = stepBase(pt) * Math.max(0.05, 1 - (+pt.over || 40) / 100), t = { id: 'u' + uid(), group: g.id, order: LIB.tools.length, type, units: 'mm', dia: pt.dia, angle: pt.angle || 0, flat: fl, ...(tipR > 0 ? { tipR, flen: +pt.flen || 0 } : {}), ...(pt.noCenter ? { noCenter: true } : {}), flutes: pt.flutes || 2, num: pt.num || null, notes: '', name: pt.name, cut: { [projMat()]: { rpm: pt.rpm, feed: pt.feed, plunge: pt.plunge, pass: pt.pass, step: +step.toFixed(3), ...(pt.peck ? { peck: pt.peck } : {}) } } };
     LIB.tools.push(t); pt.libId = t.id; added++;
   }
+  if (drop.length && drop.length < S.tools.length) { S.tools = S.tools.filter(t => !drop.includes(t)); }
   if (added) libSave();
 }
 // compatibilité outil / type de parcours
@@ -657,7 +662,7 @@ function libRender() {
   const use = $('#libUse'); use.hidden = !libPick; if (libPick) { const ok = t && libFits(ft, t); use.disabled = !ok; $('#libPickInfo').textContent = !t ? tr('Choisissez l’outil du parcours (double-clic pour l’utiliser).') : ok ? '' : tr('Cet outil ne convient pas à ce type de parcours.'); } else $('#libPickInfo').textContent = '';
 }
 function libOpen(pick) {
-  libPick = pick || null; libLinkProject();
+  libPick = pick || null; libLinkProject(); renderTools();
   if (pick && pick.toolId) { const pt = S.tools.find(x => x.id === pick.toolId); if (pt && pt.libId) libSel = pt.libId; }
   if (!libTool(libSel) && !LIB.groups.some(g => g.id === libSel)) libSel = null;
   // ouvre les dossiers qui mènent à l'outil sélectionné
