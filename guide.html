@@ -165,6 +165,7 @@ footer p{max-width:none}
       <li><a href="#fr-3d">Aperçu 3D</a></li>
       <li><a href="#fr-gcode">G-code</a></li>
       <li><a href="#fr-usiner">Usiner (piloter la machine)</a></li>
+      <li><a href="#fr-assistant">Assistant IA</a></li>
       <li><a href="#fr-installer">Installer et hors ligne</a></li>
       <li><a href="#fr-raccourcis">Raccourcis</a></li>
       <li><a href="#fr-bug">Signaler un bug</a></li>
@@ -176,7 +177,7 @@ footer p{max-width:none}
       <span class="eyebrow">FAO 2D pour CNC · dans le navigateur</span>
       <h1>COPO</h1>
       <p class="lede">COPO dessine vos pièces en vectoriel, calcule les parcours d'outils (profil, poche, V-carving, perçage) et écrit le G-code pour votre machine. Tout se passe dans le navigateur, sans installation et sans compte.</p>
-      <ul class="meta"><li>Version 1.731</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.732</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Ouvrir l'application</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>Dépôt GitHub (code, téléchargement)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -779,6 +780,17 @@ M30</pre>
       <li>Le G-code envoyé est celui des parcours visibles, au format GRBL, avec la machine choisie (Z de sécurité, positions de départ et de fin).</li>
     </ul>
 
+    <h2 id="fr-assistant">Assistant IA</h2>
+    <p>Le bouton <span class="ui">Assistant</span> de la barre du haut ouvre un panneau à droite de la vue. Décrivez ce que vous voulez faire, en français ou dans une autre langue : « une poche de 70 × 40 au centre, 6 mm de profondeur, fraise de 6 mm », « écris COPO en 30 mm et grave-le en V », « mets le brut à 12 mm de MDF »… L’IA appelle des commandes de COPO, qui vérifie chacune d’elles.</p>
+    <ul>
+      <li><strong>Brancher son IA</strong> (<span class="ui">Paramètres › Assistant IA</span>) : COPO n’en fournit aucune. Trois choix : <strong>OpenRouter</strong> (<span class="ui">Se connecter avec OpenRouter</span> sur le site en ligne, ou une clé collée ; un seul compte pour Claude, GPT, Gemini, Mistral, DeepSeek…, dont des modèles gratuits), une <strong>clé API</strong> de votre compte Anthropic, OpenAI, Google ou Mistral, ou un <strong>modèle local</strong> (Ollama, LM Studio), gratuit et hors ligne. <span class="ui">Tester et charger la liste des modèles</span> vérifie la connexion ; choisissez un modèle qui sait appeler des fonctions.</li>
+      <li><strong>Modèle local</strong> : Ollama doit accepter les appels de la page ; lancez-le avec la variable <code>OLLAMA_ORIGINS=*</code>. Les petits modèles se trompent plus souvent.</li>
+      <li><strong>Aperçu, puis Appliquer ou Refuser</strong> : ce que l’IA a fait s’affiche dans la vue avec la liste des étapes et les avertissements (profondeur plus grande que le brut, poche avec une fraise qui n’est pas droite…). <span class="ui">Avant</span> / <span class="ui">Après</span> compare ; <span class="ui">Appliquer</span> garde tout en un seul pas d’annulation (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) ; <span class="ui">Refuser</span> revient à l’état d’avant. Une nouvelle demande garde la proposition en cours.</li>
+      <li><strong>Ce qu’elle peut faire</strong> : lire le projet ; dessiner des rectangles, cercles, polygones, tracés et du texte ; déplacer ou supprimer des formes ; changer le brut (taille, épaisseur, matière) ; créer, modifier, supprimer et calculer des parcours (profil, poche, perçage, V-carving, chanfrein) avec les outils du projet ou de la bibliothèque ; ouvrir la simulation.</li>
+      <li><strong>Ce qu’elle ne fait jamais</strong> : exécuter du code, écrire du G-code à la main, piloter la machine, lire des fichiers de l’ordinateur.</li>
+      <li><strong>Confidentialité</strong> : les clés restent dans le navigateur, hors des projets et des fichiers <code>.copoconf</code>. Le projet (formes, outils, parcours) est envoyé au service d’IA choisi ; avec un modèle local, rien ne sort de l’ordinateur. <span class="ui">+</span> commence une nouvelle conversation.</li>
+    </ul>
+
     <h2 id="fr-installer">Installer et utiliser hors ligne</h2>
     <ul>
       <li><strong>En ligne</strong> : ouvrez la page GitHub Pages du dépôt COPO. Rien à installer.</li>
@@ -844,6 +856,7 @@ M30</pre>
       <li><a href="#en-3d">3D preview</a></li>
       <li><a href="#en-gcode">G-code</a></li>
       <li><a href="#en-machine">Machine (CNC control)</a></li>
+      <li><a href="#en-assistant">AI assistant</a></li>
       <li><a href="#en-install">Install and offline</a></li>
       <li><a href="#en-shortcuts">Shortcuts</a></li>
       <li><a href="#en-bug">Report a bug</a></li>
@@ -855,7 +868,7 @@ M30</pre>
       <span class="eyebrow">2D CAM for CNC · in the browser</span>
       <h1>COPO</h1>
       <p class="lede">COPO draws your parts as vectors, calculates toolpaths (profile, pocket, V-carving, drilling) and writes the G-code for your machine. Everything runs in the browser, with no installation and no account.</p>
-      <ul class="meta"><li>Version 1.731</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.732</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Open the app</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>GitHub repository (code, download)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -1452,6 +1465,17 @@ M30</pre>
       <li>FluidNC can be controlled over USB or <strong>Wi-Fi</strong>: <span class="ui">Connect › Wi-Fi: FluidNC or GRBL ESP32</span>, enter the board’s IP address (shown by FluidNC at startup, or by your router) or <code>fluidnc.local</code>. COPO tries port 81 (FluidNC 3), then port 80 (FluidNC 4); for another port, type <code>address:port</code>. Recent Chrome or Edge: accept the question about devices on the local network. The computer must be on the same network as the board. During a job, a Wi-Fi drop stops the stream of lines (the machine finishes the moves it received, then stops): keep a good link, or prefer USB for long jobs.</li>
       <li><strong>SD card over Wi-Fi</strong> (FluidNC, GRBL ESP32 such as the MKS DLC32): once connected over Wi-Fi, the <span class="ui">Machine SD card</span> box sends the program to the SD card (the file is named after the project, with <code>.nc</code>) and checks its size. <span class="ui">Run</span> machines it from the card: the board reads the file itself, so a Wi-Fi drop no longer stops it. COPO shows the progress; Pause, Resume and Stop stay active. Set the work origin before running. One program per tool: from the card, the machine does not stop for a tool change.</li>
       <li>The G-code sent is that of the visible toolpaths, in GRBL format, with the selected machine (safe Z, start and end positions).</li>
+    </ul>
+
+    <h2 id="en-assistant">AI assistant</h2>
+    <p>The <span class="ui">Assistant</span> button in the top bar opens a panel to the right of the view. Describe what you want to do, in any language: “a 70 × 40 pocket in the middle, 6 mm deep, 6 mm cutter”, “write COPO 30 mm high and V-carve it”, “set the stock to 12 mm MDF”… The AI calls COPO commands, and COPO checks each of them.</p>
+    <ul>
+      <li><strong>Plug in your AI</strong> (<span class="ui">Settings › AI assistant</span>): COPO provides none. Three choices: <strong>OpenRouter</strong> (<span class="ui">Sign in with OpenRouter</span> on the online site, or a pasted key; one account for Claude, GPT, Gemini, Mistral, DeepSeek…, some models free), an <strong>API key</strong> from your Anthropic, OpenAI, Google or Mistral account, or a <strong>local model</strong> (Ollama, LM Studio), free and offline. <span class="ui">Test and load the list of models</span> checks the connection; choose a model that can call functions.</li>
+      <li><strong>Local model</strong>: Ollama must accept calls from the page; start it with the variable <code>OLLAMA_ORIGINS=*</code>. Small models make more mistakes.</li>
+      <li><strong>Preview, then Apply or Reject</strong>: what the AI did shows in the view, with the list of steps and warnings (depth deeper than the stock, pocket with a tool that is not flat…). <span class="ui">Before</span> / <span class="ui">After</span> compares; <span class="ui">Apply</span> keeps everything as a single undo step (<kbd>Ctrl</kbd>+<kbd>Z</kbd>); <span class="ui">Reject</span> goes back to how it was. A new request keeps the pending proposal.</li>
+      <li><strong>What it can do</strong>: read the project; draw rectangles, circles, polygons, paths and text; move or delete shapes; change the stock (size, thickness, material); create, change, delete and compute toolpaths (profile, pocket, drilling, V-carving, chamfer) with the project or library tools; open the simulation.</li>
+      <li><strong>What it never does</strong>: run code, write G-code by hand, drive the machine, read files on the computer.</li>
+      <li><strong>Privacy</strong>: keys stay in the browser, out of projects and <code>.copoconf</code> files. The project (shapes, tools, toolpaths) is sent to the chosen AI service; with a local model nothing leaves the computer. <span class="ui">+</span> starts a new conversation.</li>
     </ul>
 
     <h2 id="en-install">Install and use offline</h2>

@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-26T13:27:11+01:00","m":"Ctrl en tirant un nœud suit le tracé courbe (issue 120)","v":"1.731","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.731"},
+{"d":"2026-12-26T13:49:45+01:00","m":"assistant IA (issue 2)","v":"1.732","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.732"},
+{"d":"2026-12-26T13:27:11+01:00","m":"Ctrl en tirant un nœud suit le tracé courbe (issue 120)","v":"1.731","u":"https://github.com/gbulleryahen-hash/copo/commit/4459414ead83"},
 {"d":"2026-12-26T13:08:53+01:00","m":"flèches de sens lisibles, cadre de sélection qui suit le zoom (issue 127)","v":"1.730","u":"https://github.com/gbulleryahen-hash/copo/commit/2956c1101c2b"},
 {"d":"2026-12-26T11:55:08+01:00","m":"moulure et « Le long du relief », la fraise balaie le profil sans revenir en haut (issue 8)","v":"1.729","u":"https://github.com/gbulleryahen-hash/copo/commit/c08c59bf502e"},
 {"d":"2026-12-26T11:38:56+01:00","m":"Bibliothèque COPO hors ligne, sauvegarde et réinitialisation de la configuration","v":"1.728","u":"https://github.com/gbulleryahen-hash/copo/commit/f3635ad132db"},

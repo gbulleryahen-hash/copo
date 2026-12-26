@@ -9,7 +9,7 @@
 - **Bibliothèque libre / Free library :** `bibliotheque/` — 195 dessins 2D (SVG : formes, panneaux, lutherie…) et 88 reliefs en niveaux de gris (PNG 16 bits), rangés par catégorie, avec un fichier `bibliotheque-copo.copolib` à importer dans COPO. Sources et licences : `bibliotheque/CREDITS.md` / 195 2D drawings (shapes, panels, lutherie…) and 88 grayscale reliefs, sorted by category, plus a `.copolib` file to import into COPO.
 - **Suivre le projet / Follow the project :** historique des versions dans COPO (Aide › Historique des versions) ou [sur GitHub](https://github.com/gbulleryahen-hash/copo/commits/main) · [discussions triées par dernière activité](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+sort%3Aupdated-desc) (les réponses arrivent souvent dans d'anciennes issues / replies often land in older issues) · étiquette [réponse attendue](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+label%3A%22r%C3%A9ponse+attendue%22) : j'attends une précision ou un essai de votre part / I'm waiting for details or a test from you
 
-**Version 1.731**
+**Version 1.732**
 
 ## Fonctions / Features
 - Dessin : rectangle, ellipse, polygone/étoile, arc, plume (Bézier), texte (aussi sur une courbe), nœuds, chanfreins, congés, dégagements dogbone et T-bone, ajuster, couper, joindre, booléens, réseau, calques, repères, cotes, images de référence, vectorisation d'image (contours), import/export SVG, import DXF (calques, blocs, splines)
@@ -30,6 +30,7 @@
 - Onglet 6 Usiner (expérimental, à activer dans Édition › Paramètres) : pilotage d'une CNC GRBL, grblHAL ou FluidNC en USB depuis le navigateur (Chrome, Edge, Firefox 151+), ou FluidNC et GRBL ESP32 en Wi-Fi (Chrome, Edge récents), envoi du programme sur la carte SD de la machine et lancement depuis la carte, axe rotatif A, prise d'origine, palpage manuel ou automatique, changement d'outil guidé, vérifications avant le lancement, manette de jeu, machine simulée pour essayer
 - Fiche de gamme imprimable : vues 2D des faces, vues dimétriques de la simulation, origine, outils, parcours, vitesses, points de vigilance, liste de contrôle
 - Unités en millimètres ou en pouces (fractions possibles), avances en mm/min, mm/s ou in/min, G-code G21 ou G20
+- Assistant IA (bouton « Assistant ») : on décrit ce qu'on veut faire, l'IA choisie par l'utilisateur (OpenRouter, clé API Anthropic/OpenAI/Google/Mistral, ou modèle local Ollama/LM Studio) appelle les commandes de COPO ; aperçu avant/après, puis Appliquer ou Refuser ; jamais de G-code écrit par l'IA ni d'envoi à la machine
 - Gros projets : parcours et simulations longs calculés en tâche de fond (l'interface reste utilisable), affichage fluide des gros dessins et des gros parcours, historique d'annulation léger
 - Interface en français, anglais, allemand et chinois simplifié (sélecteur de langue en haut à droite) / Interface in French, English, German and Simplified Chinese (language selector at the top right) / 界面支持法语、英语、德语和简体中文（右上角语言选择器）
 
