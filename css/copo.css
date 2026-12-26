@@ -815,3 +815,4 @@ button.ib{display:inline-flex;align-items:center;justify-content:center;min-widt
 .ia-modes button span{font-size:var(--fs-12);color:var(--muted);line-height:1.35}.ia-modes button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 #iaCfgBox [data-mode][hidden]{display:none}.ia-state{font-size:var(--fs-12-5);color:var(--muted);align-self:center}.ia-state.ok{color:var(--ok)}.hint.ok{color:var(--ok)}
 @media (max-width:920px){.work.ia-on{grid-template-columns:1fr}.iapane{max-height:70vh}}
+.ia-mcp{flex:none;font:var(--fw-semibold) var(--fs-11) var(--f-ui);color:var(--muted);border:1px solid var(--line);border-radius:var(--r-10);padding:0 var(--sp-6)}.ia-mcp.on{color:var(--ok);border-color:var(--ok)}.ia-mcp[hidden]{display:none}

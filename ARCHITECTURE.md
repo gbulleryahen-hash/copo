@@ -21,7 +21,8 @@ rien à construire.
 | `js/app.js` | état du projet (`S`), réglages (`LS`), calques, vue, historique, recalcul des parcours, tâche de fond (Web Worker) |
 | `js/drawing.js` | onglets, outils de dessin, accrochage, tests de clic, texte, import SVG et DXF |
 | `js/pcb.js` | circuit imprimé (Gerber, Excellon) |
-| `js/ia.js` | assistant IA : connexion (OpenRouter, clé API, modèle local), commandes appelables par l'IA, aperçu à appliquer ou refuser |
+| `js/ia.js` | assistant IA : connexion (OpenRouter, clé API, modèle local), commandes appelables par l'IA, aperçu à appliquer ou refuser ; client du relais MCP |
+| `mcp/` | relais MCP pour Claude Desktop (`server/index.js`, sans dépendance) et son extension `copo.mcpb` (refaite par `node tools/mcp-pack.js`) |
 | `js/ui.js` | souris et tactile, polices, panneau Dessin, opérations, actions, fichiers, lissage, rotation, bibliothèque de dessins |
 | `js/gadgets.js` | boîte à entures, graduations, touche de guitare, incrustations, signaler un bug |
 | `js/panels.js` | panneaux Parcours, Outils et G-code, bibliothèque d'outils (et lecture des `.vtdb`) |

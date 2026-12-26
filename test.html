@@ -19,9 +19,9 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/tokens.css?v=1.732">
-<link rel="stylesheet" href="css/machine.css?v=1.732">
-<link rel="stylesheet" href="css/copo.css?v=1.732">
+<link rel="stylesheet" href="css/tokens.css?v=1.733">
+<link rel="stylesheet" href="css/machine.css?v=1.733">
+<link rel="stylesheet" href="css/copo.css?v=1.733">
 <script>/* Compteur de visites GoatCounter (sans cookie), seulement sur copo-cnc.fr */
 if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('script'); gcs.async = true; gcs.src = 'https://gc.zgo.at/count.js'; gcs.setAttribute('data-goatcounter', 'https://copo-cnc.goatcounter.com/count'); document.head.appendChild(gcs); }</script>
 <style>.testbadge{margin-left:8px;padding:2px 7px;border-radius:5px;background:#d9480f;color:#fff;font:700 11px/1.4 inherit;letter-spacing:.06em;align-self:center}</style>
@@ -665,7 +665,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
       </div>
     </aside>
       <aside class="iapane" id="iaPane" hidden aria-label="Assistant IA">
-      <div class="ia-head"><b>Assistant</b><span class="ia-model" id="iaModel"></span><span class="ia-sp"></span>
+      <div class="ia-head"><b>Assistant</b><span class="ia-model" id="iaModel"></span><span class="ia-mcp" id="iaMcpBadge" hidden>MCP</span><span class="ia-sp"></span>
         <button class="iconbtn" id="iaNew" type="button" title="Nouvelle conversation" aria-label="Nouvelle conversation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="iconbtn" id="iaCfg" type="button" title="Paramètres de l’assistant" aria-label="Paramètres de l’assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/></svg></button>
         <button class="iconbtn" id="iaClose" type="button" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -883,6 +883,12 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
           <label>Modèle d’IA<input type="text" id="iaModelIn" list="iaModelList" spellcheck="false" placeholder="nom du modèle"></label><datalist id="iaModelList"></datalist>
           <div class="row cfg-left"><button type="button" id="iaTest">Tester et charger la liste des modèles</button></div>
           <p class="hint" id="iaTestState"></p>
+          <h3>Claude Desktop (MCP)</h3>
+          <p class="hint">Avec un abonnement Claude, sans clé API : c’est Claude Desktop qui pilote COPO. 1. Téléchargez l’extension <a href="mcp/copo.mcpb" download>copo.mcpb</a> et ouvrez-la avec Claude Desktop (ou glissez-la dans Réglages › Extensions), puis activez-la. 2. Cochez la case ci-dessous et laissez COPO ouvert. 3. Dans Claude Desktop, demandez par exemple « dans COPO, fais une poche de 70 × 40 au centre ». Les changements arrivent ici en aperçu : vous appliquez ou refusez.</p>
+          <label class="chk"><input type="checkbox" id="iaMcpOn"> Autoriser le relais local (Claude Desktop, MCP)</label>
+          <label>Adresse du relais<input type="text" id="iaMcpUrl" spellcheck="false" placeholder="ws://127.0.0.1:8770"></label>
+          <p class="hint" id="iaMcpState"></p>
+          <p class="hint">Le navigateur peut demander l’autorisation d’accéder aux appareils du réseau local : acceptez-la pour COPO. Sans l’extension, ajoutez à claude_desktop_config.json : <code>"mcpServers": { "copo": { "command": "node", "args": ["…/copo/mcp/server/index.js"] } }</code> (Node 18 ou plus).</p>
           <h3>Ce que l’assistant peut faire</h3>
           <p class="hint">Lire le projet ; dessiner (rectangles, cercles, polygones, tracés, texte) ; déplacer ou supprimer des formes ; changer le brut ; créer, modifier, supprimer et calculer des parcours ; ouvrir la simulation. Chaque changement passe par un aperçu à appliquer ou à refuser, en un seul pas d’annulation.</p>
           <p class="hint">Jamais : exécuter du code, écrire du G-code à la main, piloter la machine, lire des fichiers de l’ordinateur. Les clés restent dans ce navigateur : elles ne sont enregistrées ni dans les projets ni dans les fichiers .copoconf. Le projet (formes, outils, parcours) est envoyé au service d’IA choisi.</p>
@@ -923,7 +929,7 @@ if (location.hostname === 'copo-cnc.fr') { var gcs = document.createElement('scr
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.732</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.733</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1488,31 +1494,31 @@ if (!window.d3) document.write('<script src="https://cdn.jsdelivr.net/npm/d3-del
 window.COPO_LANGS = [
   { k: 'fr', name: 'Français', short: 'FR', ok: 'Interface en français.' },
   { k: 'en', name: 'English', short: 'EN', ok: 'Interface in English.' },
-  { k: 'de', name: 'Deutsch', short: 'DE', ok: 'Oberfläche auf Deutsch.', file: 'lang/de.js?v=1.732', html: 'de', plur: false },
-  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.732', html: 'zh-CN', plur: false },
+  { k: 'de', name: 'Deutsch', short: 'DE', ok: 'Oberfläche auf Deutsch.', file: 'lang/de.js?v=1.733', html: 'de', plur: false },
+  { k: 'zh', name: '中文（简体）', short: '中文', ok: '界面已切换为中文。', file: 'lang/zh.js?v=1.733', html: 'zh-CN', plur: false },
 ];
 window.LDICT = {}; window.COPO_LANG = (k, d) => { LDICT[k] = d; };
 (() => { let v = null; try { v = localStorage.getItem('copo.lang'); } catch (e) { } const nav = (navigator.language || '').toLowerCase();
   const L = COPO_LANGS.find(l => l.k === v) || COPO_LANGS.find(l => nav.startsWith(l.k)); if (L && L.file) document.write('<script src="' + L.file + '"><\/script>'); })();
 </script>
 <script>window.COPO_TEST = true;</script>
-<script src="lang/en.js?v=1.732"></script>
-<script src="js/core.js?v=1.732"></script>
-<script src="js/geometry.js?v=1.732"></script>
-<script src="js/toolpaths.js?v=1.732"></script>
-<script src="js/gcode.js?v=1.732"></script>
-<script src="js/shapes.js?v=1.732"></script>
-<script src="js/app.js?v=1.732"></script>
-<script src="js/drawing.js?v=1.732"></script>
-<script src="js/pcb.js?v=1.732"></script>
-<script src="js/ui.js?v=1.732"></script>
-<script src="js/gadgets.js?v=1.732"></script>
-<script src="js/panels.js?v=1.732"></script>
-<script src="js/simulation.js?v=1.732"></script>
-<script src="js/relief.js?v=1.732"></script>
-<script src="js/startup.js?v=1.732"></script>
-<script src="js/machine.js?v=1.732"></script>
-<script src="js/ia.js?v=1.732"></script>
+<script src="lang/en.js?v=1.733"></script>
+<script src="js/core.js?v=1.733"></script>
+<script src="js/geometry.js?v=1.733"></script>
+<script src="js/toolpaths.js?v=1.733"></script>
+<script src="js/gcode.js?v=1.733"></script>
+<script src="js/shapes.js?v=1.733"></script>
+<script src="js/app.js?v=1.733"></script>
+<script src="js/drawing.js?v=1.733"></script>
+<script src="js/pcb.js?v=1.733"></script>
+<script src="js/ui.js?v=1.733"></script>
+<script src="js/gadgets.js?v=1.733"></script>
+<script src="js/panels.js?v=1.733"></script>
+<script src="js/simulation.js?v=1.733"></script>
+<script src="js/relief.js?v=1.733"></script>
+<script src="js/startup.js?v=1.733"></script>
+<script src="js/machine.js?v=1.733"></script>
+<script src="js/ia.js?v=1.733"></script>
 
 </body>
 </html>

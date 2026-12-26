@@ -166,17 +166,19 @@ function iaAdd(kind, text, btns) { const log = $('#iaLog'); if (!log) return nul
   for (const b of btns || []) { const e = document.createElement('button'); e.type = 'button'; e.textContent = b.t; e.onclick = b.f; d.appendChild(e); }
   log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
 function iaMd(t) { return escHtml(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>'); }
-function iaPropCard() { const P = IA.prop, d = document.createElement('div'); d.className = 'ia-m ia-prop';
-  d.innerHTML = '<div class="ia-ph">' + escHtml(tr('Proposition — vérifiée par COPO, pas encore gardée')) + '</div><ul>' + P.steps.map(s => '<li class="' + (s.ok ? 'ok' : 'bad') + '">' + escHtml(s.t) + (s.e ? '<small>' + escHtml(s.e) + '</small>' : '') + '</li>').join('') + '</ul>'
+function iaPropCard() { iaPropRender(IA.prop); }
+function iaPropRender(P) { let d = P.el; if (!d) { d = P.el = document.createElement('div'); d.className = 'ia-m ia-prop'; const log = $('#iaLog'); log.appendChild(d); }
+  d.innerHTML = '<div class="ia-ph">' + escHtml(P.src === 'mcp' ? tr('Proposition de Claude Desktop (MCP) — vérifiée par COPO, pas encore gardée') : tr('Proposition — vérifiée par COPO, pas encore gardée')) + '</div><ul>' + P.steps.map(s => '<li class="' + (s.ok ? 'ok' : 'bad') + '">' + escHtml(s.t) + (s.e ? '<small>' + escHtml(s.e) + '</small>' : '') + '</li>').join('') + '</ul>'
     + P.warns.map(w => '<p class="ia-warn">' + escHtml(w) + '</p>').join('')
-    + '<div class="ia-ab" role="group" aria-label="' + escHtml(tr('Aperçu')) + '"><button type="button" data-v="before" aria-pressed="false">' + escHtml(tr('Avant')) + '</button><button type="button" data-v="after" aria-pressed="true">' + escHtml(tr('Après')) + '</button></div>'
+    + '<div class="ia-ab" role="group" aria-label="' + escHtml(tr('Aperçu')) + '"><button type="button" data-v="before" aria-pressed="' + (P.view === 'before') + '">' + escHtml(tr('Avant')) + '</button><button type="button" data-v="after" aria-pressed="' + (P.view !== 'before') + '">' + escHtml(tr('Après')) + '</button></div>'
     + '<div class="ia-act"><button type="button" class="primary" data-k="ok">' + escHtml(tr('Appliquer')) + '</button><button type="button" data-k="no">' + escHtml(tr('Refuser')) + '</button></div>';
   d.querySelectorAll('.ia-ab button').forEach(b => b.onclick = () => iaView(b.dataset.v)); d.querySelector('[data-k=ok]').onclick = () => iaDecide(true); d.querySelector('[data-k=no]').onclick = () => iaDecide(false);
-  P.el = d; const log = $('#iaLog'); log.appendChild(d); log.scrollTop = log.scrollHeight; }
+  const log = $('#iaLog'); log.scrollTop = log.scrollHeight; }
 function iaUi() { const C = iaConn(), b = $('#iaModel'); if (b) { b.textContent = C.model ? C.model.replace(/^[^/]+\//, '') + ' · ' + C.label : tr('aucune IA choisie'); b.classList.toggle('off', !C.model); }
   const s = $('#iaSend'); if (s) { s.classList.toggle('stop', IA.busy); s.setAttribute('aria-label', IA.busy ? tr('Arrêter') : tr('Envoyer')); s.title = IA.busy ? tr('Arrêter') : tr('Envoyer (Entrée)'); } }
-function iaToggle(on) { IA.open = on == null ? !IA.open : !!on; const p = $('#iaPane'); if (!p) return; p.hidden = !IA.open; document.querySelector('.work').classList.toggle('ia-on', IA.open); $('#iaBtn').setAttribute('aria-pressed', IA.open); LS.set('copo.iaOpen', IA.open ? '1' : '');
+function iaToggle(on) { const was = IA.open; IA.open = on == null ? !IA.open : !!on; const p = $('#iaPane'); if (!p) return; const w0 = cw.getBoundingClientRect().width; p.hidden = !IA.open; document.querySelector('.work').classList.toggle('ia-on', IA.open); $('#iaBtn').setAttribute('aria-pressed', IA.open); LS.set('copo.iaOpen', IA.open ? '1' : '');
   if (IA.open) { iaUi(); if (!$('#iaLog').children.length) iaAdd('note', tr('Décrivez ce que vous voulez faire : COPO vérifie chaque étape et vous montre le résultat avant de le garder.')); setTimeout(() => $('#iaIn').focus(), 0); }
+  if (was !== IA.open) requestAnimationFrame(() => { const w1 = cw.getBoundingClientRect().width; if (w0 > 0 && w1 > 0 && Math.abs(w1 - w0) > 1) { S.view.ox += (w1 - w0) / 2; draw(); } }); /* la vue 2D garde son centre */
   setTimeout(() => window.dispatchEvent(new Event('resize')), 0); }
 
 // ---------- Paramètres › Assistant IA ----------
@@ -184,7 +186,7 @@ function iaCfgFill() { const c = iaCfg(), K = iaKeys(); if (!$('#iaCfgBox')) ret
   $$('#iaModes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === c.mode)); $$('#iaCfgBox [data-mode]').forEach(e => e.hidden = e.dataset.mode !== c.mode);
   $('#iaProv').value = c.prov; $('#iaKey').value = K[c.prov] || ''; $('#iaOrKey').value = K.or || ''; $('#iaLocal').value = c.local; $('#iaLocalUrl').value = c.localUrl || ''; $('#iaLocalUrl').placeholder = (IA_LOCAL[c.local] || IA_LOCAL.ollama).url;
   const C = iaConn(c); $('#iaModelIn').value = C.model; $('#iaOrState').textContent = K.or ? tr('Connecté') : tr('Pas connecté'); $('#iaOrState').classList.toggle('ok', !!K.or);
-  $('#iaOrLogin').hidden = location.protocol !== 'https:' && location.hostname !== 'localhost'; $('#iaOrOut').hidden = !K.or; iaUi(); }
+  $('#iaMcpOn').checked = !!c.mcp; $('#iaMcpUrl').value = c.mcpUrl || ''; iaMcpUi(); $('#iaOrLogin').hidden = location.protocol !== 'https:' && location.hostname !== 'localhost'; $('#iaOrOut').hidden = !K.or; iaUi(); }
 function iaCfgSave() { const c = iaCfg(); c.prov = $('#iaProv').value; c.local = $('#iaLocal').value; c.localUrl = $('#iaLocalUrl').value.trim();
   const mk = c.mode === 'or' ? 'or' : c.mode === 'key' ? c.prov : 'local'; c.model[mk] = $('#iaModelIn').value.trim(); iaCfgSet(c);
   if (c.mode === 'key') iaKeySet(c.prov, $('#iaKey').value.trim()); if (c.mode === 'or') iaKeySet('or', $('#iaOrKey').value.trim()); iaUi(); }
@@ -202,6 +204,33 @@ async function iaOrReturn() { const q = new URLSearchParams(location.search), co
     iaKeySet('or', j.key); const c = iaCfg(); c.mode = 'or'; iaCfgSet(c); toast(tr('Connecté à OpenRouter.')); cfgOpen('ia'); iaCfgFill(); iaLoadModels(true); }
   catch (e) { toast(tr('Connexion à OpenRouter impossible') + ' : ' + (e.message || e)); } }
 
+
+// ---------- relais MCP (1.733) : Claude Desktop pilote COPO par le petit programme mcp/server/index.js ----------
+const MCP = { ws: null, ok: false, t: 0, fail: 0, q: Promise.resolve() };
+function mcpTools() { return [...IA_TOOLS.map(t => { const d = iaToolDefs()[IA_TOOLS.indexOf(t)].function; return { name: d.name, description: d.description, inputSchema: d.parameters }; }),
+  { name: 'get_view_image', description: 'Picture (PNG) of the COPO 2D view as the user sees it: drawing, stock and toolpaths.', inputSchema: { type: 'object', properties: {} } }]; }
+function mcpSync() { const c = iaCfg(); clearTimeout(MCP.t);
+  if (!c.mcp) { if (MCP.ws) { MCP.ws.onclose = null; try { MCP.ws.close(); } catch { } MCP.ws = null; } MCP.ok = false; MCP.fail = 0; iaMcpUi(); return; }
+  if (MCP.ws) return; let ws; try { ws = new WebSocket(c.mcpUrl || 'ws://127.0.0.1:8770'); } catch { MCP.t = setTimeout(mcpSync, 10000); iaMcpUi(); return; } MCP.ws = ws;
+  ws.onopen = () => { MCP.ok = true; MCP.fail = 0; ws.send(JSON.stringify({ t: 'hello', info: 'COPO ' + (typeof COPO_VERSION !== 'undefined' ? COPO_VERSION : ''), tools: mcpTools() })); iaMcpUi(); toast(tr('Claude Desktop est relié à COPO (relais MCP).')); };
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'call') MCP.q = MCP.q.then(() => mcpRun(m)).catch(() => { }); };
+  ws.onclose = () => { const was = MCP.ok; MCP.ws = null; MCP.ok = false; iaMcpUi(); if (was) toast(tr('Relais MCP déconnecté.')); MCP.fail++; MCP.t = setTimeout(mcpSync, Math.min(15000, 1500 * 2 ** Math.min(MCP.fail, 4))); };
+  ws.onerror = () => { }; iaMcpUi(); }
+async function mcpRun(m) { const send = o => { if (MCP.ws && MCP.ws.readyState === 1) MCP.ws.send(JSON.stringify({ t: 'result', id: m.id, ...o })); };
+  try { if (m.name === 'get_view_image') { draw(); const k = Math.min(1, 1280 / Math.max(1, cv.width)), c2 = document.createElement('canvas'); c2.width = Math.round(cv.width * k); c2.height = Math.round(cv.height * k); const g = c2.getContext('2d'); g.fillStyle = getComputedStyle(cv).backgroundColor && getComputedStyle(cv).backgroundColor !== 'rgba(0, 0, 0, 0)' ? getComputedStyle(cv).backgroundColor : '#2b2b2b'; g.fillRect(0, 0, c2.width, c2.height); g.drawImage(cv, 0, 0, c2.width, c2.height); const u = c2.toDataURL('image/png'); return send({ image: { data: u.slice(u.indexOf(',') + 1), mime: 'image/png' }, out: { note: 'COPO 2D view' } }); }
+    if (m.name === 'open_simulation') { act('v3d'); return send({ out: { ok: true } }); }
+    const T = IA_FN[m.name]; if (!T) return send({ error: 'unknown tool ' + m.name });
+    if (!T.ro && IA.busy) return send({ error: 'the assistant inside COPO is busy; try again in a moment' });
+    const mark = !T.ro && !IA.prop ? hist[hi] : null; if (!T.ro && IA.prop && IA.prop.view === 'before') iaView('after');
+    const made = [], o = await T.run(m.args || {}, made);
+    if (!T.ro) { if (!IA.prop) { IA.prop = { mark, steps: [], warns: [], view: 'after', late: [], src: 'mcp' }; if (!IA.open) iaToggle(true); } const P = IA.prop; commit(); draw(); renderSel(); iaCollapse(P.mark);
+      if (o.step) P.steps.push({ t: o.step, ok: !o.err, e: o.err }); if (o.warn) P.warns.push(...o.warn); iaPropRender(P);
+      o.out = { ...(o.out && typeof o.out === 'object' ? o.out : { result: o.out }), preview: 'Shown in COPO as a preview: the user applies or rejects it there.' }; }
+    send({ out: o.out }); }
+  catch (e) { send({ error: e.message || String(e) }); } }
+function iaMcpUi() { const c = iaCfg(), st = $('#iaMcpState'), b = $('#iaMcpBadge'); const txt = !c.mcp ? tr('Relais désactivé.') : MCP.ok ? tr('Relié : Claude Desktop peut piloter COPO.') : tr('En attente du relais (Claude Desktop lancé avec l’extension COPO ?)');
+  if (st) { st.textContent = txt; st.className = 'hint' + (MCP.ok ? ' ok' : ''); } if (b) { b.hidden = !c.mcp; b.classList.toggle('on', MCP.ok); b.title = txt; } }
+
 (function iaInit() {
   const btn = $('#iaBtn'); if (!btn) return; btn.onclick = () => iaToggle();
   $('#iaClose').onclick = () => iaToggle(false); $('#iaCfg').onclick = () => cfgOpen('ia');
@@ -214,5 +243,7 @@ async function iaOrReturn() { const q = new URLSearchParams(location.search), co
   for (const id of ['#iaKey', '#iaOrKey', '#iaLocalUrl', '#iaModelIn']) $(id).addEventListener('change', () => { iaCfgSave(); if (id !== '#iaModelIn') iaCfgFill(); });
   $('#iaTest').onclick = () => iaLoadModels(); $('#iaOrLogin').onclick = iaOrLogin; $('#iaOrOut').onclick = () => { iaKeySet('or', ''); iaCfgFill(); };
   $('#iaProv').innerHTML = Object.entries(IA_PROV).map(([k, P]) => '<option value="' + k + '">' + P.n + '</option>').join(''); $('#iaLocal').innerHTML = Object.entries(IA_LOCAL).map(([k, P]) => '<option value="' + k + '">' + P.n + '</option>').join('');
-  iaCfgFill(); if (LS.get('copo.iaOpen')) iaToggle(true); iaOrReturn();
+  $('#iaMcpOn').addEventListener('change', () => { const c = iaCfg(); c.mcp = $('#iaMcpOn').checked; iaCfgSet(c); MCP.fail = 0; mcpSync(); });
+  $('#iaMcpUrl').addEventListener('change', () => { const c = iaCfg(); c.mcpUrl = $('#iaMcpUrl').value.trim(); iaCfgSet(c); if (MCP.ws) { MCP.ws.onclose = null; MCP.ws.close(); MCP.ws = null; } mcpSync(); });
+  iaCfgFill(); if (LS.get('copo.iaOpen')) iaToggle(true); iaOrReturn(); mcpSync();
 })();
