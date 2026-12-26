@@ -366,7 +366,7 @@ async function recentOpen(e) {
 const isTpl = k => typeof k === 'string' && k.startsWith('tpl:');
 async function tplAll() { try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('recent').objectStore('recent').getAll(); q.onsuccess = () => res((q.result || []).filter(x => isTpl(x.key)).sort((a, b) => a.name.localeCompare(b.name))); q.onerror = () => rej(q.error); }); } catch { return []; } }
 async function tplGet(key) { try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('recent').objectStore('recent').get(key); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); } catch { return null; } }
-async function tplPut(e) { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('recent', 'readwrite'); tx.objectStore('recent').put(e); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+async function tplPut(e) { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('recent', 'readwrite'); tx.objectStore('recent').put(e); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); if (typeof confDirty === 'function') confDirty(); }
 function tplText() { const o = JSON.parse(projJSON()); delete o.tpData; return o; } /* les parcours se recalculent à l'ouverture */
 async function tplSaveAs() { closeMenus(); /* 1.723 (issue 99) : un modèle peut ne contenir que des réglages (brut, origine, machine, outils) */
   const def = (curFile || '').replace(/\.copo(-tpl)?$/i, '') || tr('Mon modèle'), nm = ((window.prompt && window.prompt(tr('Nom du modèle'), def)) || '').trim(); if (!nm) return;
@@ -523,7 +523,7 @@ function relQAuto() { try { if (LS.get('copo.relQ') || LS.get('copo.relQauto')) 
   return s; } catch { } }
 relQAuto();
 const relLevel = () => { const v = LS.get('copo.relQ'); return v === 'std' || v === 'fast' ? 0 : v === 'vhigh' ? 2 : 1; }; /* résolution d'affichage du relief : standard, haute (défaut), très haute */
-const CFG_ICO = { keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/>', dlib: '<path d="M5 4v16M9 4v16M13 4v16"/><path d="M16.5 4.5l3.5 15"/>', nav3d: '<path d="M12 3l7 4v8l-7 4-7-4V7z"/><path d="M5 7l7 4 7-4M12 11v8"/><path d="M3 18c3 3.5 15 3.5 18 0"/>', gen: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/>', units: '<path d="M3 16.5 16.5 3l4.5 4.5L7.5 21z"/><path d="M7 13l1.8 1.8M10 10l1.8 1.8M13 7l1.8 1.8"/>', machine: '<rect x="4" y="3" width="16" height="7" rx="1"/><path d="M12 10v5M9.5 15h5l-1 3h-3z"/><path d="M3 21h18"/>', snap: '<path d="M5 4v7a7 7 0 0 0 14 0V4"/><path d="M5 8h4M15 8h4"/>', view: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>', sim: '<path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>' };
+const CFG_ICO = { data: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>', keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/>', dlib: '<path d="M5 4v16M9 4v16M13 4v16"/><path d="M16.5 4.5l3.5 15"/>', nav3d: '<path d="M12 3l7 4v8l-7 4-7-4V7z"/><path d="M5 7l7 4 7-4M12 11v8"/><path d="M3 18c3 3.5 15 3.5 18 0"/>', gen: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/>', units: '<path d="M3 16.5 16.5 3l4.5 4.5L7.5 21z"/><path d="M7 13l1.8 1.8M10 10l1.8 1.8M13 7l1.8 1.8"/>', machine: '<rect x="4" y="3" width="16" height="7" rx="1"/><path d="M12 10v5M9.5 15h5l-1 3h-3z"/><path d="M3 21h18"/>', snap: '<path d="M5 4v7a7 7 0 0 0 14 0V4"/><path d="M5 8h4M15 8h4"/>', view: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>', sim: '<path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>' };
 function cfgFill() {
   $('#cfgWelcome').checked = LS.get('copo.welcomeOff') !== '1'; $('#cfgTips').checked = LS.get('copo.tipsOff') !== '1';
   $('#cfgRelQ').value = ['std', 'high', 'vhigh'][relLevel()]; $('#cfgSimQ').value = $('#v3Q').value || '1'; $('#cfgRelShow').checked = !!(S.relief && S.relief.show !== false);
@@ -544,7 +544,7 @@ function gcPostName() { const el = $('#gcPostName'); if (!el) return; const o = 
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#cfg').hidden && !document.querySelector('.cobub, .cowel')) { e.preventDefault(); cfgClose(); } });
   $('#cfgWelcome').onchange = e => LS.set('copo.welcomeOff', e.target.checked ? '' : '1');
   $('#cfgTips').onchange = e => { if (e.target.checked) { LS.set('copo.tipsOff', ''); } else LS.set('copo.tipsOff', '1'); };
-  $('#cfgDlibMode').value = DLIB.mode(); $('#cfgDlibMode').onchange = async e => { if (e.target.value === 'dir' && !window.showDirectoryPicker) { toast(tr('Ce navigateur ne permet pas d’utiliser un dossier de l’ordinateur : la bibliothèque reste dans le navigateur.')); e.target.value = 'idb'; return; } LS.set('copo.dlibMode', e.target.value); if (e.target.value === 'dir' && !(await dlMetaGet('dir'))) await dlibPickDir(); dlibCfgSync(); if (!$('#dlib').hidden) dlibRender(); };
+  $('#cfgDlibMode').value = DLIB.mode(); $('#cfgDlibMode').onchange = async e => { if (e.target.value === 'dir' && !window.showDirectoryPicker) { toast(tr('Ce navigateur ne permet pas d’utiliser un dossier de l’ordinateur (Firefox ; dans Brave, activez brave://flags/#file-system-access-api) : la bibliothèque reste dans le navigateur. Pour garder la configuration hors du navigateur : Paramètres › Sauvegarde, Exporter la configuration.')); e.target.value = 'idb'; return; } LS.set('copo.dlibMode', e.target.value); if (e.target.value === 'dir' && !(await dlMetaGet('dir'))) await dlibPickDir(); dlibCfgSync(); if (!$('#dlib').hidden) dlibRender(); };
   $('#cfgDlibTh').value = LS.get('copo.dlibTh') || '132'; $('#cfgDlibTh').onchange = e => { LS.set('copo.dlibTh', e.target.value); dlibThSync(); };
   $('#cfgDlibDbl').checked = LS.get('copo.dlibDbl') !== '0'; $('#cfgDlibDbl').onchange = e => LS.set('copo.dlibDbl', e.target.checked ? '1' : '0'); dlibCfgSync();
   $('#cfgTpAuto').value = tpManual() ? 'manual' : 'auto'; $('#cfgTpAuto').onchange = e => { LS.set('copo.tpAuto', e.target.value); if (e.target.value === 'auto') recomputeAll(); tpStaleUi(); }; tpAutoUi();
@@ -1007,3 +1007,50 @@ if (/firefox/i.test(navigator.userAgent)) document.documentElement.classList.add
 
 { const c = document.getElementById('cfgNoFsa'); if (c) { c.checked = LS.get('copo.noFsa') === '1'; c.addEventListener('change', () => { LS.set('copo.noFsa', c.checked ? '1' : '0'); toast(tr('Rechargez la page pour appliquer ce changement.')); }); } }
 try { syncStock(); } catch (e) { console.warn(e); } // 1.712 : brut et origine affichés dès le démarrage, quel que soit le chemin d'ouverture
+
+/* ---------- 1.728 : sauvegarde de la configuration, réinitialisation ----------
+   Fichier .copoconf : réglages (localStorage), et au choix modèles, polices importées, bibliothèque personnelle. Copie automatique dans le dossier de la bibliothèque (Chrome, Edge). */
+const CONF_SKIP = k => k.includes('@') || /^copeau\.project/.test(k) || ['copo.alive', 'copo.wid'].includes(k);
+const CONF_MACH = ['copo.machines', 'copo.machineId', 'copo.machFix1', 'copo.toollib', 'copo.vposts', 'copo.posDef1', 'copo.posDef2', 'copo.gridProbe'];
+const b64Of = buf => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+const bufOf = b => { const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };
+async function confCollect(o) { o = o || {}; const c = { copoconf: 1, version: COPO_VERSION, date: new Date().toISOString(), ls: {} };
+  for (const k of LS.keys()) if (!CONF_SKIP(k) && k !== 'copo.confDir') { const v = LS.get(k); if (v != null) c.ls[k] = v; }
+  if (o.tpl !== false) c.tpl = (await tplAll()).map(e => JSON.parse(JSON.stringify(e)));
+  if (o.font !== false) { try { c.fonts = (await idbAll()).filter(f => f && f.buf).map(f => ({ name: f.name, b64: b64Of(f.buf) })); } catch { } }
+  if (o.lib) { try { c.lib = await dlibCollect(); } catch { } }
+  return c; }
+async function cfgExport() { try { const c = await confCollect({ tpl: $('#cfgXTpl').checked, font: $('#cfgXFont').checked, lib: $('#cfgXLib').checked }); saveFile('copo-configuration.copoconf', JSON.stringify(c), tr('Configuration COPO')); } catch (e) { toast(e.message || String(e)); } }
+async function confApply(c, quiet) { if (!c || !c.copoconf || typeof c.ls !== 'object') throw new Error(tr('Ce fichier n’est pas une configuration COPO.'));
+  for (const [k, v] of Object.entries(c.ls)) if (!CONF_SKIP(k) && typeof v === 'string') LS.set(k, v);
+  if (Array.isArray(c.tpl)) for (const e of c.tpl) if (e && isTpl(e.key)) await tplPut(e);
+  if (Array.isArray(c.fonts) && c.fonts.length) { try { await idbPut(c.fonts.map(f => ({ name: f.name, buf: bufOf(f.b64) }))); } catch { } }
+  if (c.lib && c.lib.copolib) await dlibImportLib(JSON.stringify(c.lib));
+  if (!quiet) toast(tr('Configuration reprise : COPO redémarre.')); setTimeout(() => location.reload(), 900); }
+async function cfgImportFile(f) { try { const c = JSON.parse(await f.text()); if (!c || !c.copoconf) throw new Error(tr('Ce fichier n’est pas une configuration COPO.'));
+  const what = [tr('réglages'), c.tpl && c.tpl.length ? trf('{n} modèle(s)', { n: c.tpl.length }) : '', c.fonts && c.fonts.length ? trf('{n} police(s)', { n: c.fonts.length }) : '', c.lib ? tr('bibliothèque') : ''].filter(Boolean).join(', ');
+  if (!confirm(trf('Reprendre la configuration du {d} (COPO {v}) : {w} ? Les réglages actuels sont remplacés.', { d: new Date(c.date).toLocaleString(), v: c.version || '?', w: what }))) return; await confApply(c); } catch (e) { toast(e.message || String(e)); } }
+$('#cfgConfIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) cfgImportFile(f); });
+async function cfgReset() { const q = { set: $('#cfgRSet').checked, mach: $('#cfgRMach').checked, tpl: $('#cfgRTpl').checked, lib: $('#cfgRLib').checked, font: $('#cfgRFont').checked };
+  if (!Object.values(q).some(Boolean)) return toast(tr('Cochez d’abord ce qu’il faut réinitialiser.'));
+  if (!confirm(tr('Effacer ce qui est coché ? Ce n’est pas annulable (sauf avec une configuration exportée avant). COPO redémarre ensuite.'))) return;
+  try {
+    if (q.set) for (const k of LS.keys()) if (!CONF_SKIP(k) && !CONF_MACH.includes(k) && k !== 'copo.tplDef' && k !== 'copo.dlibMode' && k !== 'copo.confDir') LS.del(k);
+    if (q.mach) for (const k of CONF_MACH) LS.del(k);
+    if (q.tpl) { LS.del('copo.tplDef'); for (const e of await tplAll()) { try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('recent', 'readwrite'); tx.objectStore('recent').delete(e.key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch { } } }
+    if (q.lib) { LS.del('copo.dlibMode'); LS.del('copo.confDir'); for (const st of ['files', 'dirs', 'meta']) { try { await dlTx(st, 'readwrite', s => s.clear()); } catch { } } }
+    if (q.font) { try { await idbClear(); } catch { } LS.del('copo.font'); }
+  } catch (e) { toast(e.message || String(e)); return; }
+  toast(tr('Réinitialisé : COPO redémarre.')); setTimeout(() => location.reload(), 900); }
+/* copie automatique dans le dossier de la bibliothèque (mode « dossier », Chrome et Edge) */
+const CONF_FILE = 'copo-configuration.copoconf'; let confT = 0, confBusy = false;
+function confDirOn() { return DLIB.mode() === 'dir' && LS.get('copo.confDir') !== '0'; }
+function confDirty() { if (!confDirOn()) return; clearTimeout(confT); confT = setTimeout(confWrite, 4000); }
+async function confWrite() { if (confBusy || !confDirOn()) return; confBusy = true; try { const h = await dlRoot(false); if (!h) return; const c = await confCollect({ tpl: true, font: true, lib: false }), fh = await h.getFileHandle(CONF_FILE, { create: true }), w = await fh.createWritable(); await w.write(JSON.stringify(c)); await w.close(); LS.set('copo.confAt', c.date); const el = $('#cfgDirConfInfo'); if (el) el.textContent = trf('Dernière copie : {d}', { d: new Date(c.date).toLocaleString() }); } catch { } finally { confBusy = false; } }
+async function confDirCheck() { /* dossier choisi (nouvelle installation, autre navigateur) : il contient une configuration plus récente ? */ try { const h = await dlRoot(false); if (!h) return; let fh; try { fh = await h.getFileHandle(CONF_FILE); } catch { return; } const c = JSON.parse(await (await fh.getFile()).text()); if (!c || !c.copoconf) return; const mine = LS.get('copo.confAt') || ''; if (mine && mine >= c.date) return;
+    if (confirm(trf('Ce dossier contient une configuration COPO du {d} (COPO {v}). La reprendre ?', { d: new Date(c.date).toLocaleString(), v: c.version || '?' }))) { LS.set('copo.confAt', c.date); await confApply(c); } else LS.set('copo.confAt', c.date); } catch { } }
+(() => { const set0 = LS.set; LS.set = function (k, v) { set0.call(LS, k, v); if (!CONF_SKIP(k) && !['copo.confAt', 'copo.dirty', 'copo.curFile', 'copo.used'].includes(k)) confDirty(); }; })();
+window.addEventListener('pagehide', () => { if (confT) { clearTimeout(confT); confWrite(); } });
+function cfgConfSync() { const row = $('#cfgDirConfRow'), cb = $('#cfgDirConf'), inf = $('#cfgDirConfInfo'); if (!row) return; const dir = DLIB.mode() === 'dir'; cb.disabled = !dir; cb.checked = dir && LS.get('copo.confDir') !== '0'; const at = LS.get('copo.confAt');
+  inf.textContent = !dir ? tr('Disponible quand la bibliothèque est dans un dossier de l’ordinateur (section Bibliothèque, Chrome et Edge).') : at ? trf('Dernière copie : {d}', { d: new Date(at).toLocaleString() }) : ''; }
+$('#cfgDirConf').addEventListener('change', e => { LS.set('copo.confDir', e.target.checked ? '1' : '0'); if (e.target.checked) confWrite(); cfgConfSync(); });
