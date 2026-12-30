@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-30T22:36:57+01:00","m":"Version 1.794 (issue 136) : rampe continue sur contour fermé : chaque passe repart de la fin de la rampe précédente, sans reculer jusqu'au sommet le plus proche","v":"1.794","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.794"},
+{"d":"2026-12-31T00:01:58+01:00","m":"paquet Flatpak pour Linux (COPO embarqué dans une fenêtre Electron, port série, ouverture des .copo), construit par la CI et ajouté à chaque release","v":"1.795","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.795"},
+{"d":"2026-12-30T22:36:57+01:00","m":"Version 1.794 (issue 136) : rampe continue sur contour fermé : chaque passe repart de la fin de la rampe précédente, sans reculer jusqu'au sommet le plus proche","v":"1.794","u":"https://github.com/gbulleryahen-hash/copo/commit/7a9dd5e9c2b4"},
 {"d":"2026-12-30T22:07:56+01:00","m":"Fusion de la PR 135 (ker0491) : traductions chinoises jusqu'à la 1.782, avec le renommage « queues droites » de la 1.793","u":"https://github.com/gbulleryahen-hash/copo/commit/4426774a60e0"},
 {"d":"2026-12-30T21:46:57+01:00","m":"« Ajuster au brut » garde rotation et position (images, reliefs, et nouveau au clic droit sur les vecteurs) ; « entures » renommées « queues droites »","v":"1.793","u":"https://github.com/gbulleryahen-hash/copo/commit/0987e0c904a4"},
 {"d":"2026-12-30T19:51:46+01:00","m":"rotatif — zéro Z sur un repère fixe de hauteur connue au-dessus de l'axe (palpage et cale), sans compter le rayon du brut","v":"1.792","u":"https://github.com/gbulleryahen-hash/copo/commit/81fb668a95d3"},

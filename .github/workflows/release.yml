@@ -13,6 +13,9 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.v.outputs.v }}
+      new: ${{ steps.v.outputs.new }}
     steps:
       - uses: actions/checkout@v4
       - name: Numéro de version
@@ -29,7 +32,39 @@ jobs:
           V=${{ steps.v.outputs.v }}
           git archive --format=zip --prefix="copo-$V/" -o "copo-$V.zip" HEAD
           MSG=$(git log -1 --format=%s | sed 's/^Version [0-9.]* : //')
-          printf 'COPO %s\n\n%s\n\nTéléchargez **copo-%s.zip** ci-dessous, décompressez-le et ouvrez `index.html` : COPO fonctionne sans connexion. Pour un raccourci sur le bureau, l’icône `copo.ico` est dans le dossier.\n\nDownload **copo-%s.zip** below, unzip it and open `index.html`: COPO works offline. For a desktop shortcut, the `copo.ico` icon is in the folder.\n' "$V" "$MSG" "$V" "$V" > notes.md
+          printf 'COPO %s\n\n%s\n\nTéléchargez **copo-%s.zip** ci-dessous, décompressez-le et ouvrez `index.html` : COPO fonctionne sans connexion. Pour un raccourci sur le bureau, l’icône `copo.ico` est dans le dossier.\n\nLinux : **copo-%s-x86_64.flatpak** (ajouté quelques minutes après la release), à installer avec `flatpak install --user copo-%s-x86_64.flatpak`.\n\nDownload **copo-%s.zip** below, unzip it and open `index.html`: COPO works offline. For a desktop shortcut, the `copo.ico` icon is in the folder.\n\nLinux: **copo-%s-x86_64.flatpak** (added a few minutes after the release), install it with `flatpak install --user copo-%s-x86_64.flatpak`.\n' "$V" "$MSG" "$V" "$V" "$V" "$V" "$V" "$V" > notes.md
           gh release create "v$V" "copo-$V.zip" --title "COPO $V" --notes-file notes.md --latest --target "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Paquet Flatpak (Linux) : COPO embarqué dans une fenêtre Electron, voir flatpak/
+  flatpak:
+    needs: release
+    if: needs.release.outputs.new == '1'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: flatpak/io.github.gbulleryahen_hash.Copo.yml
+          bundle: copo-${{ needs.release.outputs.v }}-x86_64.flatpak
+          arch: x86_64
+          cache: false
+          upload-artifact: true
+  flatpak-release:
+    needs: [release, flatpak]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*x86_64*'
+          merge-multiple: true
+      - name: Ajout à la release
+        run: |
+          ls -la
+          gh release upload "v${{ needs.release.outputs.v }}" copo-*-x86_64.flatpak --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.gbulleryahen_hash.Copo</id>
+  <name>COPO</name>
+  <summary>Logiciel libre de FAO pour CNC</summary>
+  <summary xml:lang="en">Free CAM software for CNC</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="io.github.gbulleryahen_hash"><name>Gwennael</name></developer>
+  <description>
+    <p>COPO dessine, calcule les parcours d’outil, simule l’usinage et produit le G-code pour fraiseuses CNC (GRBL et autres) : simple face, double face, 4e axe rotatif, reliefs 3D, gravure en V, incrustations.</p>
+    <p xml:lang="en">COPO draws, computes toolpaths, simulates machining and writes G-code for CNC routers (GRBL and others): single side, double side, rotary 4th axis, 3D reliefs, V-carving, inlays.</p>
+  </description>
+  <launchable type="desktop-id">io.github.gbulleryahen_hash.Copo.desktop</launchable>
+  <url type="homepage">https://github.com/gbulleryahen-hash/copo</url>
+  <url type="bugtracker">https://github.com/gbulleryahen-hash/copo/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

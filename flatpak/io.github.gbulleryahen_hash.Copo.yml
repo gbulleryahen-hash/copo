@@ -1,0 +1,56 @@
+# Paquet Flatpak de COPO (Linux). Construit par la CI (.github/workflows/flatpak.yml) et ajouté à chaque release.
+# À la main :  flatpak-builder --user --install --force-clean build flatpak/io.github.gbulleryahen_hash.Copo.yml
+app-id: io.github.gbulleryahen_hash.Copo
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '25.08'
+command: copo
+separate-locales: false
+finish-args:
+  - --share=ipc
+  - --socket=x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  - --device=all            # port série USB de la machine (GRBL), carte graphique (aperçu 3D)
+  - --share=network         # machines en réseau (Wi-Fi, telnet), liens d'aide
+  - --filesystem=home       # ouvrir / enregistrer projets, G-code, images
+  - --filesystem=/media
+  - --filesystem=/run/media
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: electron
+    buildsystem: simple
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/electron/electron/releases/download/v45.8.3/electron-v45.8.3-linux-x64.zip
+        sha256: 274b637d90afc70e027efac2423161769b4ccc953c3af248d0287af6e6fe5d4c
+        strip-components: 0
+      - type: archive
+        only-arches: [aarch64]
+        url: https://github.com/electron/electron/releases/download/v45.8.3/electron-v45.8.3-linux-arm64.zip
+        sha256: 25f49e194042f771abd72b5524ed4750112d4da7101a3ee35f788c8ddbe1f447
+        strip-components: 0
+    build-commands:
+      - mkdir -p /app/electron
+      - cp -a . /app/electron/
+      - rm -f /app/electron/resources/default_app.asar
+  - name: copo
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: ..
+    build-commands:
+      - mkdir -p /app/copo/web /app/bin
+      # COPO tel quel (sans les tests ni les outils de développement)
+      - for f in *; do case "$f" in tests|tools|flatpak|node_modules) ;; *) cp -a "$f" /app/copo/web/ ;; esac; done
+      - install -Dm644 flatpak/main.js /app/copo/main.js
+      - install -Dm644 flatpak/package.json /app/copo/package.json
+      - install -Dm755 flatpak/copo.sh /app/bin/copo
+      - install -Dm644 flatpak/io.github.gbulleryahen_hash.Copo.desktop /app/share/applications/io.github.gbulleryahen_hash.Copo.desktop
+      - install -Dm644 flatpak/io.github.gbulleryahen_hash.Copo.mime.xml /app/share/mime/packages/io.github.gbulleryahen_hash.Copo.xml
+      - V=$(grep -oP "COPO_VERSION = '\\K[0-9.]+" js/gadgets.js); sed -e "s/@VERSION@/$V/" -e "s/@DATE@/$(date +%F)/" flatpak/io.github.gbulleryahen_hash.Copo.metainfo.xml > io.github.gbulleryahen_hash.Copo.metainfo.xml; install -Dm644 io.github.gbulleryahen_hash.Copo.metainfo.xml /app/share/metainfo/io.github.gbulleryahen_hash.Copo.metainfo.xml
+      - install -Dm644 img/icon-512.png /app/share/icons/hicolor/512x512/apps/io.github.gbulleryahen_hash.Copo.png
+      - install -Dm644 img/doc-copo-256.png /app/share/icons/hicolor/256x256/mimetypes/io.github.gbulleryahen_hash.Copo-application-x-copo.png

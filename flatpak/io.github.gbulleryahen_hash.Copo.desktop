@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=COPO
+GenericName=FAO 2D pour CNC
+GenericName[en]=2D CAM for CNC
+Comment=Logiciel libre de FAO pour CNC : dessin, parcours d'outil, G-code, simulation
+Comment[en]=Free CAM software for CNC: drawing, toolpaths, G-code, simulation
+Exec=copo %F
+Icon=io.github.gbulleryahen_hash.Copo
+Terminal=false
+Categories=Graphics;Engineering;
+Keywords=CNC;CAM;FAO;G-code;GRBL;fraiseuse;router;
+MimeType=application/x-copo;application/x-copo-template;
+StartupWMClass=COPO
+StartupNotify=true

@@ -9,7 +9,7 @@
 - **Bibliothèque libre / Free library :** `bibliotheque/` — 195 dessins 2D (SVG : formes, panneaux, lutherie…) et 88 reliefs en niveaux de gris (PNG 16 bits), rangés par catégorie, avec un fichier `bibliotheque-copo.copolib` à importer dans COPO. Sources et licences : `bibliotheque/CREDITS.md` / 195 2D drawings (shapes, panels, lutherie…) and 88 grayscale reliefs, sorted by category, plus a `.copolib` file to import into COPO.
 - **Suivre le projet / Follow the project :** historique des versions dans COPO (Aide › Historique des versions) ou [sur GitHub](https://github.com/gbulleryahen-hash/copo/commits/main) · [discussions triées par dernière activité](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+sort%3Aupdated-desc) (les réponses arrivent souvent dans d'anciennes issues / replies often land in older issues) · étiquette [réponse attendue](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+label%3A%22r%C3%A9ponse+attendue%22) : j'attends une précision ou un essai de votre part / I'm waiting for details or a test from you
 
-**Version 1.794**
+**Version 1.795**
 
 ## Fonctions / Features
 - Dessin : rectangle, ellipse, polygone/étoile, arc, plume (Bézier), texte (aussi sur une courbe), nœuds, chanfreins, congés, dégagements dogbone et T-bone, ajuster, couper, joindre, booléens, réseau, calques, repères, cotes, images de référence, vectorisation d'image (contours), import/export SVG, import DXF (calques, blocs, splines)
@@ -43,6 +43,11 @@ Download the whole folder (“Code › Download ZIP”), unzip it and open `inde
 - `fonts/` : polices à trait unique et décoratives, catalogue / single-line and decorative fonts, catalogue
 
 Vérifiez toujours le G-code par un passage à vide avant d'usiner. / Always check the G-code with a dry run before cutting.
+
+## Linux : paquet Flatpak / Flatpak package
+Chaque release contient aussi `copo-<version>-x86_64.flatpak` : COPO dans sa propre fenêtre, sans navigateur, avec son icône dans le menu et la barre des tâches, hors ligne, machine par USB comprise. Installation : `flatpak install --user copo-<version>-x86_64.flatpak` (il faut le dépôt Flathub, présent par défaut sur Linux Mint). Le port série demande que votre compte soit dans le groupe `dialout`. Les réglages et projets récents sont propres à cette version (ils ne sont pas partagés avec COPO dans le navigateur).
+
+Each release also has `copo-<version>-x86_64.flatpak`: COPO in its own window, no browser needed, with its icon in the menu and taskbar, offline, USB machine included. Install: `flatpak install --user copo-<version>-x86_64.flatpak` (needs the Flathub remote, there by default on Linux Mint). The serial port needs your account in the `dialout` group. Settings and recent projects belong to this version (not shared with COPO in the browser).
 
 ## Licence / License
 Copyright (C) 2026 g.bulleryahen

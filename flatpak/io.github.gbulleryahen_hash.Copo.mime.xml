@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-copo">
+    <comment>Projet COPO</comment>
+    <comment xml:lang="en">COPO project</comment>
+    <glob pattern="*.copo"/>
+  </mime-type>
+  <mime-type type="application/x-copo-template">
+    <comment>Modèle COPO</comment>
+    <comment xml:lang="en">COPO template</comment>
+    <glob pattern="*.copotpl"/>
+    <glob pattern="*.copo-tpl"/>
+  </mime-type>
+</mime-info>
