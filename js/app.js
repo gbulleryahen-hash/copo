@@ -795,6 +795,7 @@ function cmVector(in3d) {
     { label: 'Convertir en arcs', fn: () => act('toArcs') },
     { label: 'Miroir…', ico: 'mirror', fn: () => { setTab('dessin'); dSec('mirror'); } },
     { label: 'Rotation…', ico: 'rotate', fn: () => { setTab('dessin'); dSec('rotate'); } },
+    { label: 'Ajuster au brut', ico: 'fit', fn: () => act('fitStock') },
     { label: 'Centrer sur le brut', ico: 'ctr', fn: () => act('center') },
     { label: 'Verrouiller', ico: 'lock', fn: () => vecLock(selShapes(), true) },
     '-',
@@ -928,7 +929,7 @@ function restore(s) {
   S.relief = o.relief && Array.isArray(o.relief.items) ? { show: true, res: 0.3, ...o.relief, items: o.relief.items.map(i => ({ ...i })) } : { items: [], show: true, res: 0.3 };
   for (const it of S.relief.items) { if (it.top === undefined) it.top = 0; if (it.kind === 'image' && it.src && it.linked !== false) { const im = S.images.find(x => x.id === it.src); if (im) { it.x = im.x; it.y = im.y; it.w = im.w; it.h = im.h; it.rot = im.rot || 0; it.fx = !!im.fx; it.fy = !!im.fy; S.images = S.images.filter(x => x !== im); } it.linked = false; delete it.src; } } if (S.relSel && !S.relief.items.some(i => i.id === S.relSel)) S.relSel = null; relDirty = true; if (typeof relPanel === 'function') relPanel();
   S.probe = o.probe && Array.isArray(o.probe.grids) ? { grids: o.probe.grids.map(g => ({ ...g })) } : { grids: [] }; /* palpages d'une surface */
-  S.joints = Array.isArray(o.joints) ? o.joints.map(j => ({ ...j })) : []; /* 1.718 : entures entre deux bords */
+  S.joints = Array.isArray(o.joints) ? o.joints.map(j => ({ ...j })) : []; /* 1.718 : queues droites entre deux bords */
   S.guides = o.guides || { x: [], y: [] }; S.dims = o.dims || []; S.dimsOff = !!o.dimsOff; S.images = (o.images || []).map(i => ({ ...i })); if (S.imgSel && !imgById(S.imgSel)) S.imgSel = null; if (typeof renderImgPanel === 'function') renderImgPanel();
   for (const id of [...S.sel]) if (!shapeById(id)) S.sel.delete(id); if (S.ne && !shapeById(S.ne.sid)) S.ne = null;
   if (typeof libLinkProject === 'function') libLinkProject(); syncStock(); recomputeAll(); renderTools(); renderSel(); renderLayers(); renderGuides(); autosave();

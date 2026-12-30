@@ -1,6 +1,6 @@
 // COPO — boîte, graduations, touche de guitare, incrustations, signaler un bug
 // Partie de l'application, chargée dans l'ordre par index.html (voir ARCHITECTURE.md).
-// ---------- gadget : boîte à entures (assemblage à tenons droits) ----------
+// ---------- gadget : boîte à queues droites (assemblage à tenons droits) ----------
 const BOX_DEF = () => ({ v: 2, W: 180, D: 140, H: 100, t: null, jw: 20, gap: 0.1, tool: null, dog: true, lid: 'tabbed', faces: { lid: true, bottom: true, s1: true, s2: true, e1: true, e2: true } });
 function boxLoad() { let o = BOX_DEF(); try { const sv = JSON.parse(LS.get('copo.box') || '{}'); if (!sv.v) delete sv.lid; o = { ...o, ...sv, v: 2 }; o.faces = { ...BOX_DEF().faces, ...(o.faces || {}) }; } catch { } if (!(o.t > 0)) o.t = S.stock.t; return o; }
 const boxTools = () => S.tools.filter(t => t.type === 'flat' || t.type === 'ball');
@@ -392,7 +392,7 @@ function ipMake() {
   toast(err ? err : tr(wantTp ? 'Incrustation créée : poche femelle et pièce rapportée (calque à part), les deux parcours sont visibles.' : 'Incrustation créée : contours de la poche et de la pièce rapportée, sans parcours (calques « Incrustation en poche »).') + (mb.x1 > S.stock.w ? ' ' + tr('La pièce rapportée dépasse du brut : déplacez-la si besoin.') : ''));
 }
 // ---------- signaler un bug ----------
-const COPO_VERSION = '1.792', BUG_REPO = 'https://github.com/gbulleryahen-hash/copo';
+const COPO_VERSION = '1.793', BUG_REPO = 'https://github.com/gbulleryahen-hash/copo';
 const ERRLOG = [];
 window.addEventListener('error', e => { ERRLOG.push((e.message || 'Erreur') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); if (ERRLOG.length > 5) ERRLOG.shift(); });
 window.addEventListener('unhandledrejection', e => { ERRLOG.push('Promise : ' + ((e.reason && e.reason.message) || e.reason)); if (ERRLOG.length > 5) ERRLOG.shift(); });
@@ -594,11 +594,11 @@ $('#histQ').addEventListener('input', () => { HIST.q = $('#histQ').value; histRe
 $('#histQ').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); if ($('#histQ').value) { $('#histQ').value = HIST.q = ''; histRender(); } else $('#histDlg').hidden = true; } });
 $('#histDlg').addEventListener('click', e => { if (e.target.id === 'histDlg') e.target.hidden = true; });
 
-// ---------- 1.718 (issue 72) : entures entre deux bords de pièces quelconques ----------
+// ---------- 1.718 (issue 72) : queues droites entre deux bords de pièces quelconques ----------
 /* On clique un bord droit d'une pièce fermée (A), puis le bord de l'autre pièce (B). Sur la longueur commune (la plus courte des deux), le bord est découpé en
    tronçons impairs : A garde les tronçons pairs (doigts aux deux bouts), B les impairs ; chaque creux a la profondeur de l'épaisseur du matériau (affleurant),
    élargi du jeu aux frontières. Creux en coin : le bord voisin est recoupé à la profondeur. Dégagements dogbone / T-bone au fond des creux (rayon de la fraise).
-   Chaque enture garde la forme d'origine des deux pièces : on peut la retirer, et toutes se recalculent quand l'épaisseur du brut change (épaisseur « auto »). */
+   Chaque assemblage garde la forme d'origine des deux pièces : on peut la retirer, et toutes se recalculent quand l'épaisseur du brut change (épaisseur « auto »). */
 const JT_DEF = () => ({ t: '', jw: 20, m: 0, gap: 0.1, dog: 'dogbone', tool: null, inv: false });
 let JT = { a: null, b: null };
 function jtLoad() { let o = JT_DEF(); try { o = { ...o, ...JSON.parse(LS.get('copo.joint') || '{}') }; } catch { } return o; }
@@ -645,7 +645,7 @@ function jtPreview() { if (!JT.a || !JT.b) return null; const o = jtRead(), A = 
 function jtInfo() { const el = $('#jtInfo'); if (!el) return; const pa = JT.a ? '✓ ' + tr('Bord 1 choisi') : tr('Bord 1 : à choisir'), pb = JT.b ? '✓ ' + tr('Bord 2 choisi') : tr('Bord 2 : à choisir'); let t = pa + ' · ' + pb;
   const pv = jtPreview(); if (pv) { const { n, w } = jtBounds(pv.L, pv.o); t += ' · ' + trf('{n} tronçons de {w} mm sur {l} mm, profondeur {t} mm', { n, w: fr(w, 2), l: fr(pv.L, 1), t: fr(jtTh(pv.o), 2) }); if (jtDia(pv.o) > w - 1e-6) t += ' · ' + tr('Tronçons plus étroits que la fraise : élargissez-les.'); }
   el.textContent = t; $('#jtMake').disabled = !pv; jtList(); }
-function jtList() { const el = $('#jtList'); if (!el) return; const L = S.joints || []; el.innerHTML = L.length ? L.map((j, i) => '<div class="row" style="align-items:center;gap:6px"><span class="hint" style="flex:1">' + (trf('Enture {i} · épaisseur {t} mm{a}', { i: i + 1, t: fr(jtTh(j.o), 2), a: +j.o.t > 0 ? '' : ' (' + tr('brut') + ')' })) + '</span><button type="button" data-act="jtDel" data-i="' + i + '">' + tr('Retirer') + '</button></div>').join('') : '<p class="hint">' + tr('Aucune enture dans ce projet.') + '</p>'; }
+function jtList() { const el = $('#jtList'); if (!el) return; const L = S.joints || []; el.innerHTML = L.length ? L.map((j, i) => '<div class="row" style="align-items:center;gap:6px"><span class="hint" style="flex:1">' + (trf('Assemblage {i} · épaisseur {t} mm{a}', { i: i + 1, t: fr(jtTh(j.o), 2), a: +j.o.t > 0 ? '' : ' (' + tr('brut') + ')' })) + '</span><button type="button" data-act="jtDel" data-i="' + i + '">' + tr('Retirer') + '</button></div>').join('') : '<p class="hint">' + tr('Aucun assemblage à queues droites dans ce projet.') + '</p>'; }
 function jtOpen() { JT = { a: null, b: null }; jtFill(jtLoad()); fwOpen('joint'); jtInfo(); draw(); }
 function jtPickStart(w) { jtPick = w; setTool('select'); toast(tr(w === 1 ? 'Cliquez le bord de la première pièce (un segment droit d’un vecteur fermé).' : 'Cliquez le bord de la seconde pièce, celui qui vient contre le premier.')); draw(); }
 function jtHit(p) { let best = null; for (const s of S.shapes) { if (!s.closed || !editable(s)) continue; const N = s.nodes, n = N.length; for (let k = 0; k < n; k++) { if (!jtSegLine(N, k)) continue; const a = N[k], b = N[(k + 1) % n], d = segDist(p, [a.x, a.y], [b.x, b.y]); if (d * S.view.s < 10 && (!best || d < best.d)) best = { sid: s.id, k, d }; } } return best; }
@@ -655,7 +655,7 @@ function jtPickClick(p) { const h = jtHit(p); if (!h) return toast(tr('Cliquez s
 function jtMake() { const pv = jtPreview(); if (!pv) return; const o = jtRead(); try { LS.set('copo.joint', JSON.stringify(o)); } catch { }
   const A = shapeById(JT.a.sid), B = shapeById(JT.b.sid), j = { id: uid(), a: { ...JT.a }, b: { ...JT.b }, o, origA: A.nodes.map(n => ({ ...n })), origB: B.nodes.map(n => ({ ...n })) };
   A.nodes = pv.a.nodes; refresh(A); B.nodes = pv.b.nodes; refresh(B); j.sigA = jtSig(A); j.sigB = jtSig(B); (S.joints = S.joints || []).push(j);
-  JT = { a: null, b: null }; commit(); draw(); jtInfo(); toast(trf('Enture créée : {n} tronçons. Usinez les pièces en profil extérieur.', { n: jtBounds(pv.L, o).n })); }
+  JT = { a: null, b: null }; commit(); draw(); jtInfo(); toast(trf('Assemblage créé : {n} tronçons. Usinez les pièces en profil extérieur.', { n: jtBounds(pv.L, o).n })); }
 /* dernière signature connue de chaque pièce, d'après les entures (la plus récente l'emporte) */
 function jtLastSig(list) { const m = new Map(); for (const j of list) { m.set(j.a.sid, { j, k: 'sigA' }); m.set(j.b.sid, { j, k: 'sigB' }); } return m; }
 function jtWrite(list, cur, touched) { const last = jtLastSig(S.joints || []), bad = [];
@@ -666,11 +666,11 @@ function jtWrite(list, cur, touched) { const last = jtLastSig(S.joints || []), b
   for (const j of list) { const a = shapeById(j.a.sid), b = shapeById(j.b.sid); if (a) j.sigA = jtSig(a); if (b) j.sigB = jtSig(b); }
   return null; }
 function jtDel(i) { const L = S.joints || [], j = L[i]; if (!j) return; const rest = L.filter((_, k) => k !== i), touched = new Set([j.a.sid, j.b.sid, ...rest.flatMap(x => [x.a.sid, x.b.sid]).filter(sid => sid === j.a.sid || sid === j.b.sid)]);
-  const cur = jtReplay(rest.filter(x => touched.has(x.a.sid) || touched.has(x.b.sid))); const bad = jtWrite(rest, cur, touched); if (bad) return toast(tr('Une des pièces a été modifiée depuis : l’enture ne peut pas être retirée automatiquement (Ctrl+Z, ou redessinez le bord).'));
-  S.joints = rest; commit(); draw(); jtInfo(); toast(tr('Enture retirée : les bords ont repris leur forme d’origine.')); }
+  const cur = jtReplay(rest.filter(x => touched.has(x.a.sid) || touched.has(x.b.sid))); const bad = jtWrite(rest, cur, touched); if (bad) return toast(tr('Une des pièces a été modifiée depuis : l’assemblage ne peut pas être retiré automatiquement (Ctrl+Z, ou redessinez le bord).'));
+  S.joints = rest; commit(); draw(); jtInfo(); toast(tr('Assemblage retiré : les bords ont repris leur forme d’origine.')); }
 /* épaisseur du brut changée : les entures en épaisseur « brut » se recalculent */
 function jtStock() { const L = S.joints || []; if (!L.some(j => !(+j.o.t > 0))) return; const touched = new Set(L.flatMap(j => [j.a.sid, j.b.sid])), cur = jtReplay(L), bad = jtWrite(L, cur, touched);
-  if (bad) toast(tr('Épaisseur changée : certaines pièces à entures ont été modifiées depuis, leurs entures n’ont pas été mises à jour.')); else { draw(); toast(trf('{n} enture(s) mises à l’épaisseur {t} mm.', { n: L.length, t: fr(+S.stock.t, 2) })); } }
+  if (bad) toast(tr('Épaisseur changée : certaines pièces assemblées ont été modifiées depuis, leurs queues droites n’ont pas été mises à jour.')); else { draw(); toast(trf('{n} assemblage(s) mis à l’épaisseur {t} mm.', { n: L.length, t: fr(+S.stock.t, 2) })); } }
 ['#jtT', '#jtJ', '#jtM', '#jtG', '#jtDog', '#jtTool', '#jtInv'].forEach(id => { const el = document.querySelector(id); if (el) { el.addEventListener('input', () => { jtInfo(); draw(); }); el.addEventListener('change', () => { jtInfo(); draw(); }); } });
 
 /* ---------- 1.719 (issues 73 et 74) : trancher un modèle 3D ----------

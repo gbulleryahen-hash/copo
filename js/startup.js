@@ -103,12 +103,15 @@ async function idbGetImgs() { const db = await idb(); return new Promise((res, r
 async function loadImgData() { try { for (const r of await idbGetImgs()) { if (r.id.startsWith('rel_')) relGrid[r.id.slice(4)] = relUnpack(r.src); else if (r.id.startsWith('relm_')) relMesh[r.id.slice(5)] = r.src; else if (r.id === WKY('tp_data') || (WIN_LEGACY && r.id === 'tp_data')) { try { tpUnpackAll(r.src); tpIdbKey = r.key || ''; } catch { } } else if (r.id !== 'send_dir' && !/^(proj_handle|tp_data|clone_|clip_rel)/.test(r.id)) imgData[r.id] = r.src; } } catch (e) { } relRegenOld(); relDirty = true;
   /* démarrage : les parcours n'ont pas été calculés pendant la reprise du projet ; ils le sont maintenant (reliefs chargés), repris de la mémoire du navigateur s'ils n'ont pas changé, sinon en tâche de fond (jamais de page figée), ou seulement marqués ⟳ en mode manuel */
   if (tpBoot) { tpBoot = false; recomputeAll.boot = 1; try { recomputeAll(); } finally { recomputeAll.boot = 0; } } relPanel(); renderImgPanel(); draw(); } // au démarrage, les reliefs arrivent après le calcul des parcours : on recalcule ceux qui en dépendent
+/* 1.793 : « Ajuster au brut » garde la rotation et la position : l'objet grandit (ou rétrécit) autour de son centre, sans se déformer, jusqu'à ce qu'un coin touche un bord du brut. Centre hors du brut : recentré d'abord. o = {x, y} (centre, modifié si recentré), b = cadre {x0, y0, x1, y1} */
+function fitStockK(o, b) { const W = S.stock.w, H = S.stock.h; if (!(o.x > 0 && o.x < W && o.y > 0 && o.y < H)) { const dx = W / 2 - o.x, dy = H / 2 - o.y; o.x += dx; o.y += dy; b = { x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy }; }
+  const ks = [o.x / (o.x - b.x0), (W - o.x) / (b.x1 - o.x), o.y / (o.y - b.y0), (H - o.y) / (b.y1 - o.y)].filter(v => isFinite(v) && v > 0); return ks.length ? Math.min(...ks) : 1; }
 function imgAct(a) {
   if (a === 'relImg') { $('#fRelImg').click(); return true; }
   if (a === 'relStl') { $('#fRelStl').click(); return true; }
   if (a === 'relTabAuto') { relSet(i => { if (i.tabs) relTabAuto(i); }); return true; }
   if (a === 'relJzAuto') { relSet(i => { if (relTwo(i)) { i.two.user = false; rvReraster(i, true); } }); return true; }
-  if (a === 'relFit') { relSet(i => { const st = S.stock, k = Math.min(st.w / i.w, st.h / i.h) * 0.98; if ($('#rlLock').checked) i.zH *= k; i.w *= k; i.h *= k; i.rot = 0; i.x = st.w / 2; i.y = st.h / 2; }); return true; }
+  if (a === 'relFit') { relSet(i => { const k = fitStockK(i, relBox(i)) * 0.98; if ($('#rlLock').checked) i.zH *= k; i.w *= k; i.h *= k; }); return true; }
   if (a === 'relClip') { const it = relCur(); if (!it) return true; relClipPick = it.id; S.sel.clear(); (it.clip || []).forEach(id => { if (shapeById(id)) S.sel.add(id); }); renderSel(); if (S.ui.tool !== 'select') setTool('select'); relPanel(true); draw(); return true; }
   if (a === 'relClipOk') { const it = S.relief.items.find(x => x.id === relClipPick), sh = selShapes().filter(x => x.closed && x.pts && x.pts.length > 2); relClipPick = null; if (it && sh.length) { S.relSel = it.id; S.sel.clear(); renderSel(); relSet(i => { i.clip = sh.map(x => x.id); }); toast(trf('Relief limité par {n} vecteur(s).', { n: sh.length })); } else { S.sel.clear(); renderSel(); relPanel(true); draw(); } return true; }
   if (a === 'relClipNo') { relClipPick = null; S.sel.clear(); renderSel(); relPanel(true); draw(); return true; }
@@ -137,7 +140,7 @@ function imgAct(a) {
   const im = S.imgSel && imgById(S.imgSel);
   if (a === 'imgInsert') { $('#fImg').click(); return true; }
   if (!im) { if (a.startsWith('img')) { toast('Sélectionnez d’abord une image.'); return true; } return false; }
-  if (a === 'imgFit') imgSet(i => { const st = S.stock, k = Math.min(st.w / i.w, st.h / i.h); i.w *= k; i.h *= k; i.rot = 0; i.x = st.w / 2; i.y = st.h / 2; });
+  if (a === 'imgFit') imgSet(i => { const k = fitStockK(i, relBox(i)); i.w *= k; i.h *= k; });
   else if (a === 'imgCenter') imgSet(i => { i.x = S.stock.w / 2; i.y = S.stock.h / 2; });
   else if (a === 'imgFlipH') imgSet(i => { i.fx = !i.fx; }); else if (a === 'imgFlipV') imgSet(i => { i.fy = !i.fy; }); // 1.712 : miroir
   else if (a === 'imgLock') imgSet(i => { i.locked = !i.locked; });
@@ -267,7 +270,7 @@ const CO_TIPS = {
   dessin: [
     { sel: ['#dgrid'], fr: 'Toutes les fonctions de dessin sont ici : créer (formes, texte, import SVG, DXF, PDF ou AI), modifier, disposer, mesurer. Cliquez sur un vecteur de la vue 2D pour saisir ses valeurs exactes.' },
     { sel: ['#dgrid [data-tool="text"]'], fr: 'Outil <b>Texte</b> : avec <b>Placement</b>, le texte peut suivre une ou deux courbes ; le <b>Décalage</b> l’en écarte.' },
-    { sel: ['#mExt'], fr: 'Les <b>incrustations</b> (en V ou en poche), la touche de guitare et la boîte à entures sont dans le menu <b>Extensions</b> : elles créent d’un coup les dessins et leurs parcours.' },
+    { sel: ['#mExt'], fr: 'Les <b>incrustations</b> (en V ou en poche), la touche de guitare et la boîte à queues droites sont dans le menu <b>Extensions</b> : elles créent d’un coup les dessins et leurs parcours.' },
   ],
   relief: [
     { sel: ['[data-pane="relief"] .rseg'], fr: 'Importez un modèle <b>STL</b> ou une image en <b>niveaux de gris</b>, ou créez un dôme, une extrusion, un lissage…' },

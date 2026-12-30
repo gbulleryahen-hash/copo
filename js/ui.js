@@ -1459,6 +1459,11 @@ ACTS["dup"] = function (a, btn, ss, ne, nes) {
 ACTS["center"] = function (a, btn, ss, ne, nes) {
   { if (!ss.length && relSelIds().length) { imgAct('relCenter'); return; } if (!ss.length) return; const b = bbox(ss), dx = S.stock.w / 2 - (b.x0 + b.w / 2), dy = S.stock.h / 2 - (b.y0 + b.h / 2); ss.forEach(s => transformShape(s, q => [q[0] + dx, q[1] + dy])); commit(); renderSel(); draw(); return; }
 };
+ACTS["fitStock"] = function (a, btn, ss) { /* 1.793 : vecteurs : ajuster au brut sans changer rotation ni position (voir fitStockK) */
+  if (!ss.length && relSelIds().length) { imgAct('relFit'); return; } if (!ss.length) return toast(tr('Sélectionnez un vecteur.')); const b = bbox(ss); if (!(b.w > 1e-9 || b.h > 1e-9)) return;
+  const o = { x: b.x0 + b.w / 2, y: b.y0 + b.h / 2 }, o0 = { ...o }, k = fitStockK(o, { x0: b.x0, y0: b.y0, x1: b.x0 + b.w, y1: b.y0 + b.h });
+  ss.forEach(s => transformShape(s, q => [o.x + (q[0] - o0.x) * k, o.y + (q[1] - o0.y) * k])); commit(); renderSel(); draw(); toast(trf('Ajusté au brut : × {k}.', { k: fr(k, 3) }));
+};
 ACTS["rotate"] = ACTS["rot90"] = function (a, btn, ss, ne, nes) {
   { if (!ss.length) return toast(tr('Sélectionnez un vecteur.')); rotateSel(+(btn && btn.dataset.q) || 90); commit(); renderSel(); draw(); return; }
 };

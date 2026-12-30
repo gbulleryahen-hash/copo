@@ -22,10 +22,10 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/tokens.css?v=1.792">
-<link rel="stylesheet" href="css/machine.css?v=1.792">
-<link rel="stylesheet" href="css/copo.css?v=1.792">
-<script src="js/demarrage.js?v=1.792"></script>
+<link rel="stylesheet" href="css/tokens.css?v=1.793">
+<link rel="stylesheet" href="css/machine.css?v=1.793">
+<link rel="stylesheet" href="css/copo.css?v=1.793">
+<script src="js/demarrage.js?v=1.793"></script>
 </head>
 <body>
 
@@ -61,7 +61,7 @@
         <button data-act="tabParcours">Nouveau parcours sur la sélection</button><button data-act="libOpen">Bibliothèque d’outils…</button><button data-act="tabGcode">Voir le G-code</button><button data-act="v3d">Aperçu 3D de l’usinage</button><hr><button data-act="sheet">Fiche de gamme…</button>
       </div></div>
       <div class="menu"><button class="mtop" id="mExt" aria-expanded="false">Extensions</button><div class="mdrop" hidden>
-        <button data-act="fbOpen">Touche de guitare…</button><button data-act="ilOpen">Incrustation en V (inlay)…</button><button data-act="ipOpen">Incrustation en poche (inlay)…</button><button data-act="ivOpen">Gravure d’une image en V…</button><button data-act="boxOpen">Boîte à entures…</button><button data-act="jtOpen">Entures entre deux bords…</button><button data-act="grOpen">Graduations rotatives…</button><button data-act="sfOpen">Surfaçage…</button><button data-act="pcbOpen">Circuit imprimé (Gerber)…</button>
+        <button data-act="fbOpen">Touche de guitare…</button><button data-act="ilOpen">Incrustation en V (inlay)…</button><button data-act="ipOpen">Incrustation en poche (inlay)…</button><button data-act="ivOpen">Gravure d’une image en V…</button><button data-act="boxOpen">Boîte à queues droites…</button><button data-act="jtOpen">Queues droites entre deux bords…</button><button data-act="grOpen">Graduations rotatives…</button><button data-act="sfOpen">Surfaçage…</button><button data-act="pcbOpen">Circuit imprimé (Gerber)…</button>
       </div></div>
       <div class="menu"><button class="mtop" aria-expanded="false">Aide</button><div class="mdrop" hidden>
         <a class="mlink" id="guideLink" href="guide.html#fr" target="_blank" rel="noopener">Mode d'emploi</a>
@@ -946,7 +946,7 @@
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.792</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.793</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1260,9 +1260,9 @@
 </div>
 <input type="file" id="fLib" accept=".vtdb,.json,application/json" hidden>
 <div class="fwin fwin-wide" id="box" hidden role="dialog" aria-labelledby="boxT">
-  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><span class="fwin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/><path d="M6 10.5v2M9 12v2M15 12v2M18 10.5v2"/></svg></span><b id="boxT">Boîte à entures</b><button class="iconbtn fwin-x" data-act="boxClose" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><span class="fwin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/><path d="M6 10.5v2M9 12v2M15 12v2M18 10.5v2"/></svg></span><b id="boxT">Boîte à queues droites</b><button class="iconbtn fwin-x" data-act="boxClose" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="fwin-body fb-card">
-    <p class="hint">Boîte assemblée par entures (tenons droits), aux dimensions extérieures. <span class="tipw"><button type="button" class="tipi" aria-label="En savoir plus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.4"/></svg></button><span class="tipb" role="tooltip">Les panneaux sont posés à plat sur le brut, prêts pour un profil extérieur.</span></span></p>
+    <p class="hint">Boîte assemblée à queues droites (tenons droits), aux dimensions extérieures. <span class="tipw"><button type="button" class="tipi" aria-label="En savoir plus"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.4"/></svg></button><span class="tipb" role="tooltip">Les panneaux sont posés à plat sur le brut, prêts pour un profil extérieur.</span></span></p>
     <div class="g2">
       <label>Largeur X (mm)<input data-u="len" type="number" id="bxW" step="1" min="10"></label>
       <label>Profondeur Y (mm)<input data-u="len" type="number" id="bxD" step="1" min="10"></label>
@@ -1271,7 +1271,7 @@
       <label>Largeur des tenons (mm)<input data-u="len" type="number" id="bxJ" step="1" min="2"></label>
       <label>Jeu d'assemblage (mm)<input data-u="len" type="number" id="bxG" step="0.05" min="0"></label>
       <label>Fraise de découpe<select id="bxTool"></select></label>
-      <label>Assemblage du dessus<select id="bxLid"><option value="tabbed">À entures (boîte fermée)</option><option value="flat">Posé à plat (couvercle amovible)</option></select></label>
+      <label>Assemblage du dessus<select id="bxLid"><option value="tabbed">À queues droites (boîte fermée)</option><option value="flat">Posé à plat (couvercle amovible)</option></select></label>
     </div>
     <label class="chk"><input type="checkbox" id="bxDog"> Dégagements dogbone au fond des creux (diamètre de la fraise)</label>
     <div class="bx-faces"><span>Faces à usiner</span>
@@ -1286,12 +1286,12 @@
   </div>
 </div>
 <div class="fwin" id="joint" hidden role="dialog" aria-labelledby="jtTt">
-  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><span class="fwin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v3H8v3h3v3H8v3h3v3H3z"/><path d="M21 5h-7v3h3v3h-3v3h3v3h-3v3h7z"/></svg></span><b id="jtTt">Entures entre deux bords</b><button class="iconbtn fwin-x" data-act="jtClose" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><span class="fwin-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v3H8v3h3v3H8v3h3v3H3z"/><path d="M21 5h-7v3h3v3h-3v3h3v3h-3v3h7z"/></svg></span><b id="jtTt">Queues droites entre deux bords</b><button class="iconbtn fwin-x" data-act="jtClose" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="fwin-body fb-card">
     <p class="hint">Cliquez un bord droit d’une pièce, puis le bord de l’autre pièce qui vient contre lui : doigts sur l’une, creux sur l’autre, aussi profonds que l’épaisseur du matériau (affleurant).</p>
     <div class="row"><button type="button" data-act="jtPick1">1. Choisir le bord 1</button><button type="button" data-act="jtPick2">2. Choisir le bord 2</button></div>
     <div class="g2">
-      <label title="Vide : l’épaisseur du brut ; les entures se mettent alors à jour quand elle change">Épaisseur du matériau (mm)<input data-u="len" type="number" id="jtT" step="0.5" min="0.1"></label>
+      <label title="Vide : l’épaisseur du brut ; les queues droites se mettent alors à jour quand elle change">Épaisseur du matériau (mm)<input data-u="len" type="number" id="jtT" step="0.5" min="0.1"></label>
       <label>Largeur des doigts (mm)<input data-u="len" type="number" id="jtJ" step="1" min="1"></label>
       <label title="Ajoutée au premier et au dernier doigt, aux deux bouts du bord">Marge à chaque bout (mm)<input data-u="len" type="number" id="jtM" step="1" min="0"></label>
       <label title="Élargit chaque creux pour que les pièces s’emboîtent sans forcer (0,1 à 0,2 mm pour le bois)">Jeu d’assemblage (mm)<input data-u="len" type="number" id="jtG" step="0.05" min="0"></label>
@@ -1300,7 +1300,7 @@
     </div>
     <label class="chk" title="Si les deux bords n’ont pas la même longueur : compter le motif depuis l’autre bout du bord 2"><input type="checkbox" id="jtInv"> Bord 2 compté depuis l’autre bout</label>
     <p class="hint mono" id="jtInfo"></p>
-    <div class="row"><button data-act="jtMake" id="jtMake" class="primary">Créer l’enture</button></div>
+    <div class="row"><button data-act="jtMake" id="jtMake" class="primary">Créer l’assemblage</button></div>
     <div id="jtList"></div>
   </div>
 </div>
@@ -1618,30 +1618,30 @@
 <script src="lib/d3-delaunay.js"></script>
 <script src="lib/vor-wasm.js"></script>
 <script src="lib/adaptive-wasm.js"></script>
-<script src="js/langues.js?v=1.792"></script>
-<script src="lang/en.js?v=1.792"></script>
-<script src="data/post-processeurs.js?v=1.792"></script>
-<script src="data/outils-defaut.js?v=1.792"></script>
-<script src="data/exemples.js?v=1.792"></script>
-<script src="data/icones-relief.js?v=1.792"></script>
-<script src="data/machines.js?v=1.792"></script>
-<script src="js/core.js?v=1.792"></script>
-<script src="js/geometry.js?v=1.792"></script>
-<script src="js/toolpaths.js?v=1.792"></script>
-<script src="js/gcode.js?v=1.792"></script>
-<script src="js/shapes.js?v=1.792"></script>
-<script src="js/app.js?v=1.792"></script>
-<script src="js/drawing.js?v=1.792"></script>
-<script src="js/pcb.js?v=1.792"></script>
-<script src="js/ui.js?v=1.792"></script>
-<script src="js/gadgets.js?v=1.792"></script>
-<script src="js/panels.js?v=1.792"></script>
-<script src="js/simulation.js?v=1.792"></script>
-<script src="js/relief.js?v=1.792"></script>
-<script src="js/texture.js?v=1.792"></script><script src="js/relief2.js?v=1.792"></script><script src="js/repete.js?v=1.792"></script><script src="js/sculpt.js?v=1.792"></script><script src="js/enveloppe.js?v=1.792"></script><script src="js/imagev.js?v=1.792"></script><script src="js/origines.js?v=1.792"></script><script src="js/motifs.js?v=1.792"></script><script src="js/cotes.js?v=1.792"></script>
-<script src="js/startup.js?v=1.792"></script>
-<script src="js/machine.js?v=1.792"></script>
-<script src="js/ia.js?v=1.792"></script>
+<script src="js/langues.js?v=1.793"></script>
+<script src="lang/en.js?v=1.793"></script>
+<script src="data/post-processeurs.js?v=1.793"></script>
+<script src="data/outils-defaut.js?v=1.793"></script>
+<script src="data/exemples.js?v=1.793"></script>
+<script src="data/icones-relief.js?v=1.793"></script>
+<script src="data/machines.js?v=1.793"></script>
+<script src="js/core.js?v=1.793"></script>
+<script src="js/geometry.js?v=1.793"></script>
+<script src="js/toolpaths.js?v=1.793"></script>
+<script src="js/gcode.js?v=1.793"></script>
+<script src="js/shapes.js?v=1.793"></script>
+<script src="js/app.js?v=1.793"></script>
+<script src="js/drawing.js?v=1.793"></script>
+<script src="js/pcb.js?v=1.793"></script>
+<script src="js/ui.js?v=1.793"></script>
+<script src="js/gadgets.js?v=1.793"></script>
+<script src="js/panels.js?v=1.793"></script>
+<script src="js/simulation.js?v=1.793"></script>
+<script src="js/relief.js?v=1.793"></script>
+<script src="js/texture.js?v=1.793"></script><script src="js/relief2.js?v=1.793"></script><script src="js/repete.js?v=1.793"></script><script src="js/sculpt.js?v=1.793"></script><script src="js/enveloppe.js?v=1.793"></script><script src="js/imagev.js?v=1.793"></script><script src="js/origines.js?v=1.793"></script><script src="js/motifs.js?v=1.793"></script><script src="js/cotes.js?v=1.793"></script>
+<script src="js/startup.js?v=1.793"></script>
+<script src="js/machine.js?v=1.793"></script>
+<script src="js/ia.js?v=1.793"></script>
 
 </body>
 </html>
