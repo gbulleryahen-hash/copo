@@ -4,8 +4,8 @@
   "type": "profile",
   "erreur": "",
   "resume": "4 passes · 4 ponts",
-  "mouvements": 2240,
-  "longueur": 1612,
+  "mouvements": 2241,
+  "longueur": 1577,
   "encombrement": [
    17,
    17,
@@ -14,7 +14,7 @@
    103,
    0.5
   ],
-  "empreinte": "b0ca04cd"
+  "empreinte": "8c1cedd8"
  },
  {
   "nom": "Cercle, poche en balayage",

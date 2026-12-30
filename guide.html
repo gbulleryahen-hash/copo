@@ -177,7 +177,7 @@ footer p{max-width:none}
       <span class="eyebrow">FAO 2D pour CNC · dans le navigateur</span>
       <h1>COPO</h1>
       <p class="lede">COPO dessine vos pièces en vectoriel, calcule les parcours d'outils (profil, poche, V-carving, perçage) et écrit le G-code pour votre machine. Tout se passe dans le navigateur, sans installation et sans compte.</p>
-      <ul class="meta"><li>Version 1.793</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.794</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Ouvrir l'application</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>Dépôt GitHub (code, téléchargement)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -506,7 +506,7 @@ X74.36 A14.181</pre>
       <thead><tr><th>Entrée</th><th>Comportement</th></tr></thead>
       <tbody>
         <tr><td>Rampe aller-retour</td><td>L'outil descend en avançant, revient au départ à pleine profondeur puis fait le tour. Chaque passe commence et finit au même point. Réglage par défaut. Laissée vide, la longueur de rampe est calculée pour descendre la passe sous l'angle conseillé pour le matériau des outils du projet : 10° pour le bois tendre, le MDF et les plastiques, 5° pour le bois dur, 4° pour l'aluminium et le laiton (longueur = passe ÷ tan(angle), jamais moins de 1,5 × Ø) ; le champ affiche la valeur et l'angle. Pour le contreplaqué (3 à 5°), saisissez une rampe plus longue.</td></tr>
-        <tr><td>Rampe continue</td><td>L'outil descend en avançant et enchaîne le tour ; la portion de rampe est recoupée à la fin.</td></tr>
+        <tr><td>Rampe continue</td><td>L'outil descend en avançant et enchaîne le tour ; la portion de rampe est recoupée à la fin. Sur un contour fermé, chaque passe repart de la fin de la rampe précédente, dans le même sens, sans reculer (sauf avec <span class="ui">Départ : Point de départ du vecteur</span>, où chaque passe entre à ce point).</td></tr>
         <tr><td>Arc tangent, arc en rampe</td><td>Entrée et sortie en arc sur le contour, pour éviter une marque sur la paroi finie.</td></tr>
         <tr><td>Hélice</td><td>L'outil descend en spirale, idéal pour les poches et les trous. Laissés vides, le diamètre de l'hélice vaut 1,5 × Ø (l'outil alèse un trou une fois et demie plus large que lui) et la descente par tour suit l'angle de rampe du matériau ; les deux champs affichent les valeurs calculées.</td></tr>
         <tr><td>Plongée droite</td><td>Descente verticale, pour les fraises qui coupent en bout ou le V-carving.</td></tr>
@@ -893,7 +893,7 @@ M30</pre>
       <span class="eyebrow">2D CAM for CNC · in the browser</span>
       <h1>COPO</h1>
       <p class="lede">COPO draws your parts as vectors, calculates toolpaths (profile, pocket, V-carving, drilling) and writes the G-code for your machine. Everything runs in the browser, with no installation and no account.</p>
-      <ul class="meta"><li>Version 1.793</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.794</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Open the app</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>GitHub repository (code, download)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -1222,7 +1222,7 @@ X74.36 A14.181</pre>
       <thead><tr><th>Entry</th><th>Behaviour</th></tr></thead>
       <tbody>
         <tr><td>Back-and-forth ramp</td><td>The tool goes down while moving, returns to the start at full depth, then goes around. Each pass starts and ends at the same point. Default setting. Left empty, the ramp length is computed to take the pass down at the angle recommended for the project's tool material: 10° for softwood, MDF and plastics, 5° for hardwood, 4° for aluminium and brass (length = pass ÷ tan(angle), never less than 1.5 × Ø); the field shows the value and the angle. For plywood (3 to 5°), enter a longer ramp.</td></tr>
-        <tr><td>Continuous ramp</td><td>The tool goes down while moving and continues around; the ramp portion is recut at the end.</td></tr>
+        <tr><td>Continuous ramp</td><td>The tool goes down while moving and continues around; the ramp portion is recut at the end. On a closed contour, each pass starts again from the end of the previous ramp, in the same direction, without backing up (except with <span class="ui">Start: Vector start point</span>, where each pass enters at that point).</td></tr>
         <tr><td>Tangent arc, ramped arc</td><td>Arc lead-in and lead-out on the contour, to avoid a mark on the finished wall.</td></tr>
         <tr><td>Helix</td><td>The tool spirals down, ideal for pockets and holes. Left empty, the helix diameter is 1.5 × Ø (the tool bores a hole one and a half times its own width) and the step-down per turn follows the material's ramp angle; both fields show the computed values.</td></tr>
         <tr><td>Straight plunge</td><td>Vertical plunge, for center-cutting tools or V-carving.</td></tr>

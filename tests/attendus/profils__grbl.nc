@@ -268,13 +268,12 @@ Y180
 X20
 Y120
 X40
-X20
-X40 Z-3 F720
+X60 Z-3 F720
 X120 F1200
 Y180
 X20
 Y120
-X40
+X60
 G0 Z10
 M5
 (Changer d'outil : Fraise droite 6 mm)

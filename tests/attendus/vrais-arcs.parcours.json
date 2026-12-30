@@ -4,8 +4,8 @@
   "type": "profile",
   "erreur": "",
   "resume": "4 passes · 4 ponts",
-  "mouvements": 1984,
-  "longueur": 1603,
+  "mouvements": 1986,
+  "longueur": 1574,
   "encombrement": [
    17,
    17,
@@ -14,7 +14,7 @@
    103,
    0.5
   ],
-  "empreinte": "20543f01"
+  "empreinte": "a0de0929"
  },
  {
   "nom": "Demi-cercle ouvert, sur la ligne",

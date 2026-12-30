@@ -39,7 +39,7 @@
   "erreur": "",
   "resume": "2 passes",
   "mouvements": 18,
-  "longueur": 702,
+  "longueur": 682,
   "encombrement": [
    20,
    120,
@@ -48,7 +48,7 @@
    180,
    0.5
   ],
-  "empreinte": "8f668cd5"
+  "empreinte": "abdf5d61"
  },
  {
   "nom": "Extérieur, surépaisseur et finition",

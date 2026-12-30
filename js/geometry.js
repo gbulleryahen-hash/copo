@@ -101,7 +101,12 @@ function emitLoop(mb, loop, zTop, z, o, cont) {
   // après une sortie en arc, la passe suivante repart du même point d'entrée (sinon le départ glisse d'un rayon à chaque passe)
   const ref = mb.leadP0 && mb.x !== null && hyp(mb.leadP0, [mb.x, mb.y]) < (o.arcR || 0) * 2.5 + 1e-6 ? mb.leadP0 : null; mb.leadP0 = null;
   const idx = o.fixStart ? 0 : mb.x === null ? 0 : ref ? nearestIdx(loop, ref[0], ref[1]) : nearestIdx(loop, mb.x, mb.y); // 1.643 : départ imposé (point de départ du vecteur)
-  const P = loop.slice(idx).concat(loop.slice(0, idx)); P.push(P[0]);
+  let P = loop.slice(idx).concat(loop.slice(0, idx));
+  /* 1.794 (issue 136) : passe suivante enchaînée sans remonter : elle repart de là où est la fraise (fin de la rampe précédente, souvent au milieu d'un côté) au lieu de reculer jusqu'au sommet le plus proche */
+  if (cont && !o.fixStart && !ref && mb.x !== null && o.entry === 'ramp' && mb.z > z + 1e-9) { const X = [mb.x, mb.y]; let bd = Infinity, bi = -1, bq = null;
+    for (let i = 0; i < loop.length; i++) { const A = loop[i], B = loop[(i + 1) % loop.length], d = sub(B, A), l2 = d[0] * d[0] + d[1] * d[1]; if (l2 < 1e-18) continue; const t = Math.max(0, Math.min(1, ((X[0] - A[0]) * d[0] + (X[1] - A[1]) * d[1]) / l2)), Q = [A[0] + d[0] * t, A[1] + d[1] * t], dd = hyp(Q, X); if (dd < bd) { bd = dd; bi = i; bq = t > 1e-9 && t < 1 - 1e-9 ? Q : t <= 1e-9 ? null : 'B'; } }
+    if (bi >= 0 && bd < 1e-3) { if (bq === null) P = loop.slice(bi).concat(loop.slice(0, bi)); else if (bq === 'B') { const j = (bi + 1) % loop.length; P = loop.slice(j).concat(loop.slice(0, j)); } else P = [bq].concat(loop.slice(bi + 1), loop.slice(0, bi + 1)); } }
+  P.push(P[0]);
   const c = cumLen(P), per = c[c.length - 1]; if (per < 1e-6) return;
   const zStart = cont ? mb.z : zTop;
   let entry = zStart > z + 1e-9 ? o.entry : 'none';
