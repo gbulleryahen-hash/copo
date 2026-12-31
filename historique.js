@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-31T22:23:07+01:00","m":"reliefs : coller le long d'une courbe, draper sur les reliefs dessous, tissage, compression en bas-relief","v":"1.804","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.804"},
+{"d":"2026-12-31T22:30:50+01:00","m":"poche › Texture : parcours de texture (gouge, briques, écailles)","v":"1.805","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.805"},
+{"d":"2026-12-31T22:23:07+01:00","m":"reliefs : coller le long d'une courbe, draper sur les reliefs dessous, tissage, compression en bas-relief","v":"1.804","u":"https://github.com/gbulleryahen-hash/copo/commit/ebd9584ffd6d"},
 {"d":"2026-12-31T19:32:37+01:00","m":"Version 1.803 (issue 129) : sculpture : mode Descendre seulement, pinceau paresseux, plan de sécurité, instantané et retour à l'instantané","v":"1.803","u":"https://github.com/gbulleryahen-hash/copo/commit/9c782b4b093f"},
 {"d":"2026-12-31T19:21:31+01:00","m":"Version 1.802 (issue 129) : Lisser descend le bord en pente douce (plus de parois dentelées), Étaler entraîne la matière sans sortir du relief ; section Sculpter dans le guide","v":"1.802","u":"https://github.com/gbulleryahen-hash/copo/commit/da25898c9ae5"},
 {"d":"2026-12-31T18:49:19+01:00","m":"sculpture : option « Monter seulement » (issue 129)","v":"1.801","u":"https://github.com/gbulleryahen-hash/copo/commit/065fadca0944"},

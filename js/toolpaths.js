@@ -341,7 +341,39 @@ function emitAdaptive(mb, res, zTop, z, o, M) {
     }
   }
 }
+/* 1.805 : parcours de texture (comme ArtCAM) : dans la zone, des rangées de petites passes en creux (la fraise entre à la surface, descend au milieu, ressort),
+   à longueur, direction et profondeur variables : bois taillé à la gouge, briques, écailles (martelé). Fraise boule ou en V conseillée. Le hasard est tiré d'une graine (Variante) : même réglage, même parcours. */
+function buildTexture(p, tool, shapes, M) {
+  const D = +p.depth; if (!(D > 0)) throw new Error(tr('Indiquez une profondeur (le creux le plus profond).'));
+  const base = baseLoops(shapes); if (!base.length) throw new Error(tr('Sélectionnez au moins une forme fermée (la zone à texturer).'));
+  const R = tool.dia / 2, step = +p.stepPct > 0 ? stepBase(tool) * Math.max(5, Math.min(95, +p.stepPct)) / 100 : Math.max(0.2, tool.dia * 0.6), z0 = -(+p.vstart || 0), pat = p.txPat || 'rand';
+  const L0 = +p.txLen > 0 ? +p.txLen : (pat === 'scale' ? Math.max(step * 1.2, tool.dia * 1.2) : tool.dia * 3), vr = Math.max(0, Math.min(1, (p.txVar === '' || p.txVar == null ? 40 : +p.txVar) / 100)), ang = (+p.rasterAng || 0) * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
+  let seed = (Math.round(+p.txSeed || 1) * 2654435761) >>> 0; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; }, rs = () => rnd() * 2 - 1;
+  const mb = new MB(M), warns = []; let n = 0;
+  if (tool.type === 'flat') warns.push(tr('Fraise droite : la texture aura des bords nets. Une fraise boule (gouge) ou en V donne l’aspect taillé.'));
+  for (const cp of orderNN(comps(base), c => centroid(c.outer))) {
+    const loops = [cp.outer, ...cp.holes], region = snugIn(loops, R * 0.5); if (!region.length) continue;
+    const inside = (x, y) => { let c = false; for (const P of region) for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    // repère tourné de l'angle choisi : rangées le long de u, espacées de « step » en v
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity; for (const q of cp.outer) { const u = q[0] * ca + q[1] * sa, v = -q[0] * sa + q[1] * ca; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const W = (u, v) => [u * ca - v * sa, u * sa + v * ca]; let row = 0; const strokes = [];
+    for (let v = v0 + step / 2; v <= v1; v += step, row++) {
+      let u = u0 - (pat === 'brick' ? (row % 2) * L0 * 0.55 : rnd() * L0); const back = row % 2 === 1;
+      while (u < u1) { const L = Math.max(step * 0.6, L0 * (1 + rs() * vr * 0.5)), gap = pat === 'scale' ? L0 * 0.1 : L0 * (0.1 + vr * 0.3 * rnd()), a = (pat === 'brick' ? rs() * vr * 0.08 : rs() * vr * 0.45), dv = pat === 'brick' ? 0 : rs() * vr * step * 0.35, d = D * (1 - vr * 0.45 * rnd());
+        const ua = u, ub = u + L, cu = Math.cos(a), su = Math.sin(a), mid = (ua + ub) / 2; const pts = [], m = Math.max(4, Math.ceil(L / Math.max(0.1, Math.min(0.5, step / 3))));
+        for (let k = 0; k <= m; k++) { const t = k / m, du = (t - 0.5) * L, bow = pat === 'scale' ? Math.sin(Math.PI * t) * step * 0.25 : 0, uu = mid + du * cu - bow * su, vv = v + dv + du * su + bow * cu, zt = pat === 'scale' ? Math.sqrt(Math.max(0, Math.sin(Math.PI * t))) : Math.sin(Math.PI * t), P = W(uu, vv); pts.push([P[0], P[1], z0 - d * zt, t]); }
+        // découpe à la zone : on garde les morceaux dedans assez longs, ramenés à la surface à leurs bouts
+        let cur = []; const flush = () => { if (cur.length >= 3 && (cur[cur.length - 1][3] - cur[0][3]) > 0.3) strokes.push({ pts: back ? cur.slice().reverse() : cur, v }); cur = []; };
+        for (const q of pts) { if (inside(q[0], q[1])) cur.push(q); else flush(); } flush(); u = ub + gap; } }
+    for (const st of strokes) { const P = st.pts, t0 = P[0][3], t1 = P[P.length - 1][3], k0 = t0 > 0.02 ? 1 : 0, k1 = t1 < 0.98 ? 1 : 0;
+      mb.approach(P[0][0], P[0][1], k0 ? z0 : P[0][2], tool.plunge); if (k0) mb.g1(P[0][0], P[0][1], P[0][2], tool.plunge);
+      for (let i = 1; i < P.length; i++) mb.g1(P[i][0], P[i][1], P[i][2], tool.feed); if (k1) mb.g1(P[P.length - 1][0], P[P.length - 1][1], z0, tool.feed); mb.up(z0 + Math.max(0.8, D * 1.5)); n++; }
+  }
+  mb.up(M.safeZ); if (!n) throw new Error(tr('La zone est trop petite pour la texture avec cette fraise.'));
+  return { moves: mb.m, warns, info: trf('Texture : {n} passes, longueur {l} mm, rangées tous les {s} mm.', { n, l: fr(L0, 1), s: fr(step, 2) }) };
+}
 function buildPocket(p, tool, shapes, M) {
+  if (p.strategy === 'texture') return buildTexture(p, tool, shapes, M);
   const AL = allowOf(p), R = Math.max(1e-3, tool.dia / 2 + AL.surc), o = commonOpts(p, tool), warns = []; /* surépaisseur négative : parois creusées plus loin, comme avec une fraise plus petite */
   if (!(+p.depth >= 0) || p.depth === '') throw new Error('Indiquez une profondeur.');
   if (!(+p.depth > 0)) p = { ...p, depth: 0.001 }; // profondeur 0 : une passe à la profondeur de départ (surfaçage, ou fraise posée sur le relief projeté)

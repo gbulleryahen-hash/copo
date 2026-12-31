@@ -695,7 +695,7 @@ details.vz[open]{display:block}.vz .vz2{display:grid;grid-template-columns:minma
 .layer .iconbtn.ldel,.tpitem .iconbtn.tpdel{width:22px;min-width:22px;padding:0}.layer .iconbtn.ldel svg,.tpitem .iconbtn.tpdel svg{width:15px;height:15px}.layer .iconbtn.ldel:disabled{opacity:.25}.layer .iconbtn.ldel:not(:disabled):hover,.tpitem .iconbtn.tpdel:hover{color:var(--danger,var(--axis-x))} /* corbeilles des calques et des parcours (1.563) */
 /* 1.589 : l'onglet actif se raccorde au panneau (plus de petit trait dessous) : la ligne sous la barre d'onglets est une ombre intérieure, que l'onglet actif recouvre ; avant, c'était la bordure de .tabs, hors de la zone visible de l'onglet (overflow:hidden) */
 .tabs{border-bottom:0;padding-bottom:var(--sp-1);box-shadow:var(--edge-bottom-line)}
-.seg.strat5{grid-template-columns:repeat(5,minmax(0,1fr))} /* 1.591 : 5 stratégies de poche (adaptative) */
+.seg.strat5{grid-template-columns:repeat(3,minmax(0,1fr))} /* 1.591 : 5 stratégies de poche (adaptative) */
 .viewsw .vboth{display:flex;align-items:center;padding:var(--sp-2) var(--sp-8)}.viewsw .vboth svg{width:16px;height:16px} /* 1.593 : bouton 2D + 3D du sélecteur de vues */
 .seg.strat.srow.strat3 button{flex-direction:column;justify-content:flex-start;align-items:center;text-align:center;gap:var(--sp-4);padding:var(--sp-6) var(--sp-2) var(--sp-5)}.seg.strat.srow.strat3 i{width:100%;max-width:60px} /* 1.599 : relief, trois opérations (ébauche, finition, détourage) */
 /* 1.615 : fiche d'une opération (survol de « Nouveau parcours ») */
