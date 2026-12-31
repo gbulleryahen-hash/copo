@@ -1074,7 +1074,7 @@ function buildRot3d(p, tool, M) {
           if (!kk) goTo(uu, vv, r); else g1(uu, vv, r, feed); if (r < rmin) rmin = r; }
         jc = ((jc + sA * K) % nA + nA) % nA; v += sA * K * dv; sA = -sA; fw = !fw; } }
     mb.up(M.safeZ); if (!mb.m.length) throw new Error(tr('Rien à usiner autour de l’axe.'));
-    warns.push(tr('Spirale : X et A bougent ensemble. Selon le contrôleur, l’avance F est appliquée à un mélange de mm et de degrés : vérifiez la vitesse réelle au premier essai.'));
+    if (!(M && (M.rotFeed === 'dpm' || M.rotFeed === 'g93'))) warns.push(tr('Spirale : X et A bougent ensemble. Selon le contrôleur, l’avance F est appliquée à un mélange de mm et de degrés : vérifiez la vitesse réelle au premier essai.'));
     if (fin && p.rlFStrat && p.rlFStrat !== 'raster') warns.push(tr('Autour de l’axe : la finition se fait en spirale (stratégie choisie ignorée).'));
     const info = trf('Autour de l’axe en spirale : {t} tours au pas de {s} mm, {l} mm le long de l’axe · modèle Ø {m} mm · noyau Ø {c} mm.', { t: Math.round(nT), s: fr(spd, 2), l: fr(fin ? uAt(fB) - uAt(fA) : u1 - u0, 1), m: fr(2 * Rm, 1), c: fr(2 * core, 1) }) + (nTrim > 0.05 ? ' ' + trf('Finition limitée à la zone utile : {d} mm sans rien à enlever sautés.', { d: fr(nTrim, 1) }) : '') + (nLin ? ' ' + trf('{n} couche(s) presque vides faites en lignes, seulement là où il reste de la matière.', { n: nLin }) : '');
     return { moves: mb.m, dmoves: rotWrapDm(mb.m, alongX, Lc, top), warns, info, stats: { min: rmin - Rs } }; }

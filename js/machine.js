@@ -165,7 +165,7 @@ class SimGrbl {
     if (Ms.includes(6)) return this.err(20);
     if (W.F !== undefined) this.f = W.F; if (W.S !== undefined) this.S = W.S;
     let g53 = false, g38 = false, g10 = false, g92 = false, g4 = false;
-    for (const g of G) { if ([0, 1, 2, 3].includes(g)) this.mode = g; else if (g === 90) this.abs = true; else if (g === 91) this.abs = false; else if (g === 53) g53 = true; else if (g === 38.2) g38 = true; else if (g === 38.3) g38 = 3; else if (g === 10) g10 = true; else if (g === 92) g92 = true; else if (g === 92.1) this.g92 = [0, 0, 0]; else if (g === 4) g4 = true; }
+    for (const g of G) { if ([0, 1, 2, 3].includes(g)) this.mode = g; else if (g === 93 || g === 94) { if ((g === 93) !== !!this.inv && W.F === undefined) this.f = 0; this.inv = g === 93; } /* 1.797 : G93 temps inverse : F = 1 / durée (min), à redonner sur chaque G1 */ else if (g === 90) this.abs = true; else if (g === 91) this.abs = false; else if (g === 53) g53 = true; else if (g === 38.2) g38 = true; else if (g === 38.3) g38 = 3; else if (g === 10) g10 = true; else if (g === 92) g92 = true; else if (g === 92.1) this.g92 = [0, 0, 0]; else if (g === 4) g4 = true; }
     for (const g of G) if (g >= 54 && g <= 59) { this.wa[this.wi] = this.wco.slice(); this.wi = g - 54; this.wco = (this.wa[this.wi] || this.z0()).slice(); }
     for (const mm of Ms) { if (mm === 8) this.cool = 'F'; if (mm === 7) this.cool = 'M'; if (mm === 9) this.cool = ''; if (mm === 3 || mm === 4) this.spin = 1; if (mm === 5) this.spin = 0; if (mm === 0) this.q.push({ m0: 1 }); }
     if (g10) { if (W.L === 20) { const pi = W.P ? W.P - 1 : this.wi; const tg = pi === this.wi ? this.wco : (this.wa[pi] = this.wa[pi] || this.z0()); this.AX.forEach((a, i) => { const k = a.toUpperCase(); if (W[k] !== undefined) tg[i] = this.pe[i] - this.g92[i] - W[k]; }); } else if (W.L === 2) this.AX.forEach((a, i) => { const k = a.toUpperCase(); if (W[k] !== undefined) this.wco[i] = W[k]; }); return this.ok(); }
@@ -181,7 +181,7 @@ class SimGrbl {
     if (this.mode === 2 || this.mode === 3) { const s = this.pe, cx = s[0] + (W.I || 0), cy = s[1] + (W.J || 0), r = Math.hypot(s[0] - cx, s[1] - cy); let a0 = Math.atan2(s[1] - cy, s[0] - cx), a1 = Math.atan2(tgt[1] - cy, tgt[0] - cx);
       if (this.mode === 2) { if (a1 >= a0 - 1e-9) a1 -= 2 * Math.PI; } else { if (a1 <= a0 + 1e-9) a1 += 2 * Math.PI; } const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * r / 1.5));
       for (let k = 1; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; this.q.push({ to: [cx + r * Math.cos(a), cy + r * Math.sin(a), s[2] + (tgt[2] - s[2]) * k / n, ...(this.na > 3 ? [s[3] + (tgt[3] - s[3]) * k / n] : [])], f: this.f }); } }
-    else { if (this.mode === 1 && !this.f) return this.err(22); if (this.virt && this.homeOk !== -1 && this.outLim(tgt)) { this.alarm(2); return; } /* soft limit : ALARM:2, comme GRBL */ this.q.push({ to: tgt, f: this.f, rapid: this.mode === 0 }); }
+    else { if (this.mode === 1 && !this.f) return this.err(22); /* G93 : F obligatoire sur chaque G1 (erreur 22, comme GRBL) */ if (this.virt && this.homeOk !== -1 && this.outLim(tgt)) { this.alarm(2); return; } /* soft limit : ALARM:2, comme GRBL */ this.q.push({ to: tgt, f: this.inv && this.mode === 1 ? Math.hypot(...tgt.map((v, i) => v - this.pe[i])) * this.f : this.f, rapid: this.mode === 0 }); if (this.inv && this.mode === 1) this.f = 0; }
     this.pe = tgt.slice(); if (!this.hold) this.state = 'Run'; this.ok();
   }
   dollar(u) {

@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2026-12-31T10:34:42+01:00","m":"finition rotative (spirale et lignes) : option « Finir seulement là où la pièce est sous le brut », cochée pour les nouveaux parcours","v":"1.796","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.796"},
+{"d":"2026-12-31T12:28:15+01:00","m":"avance en 4 axes (Machine) : F corrigé pour la vitesse réelle à la surface (défaut des nouvelles machines), temps inverse G93, ou tel quel ; G93 dans la machine virtuelle","v":"1.797","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.797"},
+{"d":"2026-12-31T10:34:42+01:00","m":"finition rotative (spirale et lignes) : option « Finir seulement là où la pièce est sous le brut », cochée pour les nouveaux parcours","v":"1.796","u":"https://github.com/gbulleryahen-hash/copo/commit/67ac04ea0525"},
 {"d":"2026-12-31T00:01:58+01:00","m":"paquet Flatpak pour Linux (COPO embarqué dans une fenêtre Electron, port série, ouverture des .copo), construit par la CI et ajouté à chaque release","v":"1.795","u":"https://github.com/gbulleryahen-hash/copo/commit/18471883d12b"},
 {"d":"2026-12-30T22:36:57+01:00","m":"Version 1.794 (issue 136) : rampe continue sur contour fermé : chaque passe repart de la fin de la rampe précédente, sans reculer jusqu'au sommet le plus proche","v":"1.794","u":"https://github.com/gbulleryahen-hash/copo/commit/7a9dd5e9c2b4"},
 {"d":"2026-12-30T22:07:56+01:00","m":"Fusion de la PR 135 (ker0491) : traductions chinoises jusqu'à la 1.782, avec le renommage « queues droites » de la 1.793","u":"https://github.com/gbulleryahen-hash/copo/commit/4426774a60e0"},

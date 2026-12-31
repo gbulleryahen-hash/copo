@@ -120,6 +120,7 @@ function makeGcodeVP(tps, tools, stock, M, d) {
     const moves = dropTiny(mergeLines(arcsOK ? fitArcs(tp.moves, 0.015) : tp.moves, gcTolTp(M, tp))); let jetOn = false, jetTool = null;
     const jet = on => { if (!(B.JET_TOOL_ON || B.JET_TOOL_OFF) || spin) return; if (on && !jetOn) { emit('JET_TOOL_ON'); if (jetTool !== tool.id) { emit('JET_TOOL_POWER'); jetTool = tool.id; } jetOn = true; } else if (!on && jetOn) { emit('JET_TOOL_OFF'); jetOn = false; } };
     const one = (m, x, y, z) => {
+      if (m.g === 1 && W && Dw && pos && m.f && M.rotFeed && M.rotFeed !== 'raw') { const ax = W.axis === 'X', q = rotLen(ax ? y - pos[1] : x - pos[0], z - pos[2], ax ? x - pos[0] : y - pos[1], pos[2], z, Dw); if (q) m = { ...m, f: m.f * q.Lg / q.Lt }; } /* 1.797 : avance corrigée en 4 axes (temps inverse G93 : post interne seulement, ici F corrigé) */
       const xyS = pos && Math.hypot(x - pos[0], y - pos[1]) < 1e-6, dz = pos ? z - pos[2] : 0; let blk;
       if (m.g === 2 || m.g === 3) { const hx = Math.abs(dz) > 1e-6, H = m.g === 2 ? 'CW_HELICAL_ARC_MOVE' : 'CCW_HELICAL_ARC_MOVE', useH = hx && (B[H] || B['FIRST_' + H] || B['PLUNGE_' + H]), k = (m.g === 2 ? 'cw' : 'ccw') + (useH ? 'h' : ''), A = useH ? H : m.g === 2 ? 'CW_ARC_MOVE' : 'CCW_ARC_MOVE';
         blk = useH && dz < 0 && B['PLUNGE_' + H] ? 'PLUNGE_' + H : prev === k && m.f === ctx.fSeq ? pick(A, 'FIRST_' + A) : pick('FIRST_' + A, A); if (!B[blk]) blk = pick(A, pick('FIRST_' + A, 'PLUNGE_' + A)); prev = k; ctx.fSeq = m.f;
@@ -184,6 +185,10 @@ const POSTS = {
   heid: { label: 'Heidenhain TNC (Klartext)', short: 'Heidenhain', tc: 'heid', g911: false, cyc: false, ext: 'h', group: 'tnc' },
 };
 const ISO_DEF = { o: 1000, cool: '', ret: 'g28', m1: false, pre: false, n: false }; // options d'un programme ISO (machine.isoOpt)
+/* 1.797 : avance en 4 axes. La machine lit F en mélange de mm (X, Y, Z) et de degrés (A) : un tour à F2000 se fait à 2000 °/min, quel que soit le diamètre.
+   rotLen donne, pour un G1 qui fait tourner A, la longueur réelle parcourue par la pointe de l'outil (Lt, au rayon où elle se trouve) et celle que compte la machine (Lg, en mm et degrés).
+   'dpm' : F corrigé = F × Lg / Lt (vitesse réelle à la surface = avance réglée) ; 'g93' : temps inverse, F = 1 / durée du mouvement (min). dW : déplacement enroulé (mm au diamètre du brut), zs0/zs1 : Z par rapport au dessus du brut */
+function rotLen(dL, dZ, dW, zs0, zs1, Dw) { if (!(Dw > 0) || Math.abs(dW) < 1e-9) return null; const Rs = Dw / 2, rm = Math.max(0.05, Rs + (zs0 + zs1) / 2), dA = dW / (Math.PI * Dw) * 360, Lt = Math.max(1e-4, Math.hypot(dL, dZ, dW * rm / Rs)), Lg = Math.hypot(dL, dZ, dA); return { Lt, Lg }; }
 const CUSTOM_POST = () => ({ head: '{UNITS} G90 G17 G94\nG0 Z{SAFEZ}', tc: 'M5\nT{T} M6\nS{S} M3\nG4 P3', foot: 'M5\nG0 X0 Y0\nM30', ext: 'nc', g911: false });
 // machines au format .pp intégrées (définitions COPO réécrites d'après le comportement de chaque machine)
 /* VPOSTS : dans data/post-processeurs.js (1.739) */
@@ -217,7 +222,7 @@ function makeGcode(tps, tools, stock, M, faceMode) {
   const KU = M.g20 ? 1 / 25.4 : 1, nx0 = v => M.g20 ? (v2 => { const t = (Math.round(v2 * 10000) / 10000).toFixed(4).replace(/\.?0+$/, ''); return t === '-0' ? '0' : t; })(v * KU) : nf(v), fF = v => M.g20 ? nf(v / 25.4) : Math.round(v), UL = M.g20 ? ' in' : ' mm';
   const ISO = postOf(M).tc === 'iso', IS = postOf(M).iso || {}, ISOP = { ...ISO_DEF, ...(M.isoOpt || {}) }, nx = v => { const t = nx0(v); return ISO && !/\./.test(t) ? t + '.' : t; }; // ISO : X10. et non X10 (sinon 0,010 mm sur Fanuc)
   const RET = () => ISOP.ret === 'g53' ? ['G53 G0 Z0.'] : ['G28 G91 Z0.', 'G90'];
-  const RL = M.rotL === 'B' ? 'B' : 'A', cX = v => ROT && RT.axis === 'y' ? RL + angA(v) : 'X' + nx(v), cY = v => ROT && RT.axis !== 'y' ? RL + angA(v) : 'Y' + nx(v); // axe rotatif : la coordonnée enroulée sort en angle A (degrés)
+  const RFM = M.rotFeed === 'dpm' || M.rotFeed === 'g93' ? M.rotFeed : 'raw', RL = M.rotL === 'B' ? 'B' : 'A', cX = v => ROT && RT.axis === 'y' ? RL + angA(v) : 'X' + nx(v), cY = v => ROT && RT.axis !== 'y' ? RL + angA(v) : 'Y' + nx(v); // axe rotatif : la coordonnée enroulée sort en angle A (degrés)
   const L = [], cm = t => { if (!M.comments) return; let c = String(typeof tr === 'function' ? tr(t) : t).replace(/[()]/g, ''); if (ISO) { c = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, ' '); if (IS.up) c = c.toUpperCase(); } L.push('(' + c + ')'); };
   cm('COPO FAO 2D'); if (ROT) cm('Cylindre L ' + nx(RT.axis === 'y' ? stock.h : stock.w) + ' x D ' + nx(Dw) + UL + ' (feuille deroulee ' + nx(stock.w) + ' x ' + nx(stock.h) + ')'); else cm('Brut ' + nx(stock.w) + ' x ' + nx(stock.h) + ' x ' + nx(stock.t) + UL);
   cm('Origine XY : ' + originLabel(stock) + ' - Z0 : ' + (ROT ? (RT.z0 === 'axis' ? 'axe du cylindre' : 'surface du cylindre') : stock.originZ === 'bottom' ? 'table' : 'dessus du brut'));
@@ -295,6 +300,7 @@ function makeGcode(tps, tools, stock, M, faceMode) {
       endCyc();
       if (m.g === 4) { L.push('G4 P' + (ISO ? Math.round(m.p * 1000) : nf(m.p))); continue; }
       const x = m.x - ox, y = m.y - oy, z = m.z + oz, w = [];
+      if ((m.g === 2 || m.g === 3) && st.inv) { L.push('G94'); st.inv = false; st.f = null; }
       if (m.g === 2 || m.g === 3) { w.push('G' + m.g, cX(x), cY(y)); if (st.z === null || nx(z) !== nx(st.z)) w.push('Z' + nx(z)); w.push('I' + nx(m.i), 'J' + nx(m.j)); if (st.f !== m.f) { w.push('F' + fF(m.f)); st.f = m.f; } L.push(w.join(' ')); st = { ...st, g: m.g, x, y, z }; continue; }
       if (m.g === 0 && st.x === null && st.z === null) { L.push('G0 ' + cX(x) + ' ' + cY(y)); L.push('G0 Z' + nx(z)); st = { ...st, g: 0, x, y, z }; continue; }
       if (st.g !== m.g) w.push('G' + m.g);
@@ -303,9 +309,13 @@ function makeGcode(tps, tools, stock, M, faceMode) {
       if (st.z === null || nx(z) !== nx(st.z)) w.push('Z' + nx(z));
       if (w.length === 1 && w[0][0] === 'G') continue;
       if (!w.length) continue;
-      if (m.g === 1 && st.f !== m.f && m.f) { w.push('F' + fF(m.f)); st.f = m.f; }
+      let fo = m.f, q = null; if (m.g === 1 && ROT && RFM !== 'raw' && m.f && st.x !== null && st.z !== null) { const ay = RT.axis === 'y'; q = rotLen(ay ? y - st.y : x - st.x, z - st.z, ay ? x - st.x : y - st.y, st.z - oz, z - oz, Dw); if (q) fo = RFM === 'g93' ? m.f / q.Lt : m.f * q.Lg / q.Lt; }
+      if (RFM === 'g93' && m.g === 1) { if (q && !st.inv) { L.push('G93'); st.inv = true; st.f = null; } else if (!q && st.inv) { L.push('G94'); st.inv = false; st.f = null; } }
+      if (st.inv && q) { w.push('F' + (M.g20 ? nf(fo) : (Math.round(fo * 1000) / 1000).toString())); st.f = null; }
+      else if (m.g === 1 && m.f && (q ? st.f !== fF(fo) + '~' : st.f !== m.f)) { w.push('F' + fF(fo)); st.f = q ? fF(fo) + '~' : m.f; }
       L.push(w.join(' ')); st = { ...st, g: m.g, x, y, z };
     }
+    if (st.inv) { L.push('G94'); st.inv = false; st.f = null; }
     endCyc(); if (IDX) st = { g: null, x: null, y: null, z: st.z, f: st.f, a: null };
     if (ROT && !IDX) { const kc = RT.axis === 'y' ? 'x' : 'y', C = Math.PI * Dw, c = st[kc]; if (c != null && Math.abs(c) > C * 1.01) { const c2 = c - Math.round(c / C) * C, nT = Math.round(Math.abs(c - c2) / C); /* 1.775 : spirale, filetage : A a fait plusieurs tours ; on le remet modulo 360 (décalage d'un nombre entier de tours : A0 reste au même endroit) */
       if (ISO) cm('A apres ' + nT + ' tours : reglez l axe ' + RL + ' en rotatif modulo 360, sinon il les deroule au parcours suivant');
