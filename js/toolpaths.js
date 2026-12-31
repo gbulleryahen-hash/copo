@@ -1043,11 +1043,16 @@ function buildRot3d(p, tool, M) {
   const g1 = (u, v, r, f) => { const [x, y] = XY(u, v); mb.g1(x, y, Z(r), f); }, g0 = (u, v, z) => { const [x, y] = XY(u, v); mb.g0(x, y, z); };
   const goTo = (u, v, r) => { const [x, y] = XY(u, v); if (mb.x === null) { mb.m.push({ g: 0, x, y, z: mb.z }); mb.x = x; mb.y = y; } else { mb.up(Math.max(mb.z, top)); mb.g0(x, y, mb.z); } if (mb.z > top) mb.g0(x, y, top); mb.g1(x, y, Z(r), plunge); };
   const uAt = i => u0 + i * cu; let rmin = Infinity;
+  /* 1.796 : finition seulement là où la pièce passe sous la surface du brut (option) : on coupe les deux bouts où la fraise frôlerait le brut sans rien enlever, avec une marge d'un rayon */
+  let fA = 0, fB = nu - 1, nTrim = 0;
+  if (fin && p.rlFinTrim) { let iA = nu, iB = -1; for (const a of RR) for (let i = 0; i < nu; i++) if (a[i] < Rs - 0.02) { if (i < iA) iA = i; if (i > iB) iB = i; }
+    if (iB < 0) throw new Error(tr('Rien à finir : la pièce ne passe nulle part sous la surface du brut.'));
+    const mg = Math.ceil(R0 / cu); fA = Math.max(0, iA - mg); fB = Math.min(nu - 1, iB + mg); nTrim = (nu - 1 - (fB - fA)) * cu; }
   if (p.rlSpiral) { /* 1.775 : enroulement en spirale : A tourne sans s'arrêter pendant que la fraise avance le long de l'axe (un tour = un pas latéral) ; ébauche : une spirale par niveau, A dans un sens puis dans l'autre */
     const spd = step, lerpU = (a, uu) => { const x = (uu - u0) / cu, i = Math.max(0, Math.min(nu - 2, Math.floor(x))), f = Math.max(0, Math.min(1, x - i)); return a[i] * (1 - f) + a[i + 1] * f; };
     let nT = 0, v = 0, nLin = 0;
-    if (fin) { const K = Math.max(nA, Math.ceil((u1 - u0) / spd * nA)); nT = K / nA;
-      for (let k = 0; k <= K; k++) { const uu = u0 + (u1 - u0) * k / K, r = lerpU(RR[k % nA], uu); v = k * dv; if (!k) goTo(uu, v, r); else g1(uu, v, r, feed); if (r < rmin) rmin = r; } }
+    if (fin) { const fu0 = uAt(fA), fu1 = uAt(fB), K = Math.max(nA, Math.ceil((fu1 - fu0) / spd * nA)); nT = K / nA;
+      for (let k = 0; k <= K; k++) { const uu = fu0 + (fu1 - fu0) * k / K, r = lerpU(RR[k % nA], uu); v = k * dv; if (!k) goTo(uu, v, r); else g1(uu, v, r, feed); if (r < rmin) rmin = r; } }
     else { const pass = Math.max(0.1, p.pass === '' || p.pass == null ? (+tool.pass || D / 2) : +p.pass); let lo = Infinity; for (const a of RR) for (const r of a) if (r + allow < lo) lo = r + allow;
       const lv = []; for (let r = Rs - pass; r > lo + 1e-6; r -= pass) lv.push(r); lv.push(Math.max(lo, core));
       let sA = 1, jc = 0, fw = true;
@@ -1071,13 +1076,13 @@ function buildRot3d(p, tool, M) {
     mb.up(M.safeZ); if (!mb.m.length) throw new Error(tr('Rien à usiner autour de l’axe.'));
     warns.push(tr('Spirale : X et A bougent ensemble. Selon le contrôleur, l’avance F est appliquée à un mélange de mm et de degrés : vérifiez la vitesse réelle au premier essai.'));
     if (fin && p.rlFStrat && p.rlFStrat !== 'raster') warns.push(tr('Autour de l’axe : la finition se fait en spirale (stratégie choisie ignorée).'));
-    const info = trf('Autour de l’axe en spirale : {t} tours au pas de {s} mm, {l} mm le long de l’axe · modèle Ø {m} mm · noyau Ø {c} mm.', { t: Math.round(nT), s: fr(spd, 2), l: fr(u1 - u0, 1), m: fr(2 * Rm, 1), c: fr(2 * core, 1) }) + (nLin ? ' ' + trf('{n} couche(s) presque vides faites en lignes, seulement là où il reste de la matière.', { n: nLin }) : '');
+    const info = trf('Autour de l’axe en spirale : {t} tours au pas de {s} mm, {l} mm le long de l’axe · modèle Ø {m} mm · noyau Ø {c} mm.', { t: Math.round(nT), s: fr(spd, 2), l: fr(fin ? uAt(fB) - uAt(fA) : u1 - u0, 1), m: fr(2 * Rm, 1), c: fr(2 * core, 1) }) + (nTrim > 0.05 ? ' ' + trf('Finition limitée à la zone utile : {d} mm sans rien à enlever sautés.', { d: fr(nTrim, 1) }) : '') + (nLin ? ' ' + trf('{n} couche(s) presque vides faites en lignes, seulement là où il reste de la matière.', { n: nLin }) : '');
     return { moves: mb.m, dmoves: rotWrapDm(mb.m, alongX, Lc, top), warns, info, stats: { min: rmin - Rs } }; }
   if (fin) {
-    for (let j = 0; j < nA; j++) { const a = RR[j], v = j * dv, fw = j % 2 === 0, idx = i => fw ? i : nu - 1 - i;
+    const nF = fB - fA + 1; for (let j = 0; j < nA; j++) { const a = RR[j], v = j * dv, fw = j % 2 === 0, idx = i => fw ? fA + i : fB - i;
       if (j === 0) goTo(uAt(idx(0)), v, a[idx(0)]); else { const i = idx(0), up = Math.max(a[i], RR[j - 1][i]) + 0.2; const [x, y] = XY(uAt(i), (j - 1) * dv); mb.g1(x, y, Math.min(top, Z(up)), plunge); g1(uAt(i), v, Math.min(Rs + top, up), feed); g1(uAt(i), v, a[i], plunge); }
-      for (let k = 0; k < nu; k++) { const i = idx(k); g1(uAt(i), v, a[i], feed); if (a[i] < rmin) rmin = a[i]; } }
-    { const i = (nA - 1) % 2 === 0 ? nu - 1 : 0, up = Math.max(RR[nA - 1][i], RR[0][i]) + 0.2; g1(uAt(i), (nA - 1) * dv, Math.min(Rs + top, up), plunge); }
+      for (let k = 0; k < nF; k++) { const i = idx(k); g1(uAt(i), v, a[i], feed); if (a[i] < rmin) rmin = a[i]; } }
+    { const i = (nA - 1) % 2 === 0 ? fB : fA, up = Math.max(RR[nA - 1][i], RR[0][i]) + 0.2; g1(uAt(i), (nA - 1) * dv, Math.min(Rs + top, up), plunge); }
   } else {
     const pass = Math.max(0.1, p.pass === '' || p.pass == null ? (+tool.pass || D / 2) : +p.pass); let lo = Infinity; for (const a of RR) for (const r of a) if (r + allow < lo) lo = r + allow;
     const lv = []; for (let r = Rs - pass; r > lo + 1e-6; r -= pass) lv.push(r); lv.push(Math.max(lo, core));
@@ -1090,7 +1095,7 @@ function buildRot3d(p, tool, M) {
           for (let kk = a0; kk <= a1; kk++) { const i = idx(kk), r = Math.max(rk, a[i] + allow); g1(uAt(i), v, r, feed); if (r < rmin) rmin = r; } }); } }
   }
   mb.up(M.safeZ); if (!mb.m.length) throw new Error(tr('Rien à usiner autour de l’axe.'));
-  const info = trf('Autour de l’axe : {a} angles ({s} mm au {r}), {l} mm le long de l’axe · modèle Ø {m} mm · noyau Ø {c} mm.', { a: nA, s: fr(dv, 2), r: fin ? tr('modèle') : tr('brut'), l: fr(u1 - u0, 1), m: fr(2 * Rm, 1), c: fr(2 * core, 1) });
+  const info = trf('Autour de l’axe : {a} angles ({s} mm au {r}), {l} mm le long de l’axe · modèle Ø {m} mm · noyau Ø {c} mm.', { a: nA, s: fr(dv, 2), r: fin ? tr('modèle') : tr('brut'), l: fr(fin ? uAt(fB) - uAt(fA) : u1 - u0, 1), m: fr(2 * Rm, 1), c: fr(2 * core, 1) }) + (nTrim > 0.05 ? ' ' + trf('Finition limitée à la zone utile : {d} mm sans rien à enlever sautés.', { d: fr(nTrim, 1) }) : '');
   if (fin && p.rlFStrat && p.rlFStrat !== 'raster') warns.push(tr('Autour de l’axe : la finition se fait en lignes le long de l’axe (stratégie choisie ignorée).'));
   return { moves: mb.m, warns, info, stats: { min: rmin - Rs } };
 }
