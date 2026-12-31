@@ -124,6 +124,15 @@ const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const SHEET_BLUE = { '--stock': '#003153', '--stock-edge': '#6f93b3', '--draw': '#e9eef4', '--draw-muted': '#8fa6bd', '--pk': '#6fb2ff', '--accent': '#9cc8ff', '--v-grid-minor': 'rgba(255,255,255,.07)', '--v-grid-major': 'rgba(255,255,255,.16)', '--v-stock-shadow-soft': 'rgba(0,0,0,.25)' };
 const sheetBlue = () => document.documentElement.dataset.sheet === 'blue';
 const vtok = n => sheetBlue() && SHEET_BLUE[n] ? SHEET_BLUE[n] : tok(n);
+/* 1.806 : imbrication sur plusieurs plaques : les plaques 2, 3… sont posées à droite du brut (pas = largeur + écart) ; chaque plaque a son G-code, ramené sur le brut */
+function sheetCount() { return Math.max(1, Math.round(+(S.meta && S.meta.sheets) || 1)); }
+function sheetPitch() { return S.stock.w + Math.max(10, +(S.meta && S.meta.sheetGap) || 20); }
+function sheetOfX(x) { const p = sheetPitch(), k = Math.floor((x + 1e-6) / p), r = x - k * p; return k >= 0 && k < sheetCount() && r <= S.stock.w + 1e-3 ? k : -1; }
+/* coupe les mouvements d'un parcours en morceaux (entre deux trajets en l'air à la hauteur de dégagement) et garde ceux de la plaque k, ramenés sur le brut */
+function sheetMoves(moves, k, M) { const p = sheetPitch(), cz = Math.min(M.clearZ, M.safeZ) - 1e-6, runs = []; let cur = [];
+  let pv = null; for (const m of moves) { if (m.g === 0 && m.z >= cz && pv && (Math.abs(m.x - pv.x) > 1e-6 || Math.abs(m.y - pv.y) > 1e-6) && cur.some(q => q.g === 1)) { runs.push(cur); cur = []; } cur.push(m); pv = m; } /* coupure au trajet horizontal en l'air : la remontée reste avec la pièce d'avant */ if (cur.length) runs.push(cur);
+  const out = []; for (const r of runs) { const c = r.filter(q => q.g !== 0); if (!c.length) continue; let sx = 0; for (const q of c) sx += q.x; const kk = sheetOfX(sx / c.length); if (kk !== k) continue; for (const q of r) out.push({ ...q, x: q.x - k * p }); }
+  if (out.length) out.push({ g: 0, x: out[out.length - 1].x, y: out[out.length - 1].y, z: M.safeZ }); return out; }
 const _shc = new Map(); function sheetCol(c) { if (!c || !sheetBlue()) return c; if (_shc.has(c)) return _shc.get(c); let o = c; const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c).trim());
   if (m) { let h = m[1]; if (h.length === 3) h = h.replace(/./g, x => x + x); const v = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), lin = x => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }, L = 0.2126 * lin(v[0]) + 0.7152 * lin(v[1]) + 0.0722 * lin(v[2]);
     if (L < 0.2) { const k = L < 0.02 ? 0.88 : 0.6; o = '#' + v.map(x => Math.round(x + (255 - x) * k).toString(16).padStart(2, '0')).join(''); } } _shc.set(c, o); return o; }
@@ -179,6 +188,7 @@ function render() {
   ctx.lineWidth = 1;
   if (S.ui.showGrid !== false) for (const [step, col] of [[g, vtok('--v-grid-minor')], [G, vtok('--v-grid-major')]]) { ctx.strokeStyle = col; ctx.beginPath(); for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) { const X = Math.round(sx(x)) + 0.5; ctx.moveTo(X, 0); ctx.lineTo(X, H); } for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) { const Y = Math.round(sy(y)) + 0.5; ctx.moveTo(0, Y); ctx.lineTo(W, Y); } ctx.stroke(); }
   ctx.strokeStyle = C.edge; ctx.lineWidth = 1.2; ctx.strokeRect(sx(0), sy(st.h), st.w * S.view.s, st.h * S.view.s);
+  { const ns = sheetCount(); if (ns > 1) { ctx.save(); ctx.setLineDash([6, 4]); ctx.fillStyle = C.edge; ctx.font = '12px ' + (tok('--font-ui') || 'sans-serif'); for (let k = 1; k < ns; k++) { const dx = k * sheetPitch(); ctx.globalAlpha = 0.18; ctx.fillStyle = C.stock; ctx.fillRect(sx(dx), sy(st.h), st.w * S.view.s, st.h * S.view.s); ctx.globalAlpha = 1; ctx.strokeRect(sx(dx), sy(st.h), st.w * S.view.s, st.h * S.view.s); ctx.fillStyle = C.edge; ctx.fillText(trf('Plaque {n}', { n: k + 1 }), sx(dx) + 6, sy(st.h) - 6); } ctx.fillText(trf('Plaque {n}', { n: 1 }), sx(0) + 6, sy(st.h) - 6); ctx.restore(); } } /* 1.806 : imbrication sur plusieurs plaques */
   const [Ox, Oy] = originOf(st);
   ctx.lineWidth = 2; ctx.strokeStyle = C.pf; ctx.beginPath(); ctx.moveTo(sx(Ox), sy(Oy)); ctx.lineTo(sx(Ox) + 28, sy(Oy)); ctx.stroke();
   ctx.strokeStyle = C.pk; ctx.beginPath(); ctx.moveTo(sx(Ox), sy(Oy)); ctx.lineTo(sx(Ox), sy(Oy) - 28); ctx.stroke();
@@ -1012,7 +1022,7 @@ function computeTP(tp) {
     tp.threads = r.threads ? r.threads.map(t => ({ ...t, c: f2 ? flipPt(t.c) : t.c, sg: f2 ? -t.sg : t.sg, zS: t.zS - z0, zE: t.zE - z0, zLo: t.zLo - z0 })) : null;
     tp.tabs = r.tabs && r.tabs.length ? (f2 ? r.tabs.map(t => { const q = flipPt([t.x, t.y]); return { x: q[0], y: q[1], a: S.stock.flip === 'y' ? Math.PI - t.a : -t.a }; }) : r.tabs) : null;
     tp.stats = tpStatsOf(tp);
-    if (!(S.stock.rotary || {}).on) { const st = S.stock, e = 1e-3; if ((tp.dmoves || tp.moves).some(m => m.g === 1 && m.z < -1e-6 && (m.x < -e || m.y < -e || m.x > st.w + e || m.y > st.h + e))) tp.warns = (tp.warns || []).concat([tr('Ce parcours sort du brut : la fraise y usinerait dans le vide (la simulation ne le montre pas). Déplacez les vecteurs ou agrandissez le brut.')]); }
+    if (!(S.stock.rotary || {}).on) { const st = S.stock, e = 1e-3, ns = sheetCount(), XW = ns > 1 ? (ns - 1) * sheetPitch() + st.w : st.w; if ((tp.dmoves || tp.moves).some(m => m.g === 1 && m.z < -1e-6 && (m.x < -e || m.y < -e || m.x > XW + e || m.y > st.h + e || (ns > 1 && sheetOfX(m.x) < 0)))) tp.warns = (tp.warns || []).concat([tr('Ce parcours sort du brut : la fraise y usinerait dans le vide (la simulation ne le montre pas). Déplacez les vecteurs ou agrandissez le brut.')]); }
     { const w = tpReachWarns(tp, tool); if (w.length) tp.warns = (tp.warns || []).concat(w); }
     if (tp.p.ilId && tp.type === 'vcarve') { const o = S.tps.find(x => x !== tp && x.type === 'vcarve' && x.p && x.p.ilId === tp.p.ilId), t2 = o && S.tools.find(x => x.id === o.toolId), sig = t => [+t.angle || 0, +t.flat || 0, +t.tipR || 0, +t.dia || 0].map(v => v.toFixed(3)).join('|');
       if (t2 && sig(t2) !== sig(tool)) tp.warns = (tp.warns || []).concat([trf('Incrustation : la femelle et le mâle doivent utiliser la même fraise conique (même angle, même bout) ; « {n} » utilise une autre fraise.', { n: o.name })]); }

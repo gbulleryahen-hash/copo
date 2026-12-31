@@ -177,7 +177,7 @@ footer p{max-width:none}
       <span class="eyebrow">FAO 2D pour CNC · dans le navigateur</span>
       <h1>COPO</h1>
       <p class="lede">COPO dessine vos pièces en vectoriel, calcule les parcours d'outils (profil, poche, V-carving, perçage) et écrit le G-code pour votre machine. Tout se passe dans le navigateur, sans installation et sans compte.</p>
-      <ul class="meta"><li>Version 1.805</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.806</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Ouvrir l'application</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>Dépôt GitHub (code, téléchargement)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -624,6 +624,7 @@ X74.36 A14.181</pre>
     <h2 id="fr-imbrication">Imbrication</h2>
     <figure><img src="img/fr-07-imbrication.webp" alt="Douze pièces imbriquées sur un panneau de 1000 × 600 mm, avec leurs parcours de détourage." width="1800" height="1125" loading="lazy"><figcaption>Quatre pièces en trois exemplaires sur un panneau de 1000 × 600 mm. Les L s'emboîtent, les copies reprennent les parcours des pièces d'origine.</figcaption></figure>
     <p><span class="ui">Dessin › Imbrication…</span> ouvre le bloc dans l'onglet Dessin. Sélectionnez les pièces (sans sélection, tout le dessin est pris) et réglez le nombre d'exemplaires, l'espacement, la marge du panneau, les rotations permises et la précision. COPO place les pièces selon leur forme réelle, les plus grandes d'abord, le plus en bas à gauche possible. Un groupe ou un texte reste d'un bloc. Les pièces qui ne tiennent pas restent sélectionnées et le taux d'occupation du panneau s'affiche.</p>
+    <p><strong>Plusieurs plaques</strong> : cochez <span class="ui">Plusieurs plaques si tout ne tient pas</span> ; ce qui ne tient pas sur le brut va sur une plaque 2, puis 3…, dessinées à droite du brut avec leur numéro. Les parcours couvrent toutes les plaques ; <span class="ui">Enregistrer le G-code</span> donne alors un fichier par plaque (G-code › <span class="ui">Un fichier par parcours…</span> › <span class="ui">Un fichier par plaque</span>), chacun ramené sur le brut : posez la plaque, lancez son fichier, et ainsi de suite.</p>
     <div class="note"><p>Pour du détourage, prenez un espacement au moins égal au diamètre de la fraise. <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule l'imbrication si le résultat ne convient pas.</p></div>
 
     <h2 id="fr-zones">Plusieurs origines et pièce plus grande que la machine</h2>
@@ -903,7 +904,7 @@ M30</pre>
       <span class="eyebrow">2D CAM for CNC · in the browser</span>
       <h1>COPO</h1>
       <p class="lede">COPO draws your parts as vectors, calculates toolpaths (profile, pocket, V-carving, drilling) and writes the G-code for your machine. Everything runs in the browser, with no installation and no account.</p>
-      <ul class="meta"><li>Version 1.805</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
+      <ul class="meta"><li>Version 1.806</li><li>GPL v3</li><li>Windows · macOS · Linux</li><li>Chrome · Edge · Firefox</li><li>Français · English</li></ul>
       <div class="links">
         <a href="https://gbulleryahen-hash.github.io/copo/"><b>Open the app</b><span>https://gbulleryahen-hash.github.io/copo/</span></a>
         <a href="https://github.com/gbulleryahen-hash/copo"><b>GitHub repository (code, download)</b><span>https://github.com/gbulleryahen-hash/copo</span></a>
@@ -1349,6 +1350,7 @@ X74.36 A14.181</pre>
     <h2 id="en-nesting">Nesting</h2>
     <figure><img src="img/en-07-imbrication.webp" alt="Twelve parts nested on a 1000 × 600 mm sheet, with their cut-out toolpaths." width="1800" height="1125" loading="lazy"><figcaption>Four parts in three copies on a 1000 × 600 mm sheet. The L shapes interlock and the copies join the toolpaths of the original parts.</figcaption></figure>
     <p><span class="ui">Drawing › Nesting…</span> opens the block in the Drawing tab. Select the parts (with no selection, the whole drawing is used) and set the number of copies, the spacing, the sheet margin, the allowed rotations and the precision. COPO places the parts following their true shape, largest first, as far down and left as possible. A group or a text stays in one block. Parts that do not fit stay selected, and the sheet usage is shown.</p>
+    <p><strong>Several sheets</strong>: check <span class="ui">Several sheets if everything does not fit</span>; what does not fit on the stock goes on a sheet 2, then 3…, drawn to the right of the stock with their number. Toolpaths cover all the sheets; <span class="ui">Save the G-code</span> then gives one file per sheet (G-code › <span class="ui">One file per toolpath…</span> › <span class="ui">One file per sheet</span>), each brought back onto the stock: load the sheet, run its file, and so on.</p>
     <div class="note"><p>For cut-outs, use a spacing at least equal to the tool diameter. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the nesting if you don't like the result.</p></div>
 
     <h2 id="en-zones">Several origins and parts larger than the machine</h2>

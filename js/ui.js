@@ -1185,7 +1185,13 @@ function doNest() {
   us.forEach((u, k) => { const pp = nestPartOf(u); if (!pp.loops.length && !pp.lines.length) return; for (let c = 0; c < N; c++) parts.push({ id: k + ':' + c, loops: pp.loops, lines: pp.lines }); info[k] = u; });
   if (!parts.length) return toast('Aucune pièce exploitable dans la sélection.');
   const t0 = performance.now();
-  const r = nestParts(parts, { x0: 0, y0: 0, w: st.w, h: st.h }, { cell, spacing: Math.max(0, +U.nestGap || 0), margin: Math.max(0, +U.nestMargin || 0), angles: angs.map(a => a * Math.PI / 180) });
+  const nOpt = { cell, spacing: Math.max(0, +U.nestGap || 0), margin: Math.max(0, +U.nestMargin || 0), angles: angs.map(a => a * Math.PI / 180) };
+  if (!S.meta) S.meta = {}; const multi = !!U.nestMulti; if (multi) S.meta.sheetGap = Math.max(10, +U.nestSheetGap || 20);
+  let r = nestParts(parts, { x0: 0, y0: 0, w: st.w, h: st.h }, nOpt), nSh = 1; /* 1.806 : ce qui ne tient pas va sur la plaque 2, puis 3… (posées à droite du brut) */
+  if (multi) { const pitch = st.w + S.meta.sheetGap; let rest = parts.filter(pp => r.failed.includes(pp.id)); const use = [r.usage];
+    while (rest.length && nSh < 50) { const r2 = nestParts(rest, { x0: 0, y0: 0, w: st.w, h: st.h }, nOpt); if (!r2.placed.length) break; for (const pl of r2.placed) { pl.tx += nSh * pitch; r.placed.push(pl); } use.push(r2.usage); nSh++; rest = rest.filter(pp => r2.failed.includes(pp.id)); }
+    r.failed = rest.map(pp => pp.id); r.usage = use.reduce((a, b) => a + b, 0) / use.length; }
+  S.meta.sheets = multi ? nSh : 1;
   const byUnit = new Map(); for (const pl of r.placed) { const k = +pl.id.split(':')[0]; if (!byUnit.has(k)) byUnit.set(k, []); byUnit.get(k).push(pl); }
   S.sel.clear(); let copies = 0;
   info.forEach((u, k) => {
@@ -1200,7 +1206,7 @@ function doNest() {
     const f0 = fOf(pls[0]); u.forEach(s => transformShape(s, f0));
   });
   const miss = r.failed.length, pc = Math.round(r.usage * 100);
-  const msg = r.placed.length + ' pièce(s) placée(s)' + (copies ? ' dont ' + copies + ' copie(s)' : '') + (miss ? ' · ' + miss + ' ne tienne(nt) pas sur le brut (laissée(s) sélectionnée(s))' : '') + ' · occupation ' + pc + ' %';
+  const msg = r.placed.length + ' pièce(s) placée(s)' + (copies ? ' dont ' + copies + ' copie(s)' : '') + (S.meta.sheets > 1 ? ' ' + trf('sur {n} plaques (G-code : « Un fichier par plaque »)', { n: S.meta.sheets }) : '') + (miss ? ' · ' + miss + ' ne tienne(nt) pas sur le brut (laissée(s) sélectionnée(s))' : '') + ' · occupation ' + pc + ' %';
   $('#nestInfo').textContent = msg + ' · ' + Math.round(performance.now() - t0) + ' ms. Annulez avec Ctrl+Z si le résultat ne convient pas.';
   commit(); renderSel(); draw(); toast(msg + '.');
 }
@@ -2086,6 +2092,7 @@ ACTS["tlAuto"] = function (a, btn, ss, ne, nes) {
   { const a = tlAutoLen(tlGet().mode); if (!a) return toast(tr('Course de la machine inconnue : indiquez-la dans Projet › Machine.')); tlSet(a.len2 ? { len: a.len, len2: a.len2 } : { len: a.len }); return; }
 };
 ACTS["gcSave"] = function (a, btn, ss, ne, nes) {
+  if (sheetCount() > 1) { toast(trf('Le projet a {n} plaques : un fichier par plaque, chacun ramené sur le brut.', { n: sheetCount() })); gcSplitOpen(); return; } /* 1.806 */
   { renderGcode(); saveFile(gcName(), $('#gcOut').value, 'G-code'); return; }
 };
 ACTS["gcCopy"] = function (a, btn, ss, ne, nes) {
