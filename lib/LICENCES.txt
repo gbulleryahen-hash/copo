@@ -41,3 +41,6 @@ occt/occt-import-js.js, occt/occt-import-js.wasm — occt-import-js 0.0.23 — V
 Solveur d'esquisse de SolidCraft (crates/sketch), lib/esquisse/ — compilé en WebAssembly par tools/esquisse-wasm
 https://github.com/tangency-labs/solidcraft — Copyright (c) 2026 SolidCraft contributors
 MIT License ou Apache License 2.0, au choix : voir lib/esquisse/LICENSE-MIT et lib/esquisse/LICENSE-APACHE.
+
+harfbuzz.js — HarfBuzz (harfbuzzjs 1.6.4), mise en forme du texte / text shaping
+    licence MIT « Old MIT » — lib/LICENSE-harfbuzz.txt — https://github.com/harfbuzz/harfbuzzjs

@@ -1,0 +1,7 @@
+Polices pour les écritures indiennes fournies avec COPO / Indic script fonts bundled with COPO
+===========================================================================================
+
+Noto Sans Devanagari (The Noto Project Authors) ........ SIL Open Font License 1.1 (OFL-NotoSans.txt)
+Noto Sans Gujarati (The Noto Project Authors) .......... SIL Open Font License 1.1 (OFL-NotoSans.txt)
+
+Instances Regular (wght 400, wdth 100) des polices variables de https://github.com/google/fonts (ofl/notosansdevanagari, ofl/notosansgujarati).

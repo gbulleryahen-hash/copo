@@ -341,7 +341,7 @@ function svgFontFrom(data) {
   const f = {
     svg: true, singleLine: data.single !== false, unitsPerEm: upm, tables: { os2: { sCapHeight: cap } }, family: data.family,
     stringToGlyphs: str => [...str].map(gOf),
-    getKerningValue: (a, b) => K.get(a.u + '\u0000' + b.u) || 0,
+    getKerningValue: (a, b) => K.get(a.u + '\u0000' + b.u) || 0, hasChar: ch => G.has(ch) || G.has(ch.normalize('NFD')[0]),
     getPath(str, x, y, size) { const sc = size / upm, out = [], gl = f.stringToGlyphs(str); let cx = x; gl.forEach((g, i) => { cmdsOf(g, cx, y, sc, out); cx += (g.advanceWidth + (i < gl.length - 1 ? f.getKerningValue(g, gl[i + 1]) : 0)) * sc; }); return { commands: out }; }
   };
   for (const g of [...G.values(), space]) g.getPath = (x, y, size) => ({ commands: cmdsOf(g, x, y, size / upm, []) });
@@ -378,17 +378,50 @@ const FONT_RE = /\.(ttf|otf|woff|ttc|svg)$/i;
 let UF = [], ufSeq = 0, LF = null, lfFail = null, famU = new Map(), famS = new Map(), famV = new Map(), fpCur = null, ufArm = 0;
 function parseFontBuf(buf, ps) {
   const dv = new DataView(buf);
-  if (dv.getUint32(0) !== 0x74746366) return opentype.parse(buf);
+  if (dv.getUint32(0) !== 0x74746366) { const f = opentype.parse(buf); f.copoBuf = buf; return f; }
   const n = dv.getUint32(8); let first = null;
   for (let k = 0; k < n; k++) {
     const off = dv.getUint32(12 + 4 * k), nt = dv.getUint16(off + 4), len = 12 + 16 * nt; let minOff = Infinity;
     for (let i = 0; i < nt; i++) minOff = Math.min(minOff, dv.getUint32(off + 12 + 16 * i + 8));
     if (minOff < len) continue;
     const copy = buf.slice(0); new Uint8Array(copy).set(new Uint8Array(buf, off, len), 0);
-    try { const f = opentype.parse(copy); if (!first) first = f; const nm = f.names && f.names.postScriptName; if (!ps || (nm && Object.values(nm).includes(ps))) return f; } catch (e) { }
+    try { const f = opentype.parse(copy); f.copoBuf = copy; if (!first) first = f; const nm = f.names && f.names.postScriptName; if (!ps || (nm && Object.values(nm).includes(ps))) return f; } catch (e) { }
   }
   if (first) return first; throw new Error('collection');
 }
+/* 1.798 (issue 138) : mise en forme du texte par HarfBuzz pour les écritures qui en ont besoin (hindi, gujarati, arabe, hébreu, thaï…) : ligatures (श्री), voyelles placées avant ou au-dessus, signes combinés.
+   Le latin garde le chemin d'avant (opentype.js lettre par lettre). HarfBuzz (lib/harfbuzz.js) n'est chargé qu'au premier texte qui en a besoin ; en attendant, le tracé est fait lettre par lettre puis refait.
+   Les glyphes d'une même grappe (cluster) forment une seule « lettre » pour l'espacement et le texte sur courbe. */
+const TX_COMPLEX = /[\u0590-\u08FF\u0900-\u0DFF\u0E00-\u0FFF\u1000-\u109F\u1780-\u18AF\u1A00-\u1AAF\u1B00-\u1C4F\uA800-\uA8FF\uA980-\uAAFF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+let HBX = null, hbP = null;
+function hbLoad() {
+  if (hbP) return hbP;
+  return hbP = new Promise((res, rej) => { if (window.HBJS) return res(); const sc = document.createElement('script'); sc.src = 'lib/harfbuzz.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); })
+    .then(() => { const bin = atob(window.HB_WASM_B64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return window.HBJS.load(u8); })
+    .then(h => { HBX = h; try { if (S.ui.liveTxt) txRegen(); txLive(); } catch (e) { } return h; })
+    .catch(e => { console.warn('HarfBuzz', e); hbP = null; throw e; });
+}
+function txShaped(f, str) {
+  if (!f || f.svg || !f.copoBuf || !TX_COMPLEX.test(str)) return null;
+  if (!HBX) { hbLoad().catch(() => { }); return null; }
+  if (!f.copoHb) { const blob = new HBX.Blob(new Uint8Array(f.copoBuf)), face = new HBX.Face(blob, 0); f.copoHb = new HBX.Font(face); }
+  const b = new HBX.Buffer(); b.addText(str); b.guessSegmentProperties(); HBX.shape(f.copoHb, b);
+  const G = b.getGlyphInfos(), P = b.getGlyphPositions(), units = [];
+  for (let i = 0; i < G.length; i++) {
+    let u = units[units.length - 1]; if (!u || u.cl !== G[i].cluster) { u = { cl: G[i].cluster, parts: [], advanceWidth: 0, index: 1 }; units.push(u); }
+    u.parts.push({ gid: G[i].codepoint, dx: u.advanceWidth + (P[i].xOffset || 0), dy: P[i].yOffset || 0 }); u.advanceWidth += P[i].xAdvance || 0;
+  }
+  const upm = f.unitsPerEm || 1000;
+  for (const u of units) u.getPath = (x, y, size) => { const sc = size / upm, cm = []; for (const q of u.parts) { if (!q.gid) continue; const g = f.glyphs.get(q.gid); if (g) cm.push(...g.getPath(x + q.dx * sc, y - q.dy * sc, size).commands); } return { commands: cm }; };
+  return units;
+}
+/* caractères absents de la police (au lieu de dessiner des carrés) */
+function txMissing(f, str) {
+  if (!f) return []; const out = [];
+  for (const ch of new Set([...str])) { if (/[\s\u200b-\u200f\u2060\ufeff]/.test(ch) || /\p{M}/u.test(ch)) continue; const ok = f.svg ? (!f.hasChar || f.hasChar(ch)) : (typeof f.charToGlyphIndex === 'function' ? f.charToGlyphIndex(ch) > 0 : true); if (!ok) out.push(ch); }
+  return out;
+}
+function txFontHint(chs) { const s = chs.join(''); return /[\u0900-\u097F]/.test(s) ? 'Noto Sans Devanagari' : /[\u0A80-\u0AFF]/.test(s) ? 'Noto Sans Gujarati' : ''; }
 function idb() { return new Promise((res, rej) => { try { const r = indexedDB.open('copo', 3); r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('recent')) db.createObjectStore('recent', { keyPath: 'key' }); if (!db.objectStoreNames.contains('fonts')) db.createObjectStore('fonts', { keyPath: 'name' }); if (!db.objectStoreNames.contains('images')) db.createObjectStore('images', { keyPath: 'id' }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
 async function idbAll() { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('fonts').objectStore('fonts').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
 async function idbPut(items) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('fonts', 'readwrite'), st = tx.objectStore('fonts'); items.forEach(it => st.put(it)); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
@@ -501,6 +534,9 @@ function copoFonts() {
     if (!window.COPO_DECO_FONTS) await js('fonts/polices-decoratives.js');
     if (Array.isArray(window.COPO_DECO_FONTS)) for (const d of window.COPO_DECO_FONTS) { try { const bin = atob(d.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); const u = registerUF(d.name, u8.buffer, 'copo'); if (u && d.family) { u.family = d.family; u.full = d.family + ' ' + u.style; } } catch (e) { } }
     updateUFCount();
+    if (!window.COPO_SCRIPT_FONTS) await js('fonts/polices-ecritures.js'); /* 1.798 : Noto Sans Devanagari et Gujarati */
+    if (Array.isArray(window.COPO_SCRIPT_FONTS)) for (const d of window.COPO_SCRIPT_FONTS) { try { const bin = atob(d.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); const u = registerUF(d.name, u8.buffer, 'copo'); if (u && d.family) { u.family = d.family; u.full = d.family + ' ' + u.style; } } catch (e) { } }
+    updateUFCount();
     if (!window.COPO_SVG_FONTS) await js('fonts/polices-trait-unique.js');
     registerVF(); if (!$('#fpPop').hidden) fpOpen(true);
   })();
@@ -571,9 +607,9 @@ function textBetween(str, A, B, quiet) {
 // placement du texte : 'line' (droit), 'above' / 'on' / 'below' (au-dessus, sur, sous la courbe), 'between' (entre deux courbes)
 function txMode() { let m = S.ui.textMode || 'line'; if (m === 'curve') m = S.ui.textSide === 'down' ? 'below' : 'above'; return ['line', 'above', 'on', 'below', 'between'].includes(m) ? m : 'line'; }
 const TX_KEYS = ['text', 'textH', 'textSpace', 'textOff', 'textMode', 'textAlign', 'textOrient', 'textFlip'];
-function txGlyphs(str, h) { const f = S.font, upm = f.unitsPerEm || 1000, cap = (f.tables.os2 && f.tables.os2.sCapHeight) || upm * 0.7, size = h * upm / cap, k = h / cap, sp = +S.ui.textSpace || 0, gl = f.stringToGlyphs(str), adv = gl.map((g, i) => (g.advanceWidth || 0) * k + (i < gl.length - 1 && f.getKerningValue ? f.getKerningValue(g, gl[i + 1]) * k : 0)), total = adv.reduce((a, b) => a + b, 0) + sp * Math.max(0, gl.length - 1); return { gl, adv, total, size, sp }; }
+function txGlyphs(str, h) { const f = S.font, upm = f.unitsPerEm || 1000, cap = (f.tables.os2 && f.tables.os2.sCapHeight) || upm * 0.7, size = h * upm / cap, k = h / cap, sp = +S.ui.textSpace || 0, hu = txShaped(f, str), gl = hu || f.stringToGlyphs(str), adv = gl.map((g, i) => (g.advanceWidth || 0) * k + (!hu && i < gl.length - 1 && f.getKerningValue ? f.getKerningValue(g, gl[i + 1]) * k : 0)), total = adv.reduce((a, b) => a + b, 0) + sp * Math.max(0, gl.length - 1); return { gl, adv, total, size, sp }; }
 function textLine(str, h, at) { const G = txGlyphs(str, h), al = S.ui.textAlign || 'left', x0 = al === 'mid' ? -G.total / 2 : al === 'right' ? -G.total : 0, out = []; let x = x0;
-  G.gl.forEach((g, i) => { for (const l of textNodes('', h, [at[0] + x, at[1]], g.getPath(0, 0, G.size).commands)) out.push({ nodes: l, closed: !l.open }); x += G.adv[i] + G.sp; }); return out; }
+  G.gl.forEach((g, i) => { if (g.index !== 0 || S.font.svg) for (const l of textNodes('', h, [at[0] + x, at[1]], g.getPath(0, 0, G.size).commands)) out.push({ nodes: l, closed: !l.open }); x += G.adv[i] + G.sp; }); return out; }
 function txGen(A) { const str = String(S.ui.text || ''), h = +S.ui.textH || 20, m = txMode(); if (!S.font || !str.trim()) return null;
   if (m === 'line') return A.at ? textLine(str, h, A.at) : null;
   if (m === 'between') { const a = shapeById(A.a), b = shapeById(A.b); return a && b && a !== b ? textBetween(str, a, b, true) : null; }
@@ -605,10 +641,13 @@ function txUi() { const m = txMode(), cur = m !== 'line' && m !== 'between';
   $$('input[name="txMode"]').forEach(r => r.checked = r.value === m); $$('input[name="txAlign"]').forEach(r => r.checked = r.value === (S.ui.textAlign || (m === 'line' ? 'left' : 'mid'))); $$('input[name="txOrient"]').forEach(r => r.checked = r.value === (S.ui.textOrient || 'curve'));
   const sh = (id, on) => { const e = $(id); if (e) e.hidden = !on; }; sh('#txOffRow', m !== 'line'); sh('#txAlignRow', m !== 'between'); sh('#txOrientRow', cur); sh('#txFlipRow', cur);
   const w = $('#txWhat'); if (w) w.textContent = !S.font ? tr('Choisissez d’abord une police.') : m === 'line' ? tr('Cliquez dans la vue 2D au point de départ du texte (alignement : gauche = le texte commence au clic).') : m === 'between' ? tr(textPick ? 'Cliquez maintenant la courbe du haut.' : 'Cliquez la courbe du bas (ligne de base), puis la courbe du haut.') : tr('Cliquez sur une courbe ou un vecteur : ligne, arc, cercle, rectangle…');
-  const lv = $('#txLive'); if (lv) lv.hidden = !(S.ui.liveTxt && S.ui.tool === 'text' && txShapes(S.ui.liveTxt).length); }
+  const lv = $('#txLive'); if (lv) lv.hidden = !(S.ui.liveTxt && S.ui.tool === 'text' && txShapes(S.ui.liveTxt).length);
+  if (w) { let ms = $('#txMiss'); if (!ms) { ms = document.createElement('div'); ms.id = 'txMiss'; ms.className = 'hint warn'; ms.setAttribute('data-notr', ''); w.after(ms); } const miss = S.font ? txMissing(S.font, String(S.ui.text || '')) : [], fh = txFontHint(miss);
+    ms.hidden = !miss.length; ms.textContent = miss.length ? trf('Cette police n’a pas ces caractères, ils ne seront pas tracés : {c}.', { c: miss.slice(0, 12).join(' ') + (miss.length > 12 ? ' …' : '') }) + ' ' + (fh ? trf('Choisissez par exemple « {f} » (fournie avec COPO, dans la liste des polices).', { f: fh }) : tr('Choisissez une police qui les contient.')) : '';
+    if (TX_COMPLEX.test(String(S.ui.text || '')) && !HBX) hbLoad().catch(() => { }); } }
 function textOnCurve(str, h, s, click) {
   const f = S.font, upm = f.unitsPerEm || 1000, cap = (f.tables.os2 && f.tables.os2.sCapHeight) || upm * 0.7, size = h * upm / cap, k = h / cap, sp = +S.ui.textSpace || 0;
-  const gl = f.stringToGlyphs(str), adv = gl.map((g, i) => (g.advanceWidth || 0) * k + (i < gl.length - 1 && f.getKerningValue ? f.getKerningValue(g, gl[i + 1]) * k : 0));
+  const hu = txShaped(f, str), gl = hu || f.stringToGlyphs(str), adv = gl.map((g, i) => (g.advanceWidth || 0) * k + (!hu && i < gl.length - 1 && f.getKerningValue ? f.getKerningValue(g, gl[i + 1]) * k : 0));
   const total = adv.reduce((a, b) => a + b, 0) + sp * Math.max(0, gl.length - 1);
   let P = s.pts.slice(); if (s.closed) P.push(P[0]);
   let c = cumLen(P), per = c[c.length - 1];
@@ -621,7 +660,7 @@ function textOnCurve(str, h, s, click) {
   const out = []; let acc = 0;
   gl.forEach((g, i) => {
     const mid = start + acc + adv[i] / 2; acc += adv[i] + sp;
-    if (!s.closed && (mid < 0 || mid > per)) return;
+    if (!s.closed && (mid < 0 || mid > per)) return; if (g.index === 0 && !f.svg) return; /* glyphe absent de la police : rien plutôt qu'un carré */
     const Pt = at(mid), A = at(mid - 0.6), B = at(mid + 0.6), an = Math.atan2(B[1] - A[1], B[0] - A[0]), co = Math.cos(an), si = Math.sin(an), dOff = +S.ui.textOff || 0, md = txMode(), off = md === 'below' ? -h - dOff : md === 'on' ? -h / 2 + dOff : dOff, up = S.ui.textOrient === 'vertical';
     const loops = textNodes('', h, [0, 0], g.getPath(0, 0, size).commands), cx = Pt[0] - (off + h / 2) * si, cy = Pt[1] + (off + h / 2) * co;
     for (const l of loops) { const sh = { nodes: l, closed: !l.open }; transformShape(sh, q => { const lx = q[0] - adv[i] / 2; if (up) return [cx + lx, cy + q[1] - h / 2]; const ly = q[1] + off; return [Pt[0] + lx * co - ly * si, Pt[1] + lx * si + ly * co]; }); out.push(sh.nodes); }

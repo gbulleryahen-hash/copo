@@ -90,7 +90,7 @@ function setTool(t) {
 $$('.palette button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 function bindK(root = document) { root.querySelectorAll('[data-k]').forEach(el => { if (el.type === 'checkbox') el.checked = !!S.ui[el.dataset.k]; else el.value = S.ui[el.dataset.k]; }); arrVis(); }
 function readK(el) { return el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; }
-document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.k; if (!k) return; S.ui[k] = readK(e.target); if (TX_KEYS.includes(k)) { txLive(); txGhost = null; if (txGhP) txGhostReq(txGhP); } $$('[data-k="' + k + '"]').forEach(o => { if (o !== e.target) { if (o.type === 'checkbox') o.checked = e.target.checked; else o.value = e.target.value; } }); if (k === 'arrMode') arrVis(); });
+document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.k; if (!k) return; S.ui[k] = readK(e.target); if (TX_KEYS.includes(k)) { txLive(); txGhost = null; if (txGhP) txGhostReq(txGhP); if (k === 'text') txUi(); } $$('[data-k="' + k + '"]').forEach(o => { if (o !== e.target) { if (o.type === 'checkbox') o.checked = e.target.checked; else o.value = e.target.value; } }); if (k === 'arrMode') arrVis(); });
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.k; if (k) { S.ui[k] = readK(e.target); if (typeof illRefresh === 'function') illRefresh(); if (TX_KEYS.includes(k)) { txLive(); txUi(); } if (k === 'arrMode') arrVis(); if (/^arr(Mode|Cx|Cy)$/.test(k)) draw(); } });
 function arrVis() { $$('[data-arr]').forEach(el => el.hidden = el.dataset.arr !== S.ui.arrMode); $$('[data-arrfit]').forEach(el => el.hidden = !!S.ui.arrPFit); const pt = S.ui.arrSp === 'pitch', a = $('#arrGxL'), b = $('#arrGyL'); if (a) a.textContent = tr(pt ? 'Pas X (mm)' : 'Écart X (mm)'); if (b) b.textContent = tr(pt ? 'Pas Y (mm)' : 'Écart Y (mm)'); }
 
@@ -310,7 +310,11 @@ function edgePortion(s, p) { // portion qui serait supprimée par Ajuster (pour 
 // ---------- texte ----------
 function textNodes(str, h, at, cmdsOver) {
   const f = S.font, upm = f.unitsPerEm || 1000, cap = (f.tables.os2 && f.tables.os2.sCapHeight) || upm * 0.7, size = h * upm / cap;
-  const cmds = cmdsOver || f.getPath(str, 0, 0, size).commands, out = []; let cur = null;
+  let cmds = cmdsOver; /* 1.798 : écritures mises en forme par HarfBuzz, glyphes absents sautés (voir txShaped / txMissing dans ui.js) */
+  if (!cmds && str) { const hu = typeof txShaped === 'function' ? txShaped(f, str) : null, miss = !hu && !f.svg && typeof txMissing === 'function' && txMissing(f, str).length;
+    if (hu || miss) { const gl = hu || f.stringToGlyphs(str), sc = size / upm; cmds = []; let x = 0; gl.forEach((g, i) => { if (g.index !== 0) cmds.push(...g.getPath(x, 0, size).commands); x += ((g.advanceWidth || 0) + (!hu && i < gl.length - 1 && f.getKerningValue ? f.getKerningValue(g, gl[i + 1]) : 0)) * sc; }); } }
+  if (!cmds) cmds = f.getPath(str, 0, 0, size).commands;
+  const out = []; let cur = null;
   const P = (x, y) => [at[0] + x, at[1] - y];
   const flush = z => { if (cur) { if (z || !f.singleLine) { if (cur.length > 2) { const a = cur[0], b = cur[cur.length - 1]; if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-6) { a.i = b.i; cur.pop(); } out.push(cur); } } else if (cur.length >= 2) { cur.open = true; out.push(cur); } } cur = null; };
   for (const c of cmds) {
