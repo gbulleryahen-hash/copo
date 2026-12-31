@@ -41,17 +41,18 @@ function scDab(it, p) { const v = scSet(), g = SCULPT.g, { nx, ny } = g, d = g.d
   const kr = Math.max(1, Math.round(Math.min(rx, ry) * 0.35)), pad = b === 'smooth' ? kr + 1 : b === 'smudge' ? Math.ceil(Math.max(rx, ry)) + 2 : 0;
   const a0 = Math.max(0, i0 - pad), a1 = Math.min(nx - 1, i1 + pad), b0 = Math.max(0, j0 - pad), b1 = Math.min(ny - 1, j1 + pad), w = a1 - a0 + 1, h = b1 - b0 + 1;
   let src = null, SA = null, SN = null; if (b === 'smooth' || b === 'smudge') { src = new Float32Array(w * h); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) src[(j - b0) * w + (i - a0)] = d[j * nx + i]; }
-  if (b === 'smooth') { SA = new Float64Array((w + 1) * (h + 1)); SN = new Float64Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) { let rs = 0, rn = 0; for (let x = 0; x < w; x++) { const z = src[y * w + x]; if (z) { rs += z; rn++; } const o = (y + 1) * (w + 1) + x + 1; SA[o] = SA[o - w - 1] + rs; SN[o] = SN[o - w - 1] + rn; } } }
+  if (b === 'smooth') { SA = new Float64Array((w + 1) * (h + 1)); SN = new Float64Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) { let rs = 0, rn = 0; for (let x = 0; x < w; x++) { const z = src[y * w + x]; rs += z; rn++; /* 1.802 : le fond (0, bas du relief) compte dans la moyenne : au bord, le relief descend en pente douce au lieu de monter en paroi dentelée */ const o = (y + 1) * (w + 1) + x + 1; SA[o] = SA[o - w - 1] + rs; SN[o] = SN[o - w - 1] + rn; } } }
   const sat = (T, xa, ya, xb, yb) => T[(yb + 1) * (w + 1) + xb + 1] - T[ya * (w + 1) + xb + 1] - T[(yb + 1) * (w + 1) + xa] + T[ya * (w + 1) + xa];
   const O = SC_ORIG.get(it.id) || SCULPT.old, oOK = O && O.nx === nx && O.ny === ny, pc = SCULPT.prevC, ddi = pc ? ci - pc[0] : 0, ddj = pc ? cj - pc[1] : 0;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const t = Math.hypot((i - ci) / Math.max(1e-9, rx), (j - cj) / Math.max(1e-9, ry)), f = fall(t); if (f <= 0) continue; const q = j * nx + i, cur = d[q]; let nv = cur;
     if (b === 'add') nv = (cur || 1) + amt * f;
     else if (b === 'sub') { if (!cur) continue; nv = cur - amt * f; }
     else if (b === 'smooth') { if (!cur) continue; const xa = Math.max(0, i - kr - a0), xb = Math.min(w - 1, i + kr - a0), ya = Math.max(0, j - kr - b0), yb = Math.min(h - 1, j + kr - b0), n = sat(SN, xa, ya, xb, yb); if (n) nv = cur + (sat(SA, xa, ya, xb, yb) / n - cur) * Math.min(1, f * v.k * 2); }
-    else if (b === 'smudge') { if (!pc) continue; const x = i - ddi - a0, y = j - ddj - b0; if (x < 0 || y < 0 || x > w - 1 || y > h - 1) continue; const z = scBil(src, w, h, x, y); if (!z && !cur) continue; nv = (cur || z) + ((z || cur) - (cur || z)) * Math.min(1, f * v.k * 2); }
+    else if (b === 'smudge') { if (!pc || !cur) continue; const x = i - ddi - a0, y = j - ddj - b0; if (x < 0 || y < 0 || x > w - 1 || y > h - 1) continue; const z = scBil(src, w, h, x, y); nv = cur + (z - cur) * Math.min(1, f * v.k * 2); } /* 1.802 : la matière est entraînée dans le relief sans en sortir (comme « Préserver la transparence » d'Aspire) : plus de pointes hors du bord */
     else if (b === 'flat') { if (!cur || !SCULPT.flatV) continue; nv = cur + (SCULPT.flatV - cur) * f * v.k; }
     else if (b === 'erase') { if (!oOK) continue; const o = O.d[q]; if (!o) { if (f * v.k >= 0.5) d[q] = 0; continue; } nv = (cur || o) + (o - (cur || o)) * f * v.k; }
     if (S.ui.scUpOnly && cur && nv < cur) continue; /* 1.801 : monter seulement (comme « Raise only » d'ArtCAM) */
+    if ((b === 'smooth' || b === 'smudge' || b === 'flat') && nv < 1) nv = 1; /* reste dans le relief */
     d[q] = nv <= 0 ? (b === 'sub' ? 1 : 0) : Math.max(1, Math.min(65535, Math.round(nv))); }
   SCULPT.prevC = [ci, cj]; }
 /* au début du coup : copies des hauteurs affichées (2D et 3D), pour n'y reporter que la différence due au pinceau */
