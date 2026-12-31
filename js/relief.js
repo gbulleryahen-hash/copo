@@ -357,6 +357,15 @@ function relShade(R, cv, min, max) {
     im.data[o] = c; im.data[o + 1] = Math.round(c * 0.96); im.data[o + 2] = Math.round(c * 0.9); im.data[o + 3] = R.M[q] ? 235 : 0; }
   g.putImageData(im, 0, 0); return cv;
 }
+/* 1.800 : ombrage d'une seule zone (sculpture au pinceau), même calcul que relShade */
+function relShadeRect(R, cv, min, max, i0, i1, j0, j1) {
+  const { nx, ny, cx, cy, H } = R; i0 = Math.max(0, i0 - 1); i1 = Math.min(nx - 1, i1 + 1); j0 = Math.max(0, j0 - 1); j1 = Math.min(ny - 1, j1 + 1); const w = i1 - i0 + 1, h = j1 - j0 + 1; if (w <= 0 || h <= 0) return cv;
+  const g = cv.getContext('2d'), im = g.createImageData(w, h), span = Math.max(1e-6, max - min), L = v3n([-0.5, 0.6, 0.62]);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i, hx = (H[j * nx + Math.min(nx - 1, i + 1)] - H[j * nx + Math.max(0, i - 1)]) / (2 * cx), hy = (H[Math.min(ny - 1, j + 1) * nx + i] - H[Math.max(0, j - 1) * nx + i]) / (2 * cy), n = v3n([-hx, -hy, 1]);
+    const sh = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]), lv = 0.35 + 0.65 * (H[q] - min) / span, c = Math.round(255 * Math.min(1, 0.25 + 0.75 * sh) * (0.55 + 0.45 * lv)), o = ((j1 - j) * w + (i - i0)) * 4;
+    im.data[o] = c; im.data[o + 1] = Math.round(c * 0.96); im.data[o + 2] = Math.round(c * 0.9); im.data[o + 3] = R.M[q] ? 235 : 0; }
+  g.putImageData(im, i0, ny - 1 - j1); return cv;
+}
 function relDrag2D(ids) {
   const d = RELDRAG, it = S.relief.items.find(i => i.id === d.id); if (!it) { RELDRAG = null; return null; }
   if (!d.l2) { const b = d.q ? [250000, 400000, 600000][relLevel()] : 90000, cf = (w, h) => Math.max(0.015, Math.sqrt(w * h / b)), oth = ids.filter(i => i !== d.id), mk = (pred, mids) => mids.length ? relOnly(pred, () => reliefCompose(cf, true, mids, true, true)) : null;
@@ -1476,7 +1485,7 @@ function rvFit(all) {
 }
 function rvBuf(attrs, data, idx) { const gl = RV.gl, vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   const stride = attrs.reduce((a, x) => a + x[1], 0) * 4; let off = 0; for (const [prog, n, name] of attrs) { const l = gl.getAttribLocation(prog, name); if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, stride, off); } off += n * 4; }
-  if (idx) { const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); } gl.bindVertexArray(null); return vao; }
+  if (idx) { const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); } gl.bindVertexArray(null); vao.vb = b; return vao; }
 // reconstruit le maillage quand le relief ou le brut change, et les traits quand le dessin change
 function rvSync() {
   if (!VIEWS.d3 || !RV.gl) return; const st = S.stock; relSyncLinks();
@@ -1526,7 +1535,8 @@ function rvMakeMesh(budget) { // reliefs des deux faces : ceux de la face 2 sont
   if (!parts.length) return null;
   let all = parts[0].all, idx = parts[0].idx;
   if (parts.length > 1) { const [A, B] = parts, nA = A.all.length / 6; all = new Float32Array(A.all.length + B.all.length); all.set(A.all, 0); all.set(B.all, A.all.length); idx = new Uint32Array(A.idx.length + B.idx.length); idx.set(A.idx, 0); for (let k = 0; k < B.idx.length; k++) idx[A.idx.length + k] = B.idx[k] + nA; }
-  return { vao: rvBuf([[RV.prog, 3, 'aP'], [RV.prog, 3, 'aN']], all, idx), n: idx.length, depth: Math.max(...parts.map(d => d.depth)), R: parts[0].R };
+  const vao = rvBuf([[RV.prog, 3, 'aP'], [RV.prog, 3, 'aN']], all, idx); /* 1.800 : en sculpture, la copie des sommets reste en mémoire pour la mise à jour par zone (sculpt.js) */
+  return { vao, n: idx.length, depth: Math.max(...parts.map(d => d.depth)), R: parts[0].R, parts: parts.length, ...(typeof SCULPT !== 'undefined' && SCULPT ? { all, vb: vao.vb } : {}) };
 }
 function rvMeshOne(budget, under, keep) { // keep(x, y) : seulement ces endroits (face 2 hors de la face 1) // under(x, y) : dessous de la matière laissé par la face 2 (coque), sinon la base du relief
   const gl = RV.gl; if (!S.relief.items.some(i => i.visible && relGrid[i.id])) return null;

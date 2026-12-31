@@ -4,12 +4,13 @@
 var SCULPT = null; // { id, brush, hov, g (grille de travail), old, last, flatV, inv }
 const SC_ORIG = new Map(); // grille d'avant la sculpture, par identifiant du relief (pinceau Effacer)
 const SC_BR = [['add', 'Ajouter'], ['sub', 'Creuser'], ['smooth', 'Lisser'], ['smudge', 'Étaler'], ['flat', 'Aplanir'], ['erase', 'Effacer']];
-const scItem = () => SCULPT && S.relief.items.find(i => i.id === SCULPT.id);
+/* 1.800 (issue 129) : après Ctrl+Z, le relief reprend un identifiant d'avant : le pinceau le retrouve (avant : il se coupait sans rien dire) */
+const scItem = () => { if (!SCULPT) return null; let it = S.relief.items.find(i => i.id === SCULPT.id); if (!it && SCULPT.ids) { it = S.relief.items.find(i => SCULPT.ids.has(i.id)); if (it) { SCULPT.id = it.id; if (!SC_ORIG.has(it.id)) for (const k of SCULPT.ids) if (SC_ORIG.has(k)) { SC_ORIG.set(it.id, SC_ORIG.get(k)); break; } } } return it || null; };
 const scSet = () => ({ r: Math.max(0.2, +S.ui.scR || 6), k: Math.max(0.01, Math.min(1, S.ui.scK == null ? 0.5 : +S.ui.scK)), h: Math.max(0, Math.min(0.95, S.ui.scH == null ? 0.4 : +S.ui.scH)), b: S.ui.scBr || 'add' });
 function scOpen() { const it = relCur(); if (!it) return toast(tr('Sélectionnez d’abord un relief.')); if (relTwo(it) || it.twin) return toast(tr('La sculpture n’est pas possible sur un modèle double face.')); if (!relGrid[it.id]) return toast(tr('Relief encore en chargement.'));
   let t = it; if (!(it.kind === 'fused' && it.scl)) { if (!confirm(tr('Pour être sculpté, ce relief devient une image de relief : ses réglages d’origine (forme, texture, modèle 3D…) ne seront plus modifiables. Ctrl+Z annule. Continuer ?'))) return;
     t = relFuse([it], it.name); if (!t) return toast(tr('Ce relief n’a pas d’emprise sur le brut.')); t.scl = 1; relDone(''); }
-  if (!SC_ORIG.has(t.id)) SC_ORIG.set(t.id, relGrid[t.id]); SCULPT = { id: t.id, hov: null }; bindSc(); fwOpen('scWin'); { const W = $('#scWin'), cw = $('#cw').getBoundingClientRect(); W.style.left = Math.max(8, Math.round(cw.left) + 12) + 'px'; W.style.top = Math.round(cw.top + 40) + 'px'; } /* 1.768 : en haut à gauche de la vue 2D — la vue 3D reste libre pour peindre sur la surface */ scUi(); if (S.ui.tool !== 'select') setTool('select'); draw(); }
+  if (!SC_ORIG.has(t.id)) SC_ORIG.set(t.id, relGrid[t.id]); SCULPT = { id: t.id, hov: null, ids: new Set([t.id]) }; if (typeof RV !== 'undefined') RV.sig = null; /* maillage 3D refait en gardant sa copie (mise à jour par zone pendant les coups de pinceau) */ bindSc(); fwOpen('scWin'); { const W = $('#scWin'), cw = $('#cw').getBoundingClientRect(); W.style.left = Math.max(8, Math.round(cw.left) + 12) + 'px'; W.style.top = Math.round(cw.top + 40) + 'px'; } /* 1.768 : en haut à gauche de la vue 2D — la vue 3D reste libre pour peindre sur la surface */ scUi(); if (S.ui.tool !== 'select') setTool('select'); draw(); }
 function scClose() { if (SCULPT && SCULPT.g) scUp(); SCULPT = null; fwClose('scWin'); draw(); }
 function scUi() { const v = scSet(); $$('#scBr button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === v.b)); for (const [k, x] of [['scR', v.r], ['scK', v.k], ['scH', v.h]]) $$('#scWin [data-k="' + k + '"]').forEach(e => { e.value = x; }); }
 function bindSc() { const W = $('#scWin'); if (W._b) return; W._b = 1;
@@ -19,32 +20,59 @@ function bindSc() { const W = $('#scWin'); if (W._b) return; W._b = 1;
   $('#scX').onclick = scClose; $('#scDone').onclick = scClose; }
 // monde → grille du relief (ligne 0 en haut), comme relAtLocal
 function scToGrid(it, g, p) { const r = (it.rot || 0) * Math.PI / 180, co = Math.cos(r), si = Math.sin(r), dx = p[0] - it.x, dy = p[1] - it.y, lu = dx * co + dy * si, lv = -dx * si + dy * co, su = it.fx ? 0.5 - lu / it.w : lu / it.w + 0.5, sv = it.fy ? 0.5 + lv / it.h : 0.5 - lv / it.h; return [su * (g.nx - 1), sv * (g.ny - 1)]; }
+/* 1.800 (issue 129) : pendant un coup de pinceau, la grille est modifiée sur place et seule la zone touchée est remise à jour dans la vue 2D et la vue 3D
+   (avant : tout le relief était recomposé et le maillage 3D refait à chaque touche du pinceau : très lent). Tout est recalculé au lâcher. */
 function scDown(p, inv) { const it = scItem(); if (!it || !relGrid[it.id]) { SCULPT = null; return false; } const g0 = relGrid[it.id];
-  SCULPT.old = g0; SCULPT.g = { nx: g0.nx, ny: g0.ny, d: g0.d.slice() }; relGrid[it.id] = SCULPT.g; SCULPT.inv = !!inv; SCULPT.last = p; SCULPT.prevC = null;
-  { const [ci, cj] = scToGrid(it, SCULPT.g, p), i = Math.round(ci), j = Math.round(cj); SCULPT.flatV = i >= 0 && j >= 0 && i < g0.nx && j < g0.ny ? g0.d[j * g0.nx + i] : 0; }
+  SCULPT.old = { nx: g0.nx, ny: g0.ny, d: g0.d.slice() }; SCULPT.g = g0; SCULPT.inv = !!inv; SCULPT.last = p; SCULPT.prevC = null; SCULPT.box = null; SCULPT.b2 = SCULPT.b3 = null; scBase();
+  { const [ci, cj] = scToGrid(it, g0, p), i = Math.round(ci), j = Math.round(cj); SCULPT.flatV = i >= 0 && j >= 0 && i < g0.nx && j < g0.ny ? g0.d[j * g0.nx + i] : 0; }
   scDab(it, p); scShow(); return true; }
 function scMove(p) { const it = scItem(); if (!it || !SCULPT.g) return; const v = scSet(), L = SCULPT.last, d = Math.hypot(p[0] - L[0], p[1] - L[1]), st = Math.max(0.05, v.r * 0.2); if (d < st) return;
   const n = Math.floor(d / st); for (let k = 1; k <= n; k++) scDab(it, [L[0] + (p[0] - L[0]) * k * st / d, L[1] + (p[1] - L[1]) * k * st / d]); SCULPT.last = [L[0] + (p[0] - L[0]) * n * st / d, L[1] + (p[1] - L[1]) * n * st / d]; scShow(); }
+// lecture bilinéaire d'une grille Uint16 (0 = hors du relief)
+function scBil(a, nx, ny, x, y) { if (x < 0 || y < 0 || x > nx - 1 || y > ny - 1) return 0; const i = Math.min(nx - 2, Math.floor(x)), j = Math.min(ny - 2, Math.floor(y)), u = x - i, v = y - j, q = j * nx + i, A = a[q], B = a[q + 1], C = a[q + nx], D = a[q + nx + 1];
+  if (!A || !B || !C || !D) { const r = a[Math.round(y) * nx + Math.round(x)]; return r; } return (A * (1 - u) + B * u) * (1 - v) + (C * (1 - u) + D * u) * v; }
 function scDab(it, p) { const v = scSet(), g = SCULPT.g, { nx, ny } = g, d = g.d, [ci, cj] = scToGrid(it, g, p), rx = v.r / it.w * (nx - 1), ry = v.r / it.h * (ny - 1);
   let b = v.b; if (SCULPT.inv) b = { add: 'sub', sub: 'add' }[b] || b;
   const i0 = Math.max(0, Math.floor(ci - rx)), i1 = Math.min(nx - 1, Math.ceil(ci + rx)), j0 = Math.max(0, Math.floor(cj - ry)), j1 = Math.min(ny - 1, Math.ceil(cj + ry)); if (i0 > i1 || j0 > j1) { SCULPT.prevC = [ci, cj]; return; }
+  { const B = SCULPT.box, R = v.r * 1.05; SCULPT.box = B ? [Math.min(B[0], p[0] - R), Math.min(B[1], p[1] - R), Math.max(B[2], p[0] + R), Math.max(B[3], p[1] + R)] : [p[0] - R, p[1] - R, p[0] + R, p[1] + R]; }
   const zH = Math.max(0.01, +it.zH || 1), amt = v.k * 0.3 / zH * 65534, hard = v.h, fall = t => t >= 1 ? 0 : t <= hard ? 1 : (u => u * u * (3 - 2 * u))((1 - t) / (1 - hard));
-  const W = i1 - i0 + 1, src = (b === 'smooth' || b === 'smudge') ? (() => { const pad = b === 'smooth' ? 2 : Math.ceil(Math.max(rx, ry)) + 2, a0 = Math.max(0, i0 - pad), a1 = Math.min(nx - 1, i1 + pad), b0 = Math.max(0, j0 - pad), b1 = Math.min(ny - 1, j1 + pad), w = a1 - a0 + 1, c = new Uint16Array(w * (b1 - b0 + 1)); for (let j = b0; j <= b1; j++) c.set(d.subarray(j * nx + a0, j * nx + a1 + 1), (j - b0) * w); return { a0, a1, b0, b1, w, c, at: (i, j) => c[(j - b0) * w + (i - a0)] }; })() : null;
-  const O = SC_ORIG.get(it.id) || SCULPT.old, oOK = O && O.nx === nx && O.ny === ny, pc = SCULPT.prevC, ddi = pc ? ci - pc[0] : 0, ddj = pc ? cj - pc[1] : 0; void W;
+  /* Lisser : moyenne sur un rayon proportionnel au pinceau (avant : 5 × 5 points, presque rien sur un relief fin) ; Étaler : la matière suit le pinceau, lue entre les points */
+  const kr = Math.max(1, Math.round(Math.min(rx, ry) * 0.35)), pad = b === 'smooth' ? kr + 1 : b === 'smudge' ? Math.ceil(Math.max(rx, ry)) + 2 : 0;
+  const a0 = Math.max(0, i0 - pad), a1 = Math.min(nx - 1, i1 + pad), b0 = Math.max(0, j0 - pad), b1 = Math.min(ny - 1, j1 + pad), w = a1 - a0 + 1, h = b1 - b0 + 1;
+  let src = null, SA = null, SN = null; if (b === 'smooth' || b === 'smudge') { src = new Float32Array(w * h); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) src[(j - b0) * w + (i - a0)] = d[j * nx + i]; }
+  if (b === 'smooth') { SA = new Float64Array((w + 1) * (h + 1)); SN = new Float64Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) { let rs = 0, rn = 0; for (let x = 0; x < w; x++) { const z = src[y * w + x]; if (z) { rs += z; rn++; } const o = (y + 1) * (w + 1) + x + 1; SA[o] = SA[o - w - 1] + rs; SN[o] = SN[o - w - 1] + rn; } } }
+  const sat = (T, xa, ya, xb, yb) => T[(yb + 1) * (w + 1) + xb + 1] - T[ya * (w + 1) + xb + 1] - T[(yb + 1) * (w + 1) + xa] + T[ya * (w + 1) + xa];
+  const O = SC_ORIG.get(it.id) || SCULPT.old, oOK = O && O.nx === nx && O.ny === ny, pc = SCULPT.prevC, ddi = pc ? ci - pc[0] : 0, ddj = pc ? cj - pc[1] : 0;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const t = Math.hypot((i - ci) / Math.max(1e-9, rx), (j - cj) / Math.max(1e-9, ry)), f = fall(t); if (f <= 0) continue; const q = j * nx + i, cur = d[q]; let nv = cur;
     if (b === 'add') nv = (cur || 1) + amt * f;
     else if (b === 'sub') { if (!cur) continue; nv = cur - amt * f; }
-    else if (b === 'smooth') { if (!cur) continue; let s = 0, n = 0; for (let y = Math.max(src.b0, j - 2); y <= Math.min(src.b1, j + 2); y++) for (let x = Math.max(src.a0, i - 2); x <= Math.min(src.a1, i + 2); x++) { const z = src.at(x, y); if (z) { s += z; n++; } } if (n) nv = cur + (s / n - cur) * f * v.k; }
-    else if (b === 'smudge') { if (!pc) continue; const x = Math.round(i - ddi), y = Math.round(j - ddj); if (x < src.a0 || x > src.a1 || y < src.b0 || y > src.b1) continue; const z = src.at(x, y); if (!z && !cur) continue; nv = (cur || z) + ((z || cur) - (cur || z)) * f * v.k; }
+    else if (b === 'smooth') { if (!cur) continue; const xa = Math.max(0, i - kr - a0), xb = Math.min(w - 1, i + kr - a0), ya = Math.max(0, j - kr - b0), yb = Math.min(h - 1, j + kr - b0), n = sat(SN, xa, ya, xb, yb); if (n) nv = cur + (sat(SA, xa, ya, xb, yb) / n - cur) * Math.min(1, f * v.k * 2); }
+    else if (b === 'smudge') { if (!pc) continue; const x = i - ddi - a0, y = j - ddj - b0; if (x < 0 || y < 0 || x > w - 1 || y > h - 1) continue; const z = scBil(src, w, h, x, y); if (!z && !cur) continue; nv = (cur || z) + ((z || cur) - (cur || z)) * Math.min(1, f * v.k * 2); }
     else if (b === 'flat') { if (!cur || !SCULPT.flatV) continue; nv = cur + (SCULPT.flatV - cur) * f * v.k; }
     else if (b === 'erase') { if (!oOK) continue; const o = O.d[q]; if (!o) { if (f * v.k >= 0.5) d[q] = 0; continue; } nv = (cur || o) + (o - (cur || o)) * f * v.k; }
     d[q] = nv <= 0 ? (b === 'sub' ? 1 : 0) : Math.max(1, Math.min(65535, Math.round(nv))); }
   SCULPT.prevC = [ci, cj]; }
-function scShow() { if (scShow.q) return; scShow.q = requestAnimationFrame(() => { scShow.q = 0; S.relief.ver = (S.relief.ver || 0) + 1; relDirty = true; draw(); if (typeof rvReq === 'function') rvReq(); }); }
+/* au début du coup : copies des hauteurs affichées (2D et 3D), pour n'y reporter que la différence due au pinceau */
+function scBase() { const g = SCULPT.g, snap = () => ({ nx: g.nx, ny: g.ny, d: g.d.slice() });
+  const R2 = typeof relCache !== 'undefined' && relCache && relCache.R; if (!(SCULPT.b2 && SCULPT.b2.R === R2)) SCULPT.b2 = R2 && R2.H ? { R: R2, H0: R2.H.slice(), G0: snap() } : null;
+  const R3 = typeof RV !== 'undefined' && RV.hf, M3 = typeof RV !== 'undefined' && RV.mesh; if (!(SCULPT.b3 && SCULPT.b3.R === R3 && SCULPT.b3.m === M3)) SCULPT.b3 = R3 && M3 && M3.all && M3.vb && !RV.mesh3 && (M3.parts === 1 || (scItem() && relFace(scItem()) === 1 && S.ui.faceView !== '2')) ? { R: R3, H0: R3.H.slice(), m: M3, G0: snap() } : null; } /* image ou maillage refait entre-temps : nouvelle base, avec l'état de la grille à ce moment */
+function scPatchR(B, it) { const R = B.R, { nx, ny, cx, cy, ox, oy, H, M } = R, X = SCULPT.box, g = SCULPT.g, O = B.G0, zH = (+it.zH || 1) * (it.invert ? -1 : 1) / 65535;
+  const i0 = Math.max(0, Math.floor((X[0] - ox) / cx)), i1 = Math.min(nx - 1, Math.ceil((X[2] - ox) / cx)), j0 = Math.max(0, Math.floor((X[1] - oy) / cy)), j1 = Math.min(ny - 1, Math.ceil((X[3] - oy) / cy)); if (i0 > i1 || j0 > j1) return null;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; if (M && !M[q]) continue; const P = [ox + i * cx, oy + j * cy], [u, w] = scToGrid(it, g, P), a = scBil(g.d, g.nx, g.ny, u, w), b = scBil(O.d, O.nx, O.ny, u, w); H[q] = B.H0[q] + (a && b ? (a - b) * zH : 0); }
+  return [i0, i1, j0, j1]; }
+function scShow() { if (scShow.q) return; scShow.q = requestAnimationFrame(() => { scShow.q = 0; const tS = performance.now(); const it = scItem(); if (!it || !SCULPT.box || !SCULPT.g) return; scBase(); let ok2 = false, ok3 = false;
+  try { if (SCULPT.b2 && relCache && relCache.R === SCULPT.b2.R) { const r2 = scPatchR(SCULPT.b2, it); if (r2) relShadeRect(relCache.R, relCache.cv, relCache.R.min, relCache.R.max, ...r2); ok2 = true; } } catch (e) { ok2 = false; }
+  try { const B = SCULPT.b3; if (B && RV.hf === B.R && RV.mesh === B.m) { const r = scPatchR(B, it); if (r) { const { nx, ny, cx, cy, H, M } = B.R, all = B.m.all, gl = RV.gl, t = S.stock.t, [i0, i1, j0, j1] = r;
+        for (let j = Math.max(0, j0 - 1); j <= Math.min(ny - 1, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(nx - 1, i1 + 1); i++) { const q = j * nx + i; if (M && !M[q]) continue; const ir = i + 1 < nx && M[q + 1] ? i + 1 : i, il = i > 0 && M[q - 1] ? i - 1 : i, ju = j + 1 < ny && M[q + nx] ? j + 1 : j, jd = j > 0 && M[q - nx] ? j - 1 : j, hx = ir > il ? (H[j * nx + ir] - H[j * nx + il]) / ((ir - il) * cx) : 0, hy = ju > jd ? (H[ju * nx + i] - H[jd * nx + i]) / ((ju - jd) * cy) : 0, n = v3n([-hx, -hy, 1]); all[q * 6 + 2] = Math.max(-t, H[q]); all[q * 6 + 3] = n[0]; all[q * 6 + 4] = n[1]; all[q * 6 + 5] = n[2]; }
+        gl.bindBuffer(gl.ARRAY_BUFFER, B.m.vb); const qa = Math.max(0, j0 - 1) * nx, qb = (Math.min(ny - 1, j1 + 1) + 1) * nx; gl.bufferSubData(gl.ARRAY_BUFFER, qa * 24, all.subarray(qa * 6, qb * 6)); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
+      ok3 = true; } else if (typeof VIEWS === 'undefined' || !VIEWS.d3 || typeof RV === 'undefined' || !RV.gl) ok3 = true; } catch (e) { ok3 = false; }
+  if (!ok2 || !ok3) { S.relief.ver = (S.relief.ver || 0) + 1; relDirty = true; if (!ok3 && RV) RV.sig = null; } /* pas de copie utilisable (deux faces, rotatif…) : recalcul complet comme avant */
+  if (ok2 && ok3) SCULPT.box = null; /* zone suivante : seulement les nouvelles touches (le reste garde sa dernière valeur) */
+  draw(); if (typeof rvReq === 'function') rvReq(); scShow.ms = performance.now() - tS; }); }
 function scUp() { const it = scItem(); if (!it || !SCULPT.g) return; const g = SCULPT.g, old = it.id, nid = 'r' + Math.random().toString(36).slice(2, 9);
-  relGrid[old] = SCULPT.old; SCULPT.g = null; SCULPT.old = null; relStore(nid, g); it.id = nid; if (SC_ORIG.has(old)) SC_ORIG.set(nid, SC_ORIG.get(old)); SCULPT.id = nid; /* l'ancienne grille reste sous l'ancien identifiant : Ctrl+Z la retrouve */
+  relGrid[old] = SCULPT.old; SCULPT.g = null; SCULPT.old = null; SCULPT.b2 = SCULPT.b3 = null; SCULPT.box = null; relStore(nid, g); it.id = nid; if (SC_ORIG.has(old)) SC_ORIG.set(nid, SC_ORIG.get(old)); SCULPT.id = nid; SCULPT.ids.add(nid); /* l'ancienne grille reste sous l'ancien identifiant : Ctrl+Z la retrouve */
   for (const tp of S.tps) if (Array.isArray(tp.relIds) && tp.relIds.includes(old)) tp.relIds = tp.relIds.map(x => x === old ? nid : x);
-  if (S.relSel === old) S.relSel = nid; if (relMulti.has(old)) { relMulti.delete(old); relMulti.add(nid); } relBump(); relDirty = true; commit(false); relPanel(); draw(); if (typeof rvReq === 'function') rvReq(); }
+  if (S.relSel === old) S.relSel = nid; if (relMulti.has(old)) { relMulti.delete(old); relMulti.add(nid); } relBump(); relDirty = true; if (typeof RV !== 'undefined') RV.sig = null; commit(false); relPanel(); draw(); if (typeof rvReq === 'function') rvReq(); }
 function scDraw(C) { if (!SCULPT || !SCULPT.hov) return; const p = SCULPT.hov, r = scSet().r, R = Math.abs(sx(p[0] + r) - sx(p[0])); ctx.save(); ctx.strokeStyle = C.acc; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx(p[0]), sy(p[1]), R, 0, 2 * Math.PI); ctx.stroke(); ctx.globalAlpha = 0.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(sx(p[0]), sy(p[1]), R * scSet().h, 0, 2 * Math.PI); ctx.stroke(); ctx.restore(); }
 // 1.768 (issue 129) : peindre aussi dans la vue 3D — le pinceau suit la surface (rayon du pointeur contre la grille de hauteurs de la vue 3D)
 function scHit3(mx, my) { return SCULPT ? scHit3Any(mx, my) : null; }
