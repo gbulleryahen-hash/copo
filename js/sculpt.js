@@ -12,11 +12,12 @@ function scOpen() { const it = relCur(); if (!it) return toast(tr('Sélectionnez
     t = relFuse([it], it.name); if (!t) return toast(tr('Ce relief n’a pas d’emprise sur le brut.')); t.scl = 1; relDone(''); }
   if (!SC_ORIG.has(t.id)) SC_ORIG.set(t.id, relGrid[t.id]); SCULPT = { id: t.id, hov: null, ids: new Set([t.id]) }; if (typeof RV !== 'undefined') RV.sig = null; /* maillage 3D refait en gardant sa copie (mise à jour par zone pendant les coups de pinceau) */ bindSc(); fwOpen('scWin'); { const W = $('#scWin'), cw = $('#cw').getBoundingClientRect(); W.style.left = Math.max(8, Math.round(cw.left) + 12) + 'px'; W.style.top = Math.round(cw.top + 40) + 'px'; } /* 1.768 : en haut à gauche de la vue 2D — la vue 3D reste libre pour peindre sur la surface */ scUi(); if (S.ui.tool !== 'select') setTool('select'); draw(); }
 function scClose() { if (SCULPT && SCULPT.g) scUp(); SCULPT = null; fwClose('scWin'); draw(); }
-function scUi() { const v = scSet(); $$('#scBr button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === v.b)); for (const [k, x] of [['scR', v.r], ['scK', v.k], ['scH', v.h]]) $$('#scWin [data-k="' + k + '"]').forEach(e => { e.value = x; }); }
+function scUi() { const v = scSet(); { const c = $('#scUpOnly'); if (c) c.checked = !!S.ui.scUpOnly; } $$('#scBr button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === v.b)); for (const [k, x] of [['scR', v.r], ['scK', v.k], ['scH', v.h]]) $$('#scWin [data-k="' + k + '"]').forEach(e => { e.value = x; }); }
 function bindSc() { const W = $('#scWin'); if (W._b) return; W._b = 1;
   $('#scBr').innerHTML = SC_BR.map(([k, l]) => '<button type="button" data-b="' + k + '">' + escHtml(tr(l)) + '</button>').join('');
   $('#scBr').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { S.ui.scBr = b.dataset.b; scUi(); } };
   W.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; const x = parseFloat(e.target.value); if (!isFinite(x)) return; S.ui[k] = x; $$('#scWin [data-k="' + k + '"]').forEach(o => { if (o !== e.target) o.value = x; }); draw(); });
+  $('#scUpOnly').onchange = e => { S.ui.scUpOnly = e.target.checked; }; /* 1.801 */
   $('#scX').onclick = scClose; $('#scDone').onclick = scClose; }
 // monde → grille du relief (ligne 0 en haut), comme relAtLocal
 function scToGrid(it, g, p) { const r = (it.rot || 0) * Math.PI / 180, co = Math.cos(r), si = Math.sin(r), dx = p[0] - it.x, dy = p[1] - it.y, lu = dx * co + dy * si, lv = -dx * si + dy * co, su = it.fx ? 0.5 - lu / it.w : lu / it.w + 0.5, sv = it.fy ? 0.5 + lv / it.h : 0.5 - lv / it.h; return [su * (g.nx - 1), sv * (g.ny - 1)]; }
@@ -50,6 +51,7 @@ function scDab(it, p) { const v = scSet(), g = SCULPT.g, { nx, ny } = g, d = g.d
     else if (b === 'smudge') { if (!pc) continue; const x = i - ddi - a0, y = j - ddj - b0; if (x < 0 || y < 0 || x > w - 1 || y > h - 1) continue; const z = scBil(src, w, h, x, y); if (!z && !cur) continue; nv = (cur || z) + ((z || cur) - (cur || z)) * Math.min(1, f * v.k * 2); }
     else if (b === 'flat') { if (!cur || !SCULPT.flatV) continue; nv = cur + (SCULPT.flatV - cur) * f * v.k; }
     else if (b === 'erase') { if (!oOK) continue; const o = O.d[q]; if (!o) { if (f * v.k >= 0.5) d[q] = 0; continue; } nv = (cur || o) + (o - (cur || o)) * f * v.k; }
+    if (S.ui.scUpOnly && cur && nv < cur) continue; /* 1.801 : monter seulement (comme « Raise only » d'ArtCAM) */
     d[q] = nv <= 0 ? (b === 'sub' ? 1 : 0) : Math.max(1, Math.min(65535, Math.round(nv))); }
   SCULPT.prevC = [ci, cj]; }
 /* au début du coup : copies des hauteurs affichées (2D et 3D), pour n'y reporter que la différence due au pinceau */
