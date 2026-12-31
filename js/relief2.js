@@ -31,10 +31,11 @@ function relSection(sh) {
 // ----- choix du vecteur dans la vue 2D
 function relPickStart(kind, copy) { const ids = relSelIds(); if (!ids.length && kind === 'mir') return toast(tr('Sélectionnez d’abord un relief.'));
   RELPICK = { kind, copy: !!copy, ids }; S.sel.clear(); renderSel(); if (S.ui.tool !== 'select') setTool('select'); draw();
-  toast(kind === 'mir' ? tr('Cliquez la ligne qui sert d’axe dans la vue 2D (Échap : annuler).') : kind === 'fade' ? tr('Cliquez le vecteur d’où part le fondu dans la vue 2D (Échap : annuler).') : tr('Cliquez la ligne ou la courbe de coupe dans la vue 2D (Échap : annuler).')); }
+  toast(kind === 'crv' ? tr('Cliquez la courbe (ou la ligne) le long de laquelle coller le relief, dans la vue 2D (Échap : annuler).') : kind === 'mir' ? tr('Cliquez la ligne qui sert d’axe dans la vue 2D (Échap : annuler).') : kind === 'fade' ? tr('Cliquez le vecteur d’où part le fondu dans la vue 2D (Échap : annuler).') : tr('Cliquez la ligne ou la courbe de coupe dans la vue 2D (Échap : annuler).')); }
 function relPickEnd() { const k = RELPICK; RELPICK = null; if (k && k.ids.length) { relMulti.clear(); k.ids.forEach(id => relMulti.add(id)); S.relSel = k.ids[k.ids.length - 1]; } relPanel(); draw(); }
 function relPickShape(sh) { const k = RELPICK; if (!k || !sh || !sh.pts || sh.pts.length < 2) return;
   if (k.kind === 'mir') { if (sh.closed) return toast(tr('Choisissez une ligne (vecteur ouvert) : ses deux extrémités donnent l’axe.')); const A = sh.pts[0], B = sh.pts[sh.pts.length - 1]; if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 1e-6) return; relPickEnd(); relMirrorLine(A, B, k.copy); return; }
+  if (k.kind === 'crv') { relPickEnd(); crvPicked(sh); return; } /* 1.804 : coller le long d'une courbe */
   if (k.kind === 'fade') { const v = sh.closed ? sh.pts.concat([sh.pts[0]]) : sh.pts.slice(); relPickEnd(); if (FADE) FADE.vec = v; fadeOpen(); return; }
   RELPICK = null; relSection(sh); }
 // ----- fusionner les reliefs sélectionnés (comme la fusion d'un groupe) ; relFuse sert aussi à la sculpture (un seul relief, marge jusqu'au dessus du brut)

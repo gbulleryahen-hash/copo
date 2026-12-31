@@ -22,10 +22,10 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/tokens.css?v=1.803">
-<link rel="stylesheet" href="css/machine.css?v=1.803">
-<link rel="stylesheet" href="css/copo.css?v=1.803">
-<script src="js/demarrage.js?v=1.803"></script>
+<link rel="stylesheet" href="css/tokens.css?v=1.804">
+<link rel="stylesheet" href="css/machine.css?v=1.804">
+<link rel="stylesheet" href="css/copo.css?v=1.804">
+<script src="js/demarrage.js?v=1.804"></script>
 </head>
 <body>
 
@@ -608,7 +608,7 @@
             <div class="rlclip"><span id="rlClipT" class="hint"></span><div class="row" id="rlClipA"><button data-act="relClip" title="Limite le relief à l’intérieur des vecteurs fermés choisis (vecteurs intérieurs : trous)">Limiter par des vecteurs…</button><button data-act="relUnclip" id="rlUnclip">Retirer la limite</button><button data-act="relClipCrop" id="rlCrop" title="Le relief est recadré sur la partie gardée : X, Y, L et H deviennent sa vraie taille (il devient une image de relief, comme dans ArtCAM)">Rogner à la limite</button></div><div class="row" id="rlClipB" hidden><button data-act="relClipOk" class="primary" id="rlClipOk">Valider la limite</button><button data-act="relClipNo">Annuler</button></div></div>
             <div class="row rloutrow"><button data-act="relOutline" class="primary" title="Crée un vecteur fermé sur le pourtour du relief sélectionné, pour le détourer">Créer le contour</button><label class="inl" title="0 : contour à la base du relief ; au-dessus : contour de la tranche du relief à cette hauteur, mesurée depuis sa base">à <input data-u="len" type="number" id="rlOutZ" step="0.5" min="0" value="0" aria-label="Hauteur du contour depuis la base du relief"><span class="u">mm</span></label></div>
             <div class="row"><button data-act="relFit">Ajuster au brut</button><button data-act="relCenter">Centrer</button><button data-act="relArray" title="Copie en réseau des reliefs sélectionnés (grille ou cercle), avec les réglages de Dessin › Copie en réseau">Copie en réseau…</button></div>
-            <div class="row"><button data-act="relMirLine" title="Retourne les reliefs sélectionnés par rapport à une ligne du dessin">Miroir sur une ligne…</button><button data-act="relMirLineCopy" title="Crée une copie en miroir des reliefs sélectionnés par rapport à une ligne du dessin">Copie en miroir…</button><button data-act="relSection" title="Crée le profil du relief le long d’une ligne ou d’une courbe du dessin">Coupe…</button><button data-act="relSculpt" title="Ajouter, creuser, lisser, étaler, aplanir ou effacer au pinceau dans la vue 2D">Sculpter…</button><button data-act="envOpen" title="Déforme le relief sélectionné avec une enveloppe à quatre côtés courbes">Enveloppe…</button><button data-act="relFade" title="Abaisse progressivement le relief vers sa base : en ligne, depuis le centre ou en s’éloignant d’un vecteur">Fondu…</button><button data-act="relMergeSel" id="rlMergeSel" hidden title="Fusionne les reliefs sélectionnés (Maj+clic) en un seul relief">Fusionner la sélection</button></div>
+            <div class="row"><button data-act="relMirLine" title="Retourne les reliefs sélectionnés par rapport à une ligne du dessin">Miroir sur une ligne…</button><button data-act="relMirLineCopy" title="Crée une copie en miroir des reliefs sélectionnés par rapport à une ligne du dessin">Copie en miroir…</button><button data-act="relSection" title="Crée le profil du relief le long d’une ligne ou d’une courbe du dessin">Coupe…</button><button data-act="relSculpt" title="Ajouter, creuser, lisser, étaler, aplanir ou effacer au pinceau dans la vue 2D">Sculpter…</button><button data-act="envOpen" title="Déforme le relief sélectionné avec une enveloppe à quatre côtés courbes">Enveloppe…</button><button data-act="relFade" title="Abaisse progressivement le relief vers sa base : en ligne, depuis le centre ou en s’éloignant d’un vecteur">Fondu…</button><button data-act="relCurve" title="Courbe le relief sélectionné le long d’une ligne ou d’une courbe du dessin (répété, étiré ou à sa taille)">Le long d’une courbe…</button><button data-act="relDrape" title="Pose le relief sélectionné sur les reliefs dessous en le mesurant le long de leur surface : il ne s’étire plus sur les pentes">Draper</button><button data-act="relBas" title="Écrase les grands écarts de hauteur en gardant les détails : bas-relief à partir d’un modèle 3D">Bas-relief…</button><button data-act="relWeave" title="Crée un relief de brins tissés à partir des vecteurs sélectionnés (dessus, dessous en alternance)">Tissage…</button><button data-act="relMergeSel" id="rlMergeSel" hidden title="Fusionne les reliefs sélectionnés (Maj+clic) en un seul relief">Fusionner la sélection</button></div>
             <p class="hint" id="rlInfo"></p>
           </div>
         </section>
@@ -947,7 +947,7 @@
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.803</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.804</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1338,6 +1338,44 @@
     <div class="row"><button type="button" class="primary" id="fdOk">Appliquer</button><button type="button" id="fdNo">Annuler</button></div>
   </div>
 </div>
+<div class="fwin fwin-fd" id="crvWin" hidden role="dialog" aria-labelledby="crvTt">
+  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><b id="crvTt">Coller le relief le long d’une courbe</b><button class="iconbtn fwin-x" id="crvX" type="button" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fwin-body fd-body">
+    <div class="seg" id="crvMode" role="group" aria-label="Longueur du relief"><button type="button" data-m="rep">Répéter</button><button type="button" data-m="fit">Étirer à la courbe</button><button type="button" data-m="keep">Garder la taille</button></div>
+    <label id="crvNRow">Nombre de copies (0 : automatique)<input type="number" id="crvN" min="0" step="1" value="0"></label>
+    <label>Décalage sur le côté (mm)<input type="number" id="crvOff" step="0.5" value="0"></label>
+    <label class="chk"><input type="checkbox" id="crvFlip"> Retourner (le haut du relief de l’autre côté de la courbe)</label>
+    <label class="chk"><input type="checkbox" id="crvProp" checked> Garder les proportions (la largeur suit l’étirement)</label>
+    <p class="hint" id="crvInfo" data-notr></p>
+    <p class="hint">La longueur du relief suit la courbe, sa largeur se met en travers. Le résultat est une image de relief ; l’original est masqué ; Ctrl+Z annule.</p>
+    <div class="row"><button type="button" class="primary" id="crvOk">Coller</button><button type="button" id="crvRepick">Autre courbe…</button><button type="button" id="crvNo">Annuler</button></div>
+  </div>
+</div>
+<div class="fwin fwin-fd" id="wvWin" hidden role="dialog" aria-labelledby="wvTt">
+  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><b id="wvTt">Tissage</b><button class="iconbtn fwin-x" id="wvX" type="button" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fwin-body fd-body">
+    <p class="hint" id="wvInfo" data-notr></p>
+    <label>Largeur des brins (mm)<input type="number" id="wvW" min="0.2" step="0.5" value="6"></label>
+    <label>Épaisseur des brins (mm)<input type="number" id="wvH" min="0.05" step="0.5" value="3"></label>
+    <label>Descente sous un croisement (mm)<input type="number" id="wvD" min="0" step="0.25" value="1.8"></label>
+    <label>Écart entre brins au croisement (mm)<input type="number" id="wvGap" min="0" step="0.1" value="0.5"></label>
+    <label>Profil<select id="wvProf"><option value="round">Rond</option><option value="flat">Plat, bords arrondis</option></select></label>
+    <p class="hint">Chaque vecteur sélectionné est un brin. Aux croisements, les brins passent dessus puis dessous, en alternance (vannerie, tresse, nœud celtique). Le résultat est une image de relief ; Ctrl+Z annule.</p>
+    <div class="row"><button type="button" class="primary" id="wvOk">Créer le tissage</button><button type="button" id="wvNo">Annuler</button></div>
+  </div>
+</div>
+<div class="fwin fwin-fd" id="brWin" hidden role="dialog" aria-labelledby="brTt">
+  <div class="fwin-head"><span class="grip" aria-hidden="true"></span><b id="brTt">Compresser en bas-relief</b><button class="iconbtn fwin-x" id="brX" type="button" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fwin-body fd-body">
+    <p class="hint" id="brInfo" data-notr></p>
+    <label>Profondeur finale (mm)<input type="number" id="brDepth" min="0.1" step="0.5" value="5"></label>
+    <label title="Plus la valeur est grande, plus les fortes pentes sont écrasées par rapport aux petits détails">Compression<input type="number" id="brComp" min="0.1" step="1" value="10"></label>
+    <label title="Une pente plus raide que cette valeur (hauteur / largeur) est un saut, au bord d’un objet devant un autre : elle est supprimée">Seuil de saut (pente)<input type="number" id="brJump" min="0.05" step="0.25" value="2"></label>
+    <label>Accentuer les détails<input type="number" id="brDet" min="0" step="0.25" value="0.5"></label>
+    <p class="hint">Pour faire un bas-relief à partir d’un modèle 3D : les grands écarts de hauteur sont écrasés, les détails gardés, puis la surface est reconstruite à la profondeur voulue. Le résultat est une image de relief ; l’original est masqué ; Ctrl+Z annule.</p>
+    <div class="row"><button type="button" class="primary" id="brOk">Compresser</button><button type="button" id="brNo">Annuler</button></div>
+  </div>
+</div>
 <div class="fwin fwin-iv" id="ivWin" hidden role="dialog" aria-labelledby="ivTt">
   <div class="fwin-head"><span class="grip" aria-hidden="true"></span><b id="ivTt">Gravure d’une image en V</b><button class="iconbtn fwin-x" id="ivX" type="button" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="fwin-body iv-body">
@@ -1625,30 +1663,30 @@
 <script src="lib/d3-delaunay.js"></script>
 <script src="lib/vor-wasm.js"></script>
 <script src="lib/adaptive-wasm.js"></script>
-<script src="js/langues.js?v=1.803"></script>
-<script src="lang/en.js?v=1.803"></script>
-<script src="data/post-processeurs.js?v=1.803"></script>
-<script src="data/outils-defaut.js?v=1.803"></script>
-<script src="data/exemples.js?v=1.803"></script>
-<script src="data/icones-relief.js?v=1.803"></script>
-<script src="data/machines.js?v=1.803"></script>
-<script src="js/core.js?v=1.803"></script>
-<script src="js/geometry.js?v=1.803"></script>
-<script src="js/toolpaths.js?v=1.803"></script>
-<script src="js/gcode.js?v=1.803"></script>
-<script src="js/shapes.js?v=1.803"></script>
-<script src="js/app.js?v=1.803"></script>
-<script src="js/drawing.js?v=1.803"></script>
-<script src="js/pcb.js?v=1.803"></script>
-<script src="js/ui.js?v=1.803"></script>
-<script src="js/gadgets.js?v=1.803"></script>
-<script src="js/panels.js?v=1.803"></script>
-<script src="js/simulation.js?v=1.803"></script>
-<script src="js/relief.js?v=1.803"></script>
-<script src="js/texture.js?v=1.803"></script><script src="js/relief2.js?v=1.803"></script><script src="js/repete.js?v=1.803"></script><script src="js/sculpt.js?v=1.803"></script><script src="js/enveloppe.js?v=1.803"></script><script src="js/imagev.js?v=1.803"></script><script src="js/origines.js?v=1.803"></script><script src="js/motifs.js?v=1.803"></script><script src="js/cotes.js?v=1.803"></script>
-<script src="js/startup.js?v=1.803"></script>
-<script src="js/machine.js?v=1.803"></script>
-<script src="js/ia.js?v=1.803"></script>
+<script src="js/langues.js?v=1.804"></script>
+<script src="lang/en.js?v=1.804"></script>
+<script src="data/post-processeurs.js?v=1.804"></script>
+<script src="data/outils-defaut.js?v=1.804"></script>
+<script src="data/exemples.js?v=1.804"></script>
+<script src="data/icones-relief.js?v=1.804"></script>
+<script src="data/machines.js?v=1.804"></script>
+<script src="js/core.js?v=1.804"></script>
+<script src="js/geometry.js?v=1.804"></script>
+<script src="js/toolpaths.js?v=1.804"></script>
+<script src="js/gcode.js?v=1.804"></script>
+<script src="js/shapes.js?v=1.804"></script>
+<script src="js/app.js?v=1.804"></script>
+<script src="js/drawing.js?v=1.804"></script>
+<script src="js/pcb.js?v=1.804"></script>
+<script src="js/ui.js?v=1.804"></script>
+<script src="js/gadgets.js?v=1.804"></script>
+<script src="js/panels.js?v=1.804"></script>
+<script src="js/simulation.js?v=1.804"></script>
+<script src="js/relief.js?v=1.804"></script>
+<script src="js/texture.js?v=1.804"></script><script src="js/relief2.js?v=1.804"></script><script src="js/relief3.js?v=1.804"></script><script src="js/repete.js?v=1.804"></script><script src="js/sculpt.js?v=1.804"></script><script src="js/enveloppe.js?v=1.804"></script><script src="js/imagev.js?v=1.804"></script><script src="js/origines.js?v=1.804"></script><script src="js/motifs.js?v=1.804"></script><script src="js/cotes.js?v=1.804"></script>
+<script src="js/startup.js?v=1.804"></script>
+<script src="js/machine.js?v=1.804"></script>
+<script src="js/ia.js?v=1.804"></script>
 
 </body>
 </html>
