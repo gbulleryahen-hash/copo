@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2027-01-01T13:47:16+01:00","m":"brut rotatif à section carrée (carrelet), simulation depuis le carré, cylindrage de la diagonale au côté (issue 64)","v":"1.808","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.808"},
+{"d":"2027-01-01T14:36:44+01:00","m":"faces planes en faces indexées (carré, hexagone, octogone) dans Surfaçage et en stratégie de poche, simulation volumique depuis le carrelet (issue 64)","v":"1.809","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v1.809"},
+{"d":"2027-01-01T13:47:16+01:00","m":"brut rotatif à section carrée (carrelet), simulation depuis le carré, cylindrage de la diagonale au côté (issue 64)","v":"1.808","u":"https://github.com/gbulleryahen-hash/copo/commit/d3314feaa4b4"},
 {"d":"2027-01-01T12:19:15+01:00","m":"cylindrage en hélice (projet rotatif) : Surfaçage › Cylindrage et stratégie de poche, diamètre final au lieu de la profondeur","v":"1.807","u":"https://github.com/gbulleryahen-hash/copo/commit/1fde7f059548"},
 {"d":"2026-12-31T22:39:18+01:00","m":"imbrication sur plusieurs plaques, un fichier G-code par plaque","v":"1.806","u":"https://github.com/gbulleryahen-hash/copo/commit/44a61b6c4b54"},
 {"d":"2026-12-31T22:30:50+01:00","m":"poche › Texture : parcours de texture (gouge, briques, écailles)","v":"1.805","u":"https://github.com/gbulleryahen-hash/copo/commit/a15562fb0ef3"},

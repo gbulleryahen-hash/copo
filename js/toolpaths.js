@@ -375,6 +375,7 @@ function buildTexture(p, tool, shapes, M) {
 function buildPocket(p, tool, shapes, M) {
   if (p.strategy === 'texture') return buildTexture(p, tool, shapes, M);
   if (p.strategy === 'cyl') return buildCylinder(p, tool, shapes, M); /* 1.807 */
+  if (p.strategy === 'flats') return buildRotFlats(p, tool, shapes, M); /* 1.809 */
   const AL = allowOf(p), R = Math.max(1e-3, tool.dia / 2 + AL.surc), o = commonOpts(p, tool), warns = []; /* surépaisseur négative : parois creusées plus loin, comme avec une fraise plus petite */
   if (!(+p.depth >= 0) || p.depth === '') throw new Error('Indiquez une profondeur.');
   if (!(+p.depth > 0)) p = { ...p, depth: 0.001 }; // profondeur 0 : une passe à la profondeur de départ (surfaçage, ou fraise posée sur le relief projeté)
@@ -1005,6 +1006,55 @@ function buildCylinder(p, tool, shapes, M) {
   const turns = lv.length * (2 + (uB - uA) / pitch);
   const info = trf('Cylindrage : Ø{a} → Ø{b} sur {l} mm (X {x0} à {x1}), {n} passe(s) de {p} mm, hélice au pas de {s} mm, {t} tours.', { a: fr(D0, 2).replace(/,?0+$/, ''), b: fr(Df, 2).replace(/,?0+$/, ''), l: fr(ub - ua, 1), x0: fr(ua, 1), x1: fr(ub, 1), n: lv.length, p: fr(Math.min(pass, zTop - zF), 2), s: fr(pitch, 2), t: Math.round(turns) });
   return { moves: mb.m, dmoves: rotWrapDm(mb.m, alongX, Lc, 0.5), warns, info }; }
+/* 1.809 (issue 64) : faces planes en faces indexées (projet rotatif) : A bloqué sur chaque face (N faces régulières), la fraise reste verticale et balaie la face à plat,
+   par paliers en Z, jusqu'à la cote sur plats ; carrelet dressé ou réduit, rondin rendu carré, hexagonal, octogonal… Mouvements machine comme les faces indexées :
+   x/y linéaires (latéral : 0 = plan de l'axe), a = angle déroulé, z = hauteur − rayon du brut ; dmoves = bout de la fraise dans le cylindre déroulé (vue). */
+function buildRotFlats(p, tool, shapes, M) {
+  const st = S.stock, RT = st.rotary || {}; if (!RT.on) throw new Error(tr('Faces planes : seulement dans un projet rotatif.'));
+  const alongX = RT.axis !== 'y', Dw = +st.t || 0, Rs = Dw / 2, Lax = alongX ? st.w : st.h, Lc = alongX ? st.h : st.w, warns = [], sq = RT.sect === 'square';
+  if (!(Rs > 0)) throw new Error(tr('Diamètre du brut nul.'));
+  if (!tool || !['flat', 'round'].includes(tool.type)) throw new Error(tr('Faces planes : prenez une fraise droite (ou torique).'));
+  const D = +tool.dia, R0 = Math.max(0.05, D / 2), NF = Math.max(2, Math.min(24, Math.round(+p.fcN || 4))), a0 = (+p.fcA0 || 0) * Math.PI / 180;
+  const Wf = +p.fcW; if (!(Wf > 0)) throw new Error(tr('Faces planes : indiquez la cote sur plats.'));
+  const Rmax = sq ? Rs * Math.SQRT2 : Rs, ht = Wf / 2; if (!(ht < Rmax - 1e-3)) throw new Error(trf('Faces planes : la cote sur plats ({w} mm) est plus grande que le brut (Ø{d} mm) : rien à usiner.', { w: fr(Wf, 2), d: fr(2 * Rmax, 2) }));
+  let ua = Infinity, ub = -Infinity; for (const s_ of shapes) for (const q of s_.pts || []) { const u = alongX ? q[0] : q[1]; if (u < ua) ua = u; if (u > ub) ub = u; }
+  if (!(ub > ua)) throw new Error(tr('Faces planes : sélectionnez un vecteur (rectangle) qui couvre la longueur à usiner le long de l’axe.'));
+  ua = Math.max(0, ua); ub = Math.min(Lax, ub); if (!(ub - ua >= D - 1e-6)) throw new Error(tr('Faces planes : la longueur à usiner est plus courte que le diamètre de la fraise.'));
+  const uA = ua + R0, pastEnd = ub >= Lax - 1e-6, uB = pastEnd ? Lax + R0 + 1 : ub - R0; /* côté du bout libre : la fraise part dans le vide, au-delà du bout */
+  const pass = Math.max(0.1, p.pass === '' || p.pass == null ? (+tool.pass || D / 2) : +p.pass), step = Math.max(0.05, Math.min(0.95 * D, stepBase(tool) * (+p.stepPct || 40) / 100));
+  /* dessus du brut (section d'origine) à la position latérale l, vu dans le repère de la face tournée de phi */
+  const topAt = (l, phi) => { if (!sq) return Math.abs(l) < Rs ? Math.sqrt(Rs * Rs - l * l) : -Infinity; let hi = Infinity, lo = -Infinity;
+    for (let k = 0; k < 4; k++) { const th = k * Math.PI / 2 - phi, sn = Math.sin(th), cs = Math.cos(th); if (Math.abs(cs) < 1e-9) { if (l * sn > Rs + 1e-9) return -Infinity; continue; } const b = (Rs - l * sn) / cs; if (cs > 0) hi = Math.min(hi, b); else lo = Math.max(lo, b); }
+    return hi >= lo ? hi : -Infinity; };
+  const XY = (u, v) => alongX ? [u, v] : [v, u], mv = [], dm = [], Lc2 = Lc / (2 * Math.PI), feed = +tool.feed || 1000, plunge = +tool.plunge || feed / 3;
+  const top = Rmax - Rs + 0.5, safe = Math.max(M.safeZ, top), oW = (typeof originOf === 'function' ? originOf(st) : [0, 0])[alongX ? 1 : 0], Adeg = f => a0 * 180 / Math.PI + f * 360 / NF;
+  if (M.safeZ < top) warns.push(trf('Faces planes : les coins du brut dépassent de {e} mm au-dessus du zéro Z ; les changements de face se font à {z} mm (Z de sécurité trop bas).', { e: fr(Rmax - Rs, 1), z: fr(safe, 1) }));
+  let phi = 0, aF = 0, cz = null, cl = 0, cu_ = 0, prevV = null, nLines = 0, nLv = 0;
+  const dmPush = (g, u, l, z, f) => { const h = z + Rs, r = Math.hypot(l, h), v = (phi + Math.atan2(l, h)) * Lc2, vw = ((v % Lc) + Lc) % Lc, zz = r - Rs, [x, y] = XY(u, vw);
+    if (prevV !== null && Math.abs(vw - prevV.v) > Lc / 2 && g === 1) { const pz = Math.max(prevV.z, zz, top); const [px, py] = XY(prevV.u, prevV.v); dm.push({ g: 0, x: px, y: py, z: pz }); dm.push({ g: 0, x, y, z: pz, sm: 1 }); dm.push({ g: 1, x, y, z: zz, f: plunge }); }
+    else dm.push(f ? { g, x, y, z: zz, f, af: phi } : { g, x, y, z: zz, af: phi }); prevV = { u, v: vw, z: zz }; };
+  const put = (g, u, l, z, f) => { const [x, y] = XY(u, l), m = f ? { g, x, y, z, f, a: aF } : { g, x, y, z, a: aF }; mv.push(m); dmPush(g, u, l, z, f); cz = z; cl = l; cu_ = u; };
+  const zt = ht - Rs;
+  for (let f = 0; f < NF; f++) { aF = oW + Adeg(f) / 360 * Math.PI * Dw; phi = aF / Lc2;
+    if (cz !== null) put(0, cu_, cl, Math.max(cz, safe)); prevV = null;
+    { const [x, y] = XY(cu_, cl); const z = Math.max(cz === null ? safe : cz, safe); mv.push({ g: 0, x, y, z, a: aF }); cz = z; }
+    /* largeur à dresser : là où le brut dépasse la cote */
+    let lmin = Infinity, lmax = -Infinity, hi = -Infinity; for (let l = -Rmax; l <= Rmax + 1e-9; l += 0.05) { const t = topAt(l, phi); if (t > ht + 1e-3) { if (l < lmin) lmin = l; if (l > lmax) lmax = l; if (t > hi) hi = t; } }
+    if (!(lmax >= lmin)) continue;
+    const nL = Math.max(1, Math.ceil((lmax - lmin) / step) + 1), Ls = []; for (let i = 0; i < nL; i++) Ls.push(nL === 1 ? (lmin + lmax) / 2 : lmin + (lmax - lmin) * i / (nL - 1));
+    const need = l => { let m = -Infinity; for (let d = -R0; d <= R0 + 1e-9; d += Math.max(0.05, R0 / 8)) m = Math.max(m, topAt(l + d, phi)); return m; }, NE = Ls.map(need);
+    const lv = []; for (let h = hi - pass; h > ht + 1e-6; h -= pass) lv.push(h); lv.push(ht);
+    let first = true;
+    for (const h of lv) { const act = Ls.map((l, i) => NE[i] > h + 0.01 ? l : null).filter(l => l !== null); if (!act.length) continue; nLv++; const z = h - Rs;
+      let fw = false; /* chaque palier commence au bout libre (dans le vide), puis aller-retour */
+      { const uS = uB; if (first || cz === null) { put(0, uS, act[0], Math.max(cz, top)); if (cz > top) put(0, uS, act[0], top); } else { put(1, cu_, cl, Math.max(cz, z + 0.5), plunge); put(0, cu_, cl, top); put(0, uS, act[0], top); } put(1, uS, act[0], z, plunge); first = false; }
+      act.forEach((l, i) => { if (i) put(1, cu_, l, z, feed); put(1, fw ? uB : uA, l, z, feed); fw = !fw; nLines++; });
+      put(0, cu_, cl, top); }
+    put(0, cu_, cl, safe); }
+  if (!nLines) throw new Error(tr('Faces planes : rien à usiner.'));
+  if (!sq) { const Ws = 2 * Rs * Math.cos(Math.PI / NF); if (Wf > Ws + 1e-6) warns.push(trf('Faces planes : avec {n} faces et un brut de Ø{d}, les faces se rejoignent en arêtes vives à {s} mm sur plats ; à {w} mm, il reste un bout de cylindre entre les faces.', { n: NF, d: fr(Dw, 1), s: fr(Ws, 1), w: fr(Wf, 1) })); }
+  const info = trf('Faces planes : {n} faces (A bloqué à {a}), {w} mm sur plats, {l} mm le long de l’axe, {k} paliers, pas latéral {s} mm.', { n: NF, a: Array.from({ length: NF }, (_, k) => fr(Adeg(k), 1).replace(/[,.]0$/, '') + '°').join(', '), w: fr(Wf, 2).replace(/,?0+$/, ''), l: fr(ub - ua, 1), k: nLv, s: fr(step, 2) });
+  return { moves: mv, dmoves: dm, rotIdx: true, warns, info }; }
 function buildRot3d(p, tool, M) {
   const st = S.stock, RT = st.rotary || {}, alongX = RT.axis !== 'y', Dw = +st.t || 0, Rs = Dw / 2, Lax = alongX ? st.w : st.h, Lc = alongX ? st.h : st.w;
   if (!(Rs > 0)) throw new Error(tr('Diamètre du brut nul.'));

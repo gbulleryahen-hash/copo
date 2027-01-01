@@ -938,12 +938,13 @@ $('#shPdf').onclick = () => tpEnsure(sheetPdf, tr('la fiche de gamme'));
    La grille de hauteurs (un rayon par angle) ne peut pas garder un surplomb : une fraise passée sous le bras d'une statuette (faces indexées) effaçait le bras.
    Ici la pièce est une grille de cubes (voxels) dans son propre repère (u le long de l'axe, p, q en travers) : chaque passe retire le volume balayé par la fraise,
    tenue verticale sur la face (faces indexées) ou dirigée vers l'axe (tour complet, parcours enroulés). Surface extraite par « surface nets », lissée. */
-const vxIdx = tp => tp.type === 'relief' && tp.p && tp.p.rlAround && tp.p.rlIdx && tp.moves && tp.moves.some(m => m.a !== undefined);
+const vxIdx = tp => ((tp.type === 'relief' && tp.p && tp.p.rlAround && tp.p.rlIdx) || (tp.type === 'pocket' && tp.p && tp.p.strategy === 'flats')) && tp.moves && tp.moves.some(m => m.a !== undefined); /* 1.809 : faces planes */
 function vxWant(tps) { return !!(wrapInfo() && tps.some(vxIdx)); }
 function vxBuild(tps, q) {
   const st = S.stock, W = wrapInfo(), alongX = !W.ax, Rs = W.R, Lax = alongX ? st.w : st.h, target = [1e7, 2.2e7, 4e7][Math.max(0, Math.min(2, (q || 1) - 1))];
-  const c = Math.max(0.15, Math.cbrt(Lax * (2 * Rs + 2) * (2 * Rs + 2) / target)), N0 = Math.ceil(Lax / c) + 1, N1 = Math.ceil((2 * Rs + 2 * c) / c) + 1, N2 = N1, o1 = -(Rs + c), N12 = N1 * N2;
-  const G = new Uint8Array(N0 * N12); { const sl = new Uint8Array(N12); for (let j = 0; j < N1; j++) for (let k = 0; k < N2; k++) { const p = o1 + j * c, qq = o1 + k * c; if (p * p + qq * qq <= Rs * Rs) sl[j * N2 + k] = 1; } for (let i = 0; i < N0; i++) G.set(sl, i * N12); }
+  const SQ = (st.rotary || {}).sect === 'square', RX = SQ ? Rs * Math.SQRT2 : Rs; /* 1.809 : carrelet : section carrée au départ */
+  const c = Math.max(0.15, Math.cbrt(Lax * (2 * RX + 2) * (2 * RX + 2) / target)), N0 = Math.ceil(Lax / c) + 1, N1 = Math.ceil((2 * RX + 2 * c) / c) + 1, N2 = N1, o1 = -(RX + c), N12 = N1 * N2;
+  const G = new Uint8Array(N0 * N12); { const sl = new Uint8Array(N12); for (let j = 0; j < N1; j++) for (let k = 0; k < N2; k++) { const p = o1 + j * c, qq = o1 + k * c; if (SQ ? Math.abs(p) <= Rs && Math.abs(qq) <= Rs : p * p + qq * qq <= Rs * Rs) sl[j * N2 + k] = 1; } for (let i = 0; i < N0; i++) G.set(sl, i * N12); }
   let nSt = 0; const lim = V3.vxLim || null; /* 1.783 : matière jusqu'à la fin d'une face indexée */
   for (const tp of tps) { if (lim && lim.done) break; const tool = S.tools.find(x => x.id === tp.toolId); if (!tool || !tp.moves || (tp.face === 2)) continue; if (tool.type === 'thread') continue;
     const R0 = Math.max(c * 0.5, tool.dia / 2), pf = toolProf(tool), NT = 48, PT = new Float32Array(NT + 1); for (let k = 0; k <= NT; k++) PT[k] = pf(R0 * k / NT);
@@ -961,7 +962,7 @@ function vxBuild(tps, q) {
     for (const m of mv) { if (m.g === 4 || typeof m.x !== 'number') { continue; }
       let u, l, h, ph; if (idx) { u = alongX ? m.x : m.y; l = alongX ? m.y : m.x; h = m.z + Rs; ph = m.a / Rs; } else { u = alongX ? m.x : m.y; const v = alongX ? m.y : m.x; l = 0; h = m.z + Rs; ph = v / Rs; }
       const cur = { u, l, h, ph, g: m.g };
-      if (pr && (cur.h < Rs + 1e-6 || pr.h < Rs + 1e-6) && Math.abs(cur.ph - pr.ph) < Math.PI) { const dv = (cur.ph - pr.ph) * Math.max(cur.h, pr.h), L = Math.hypot(cur.u - pr.u, cur.l - pr.l, cur.h - pr.h, dv), n = Math.max(1, Math.ceil(L / (0.6 * c)));
+      if (pr && (cur.h < RX + 1e-6 || pr.h < RX + 1e-6) && Math.abs(cur.ph - pr.ph) < Math.PI) { const dv = (cur.ph - pr.ph) * Math.max(cur.h, pr.h), L = Math.hypot(cur.u - pr.u, cur.l - pr.l, cur.h - pr.h, dv), n = Math.max(1, Math.ceil(L / (0.6 * c)));
         for (let s = 1; s <= n; s++) { const f = s / n; stamp(pr.u + (cur.u - pr.u) * f, pr.l + (cur.l - pr.l) * f, pr.h + (cur.h - pr.h) * f, pr.ph + (cur.ph - pr.ph) * f); }
       }
       pr = cur; } }

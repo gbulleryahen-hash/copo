@@ -22,10 +22,10 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/tokens.css?v=1.808">
-<link rel="stylesheet" href="css/machine.css?v=1.808">
-<link rel="stylesheet" href="css/copo.css?v=1.808">
-<script src="js/demarrage.js?v=1.808"></script>
+<link rel="stylesheet" href="css/tokens.css?v=1.809">
+<link rel="stylesheet" href="css/machine.css?v=1.809">
+<link rel="stylesheet" href="css/copo.css?v=1.809">
+<script src="js/demarrage.js?v=1.809"></script>
 <style>.testbadge{margin-left:8px;padding:2px 7px;border-radius:5px;background:#d9480f;color:#fff;font:700 11px/1.4 inherit;letter-spacing:.06em;align-self:center}</style>
 </head>
 <body>
@@ -952,7 +952,7 @@
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.808</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>1.809</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1045,8 +1045,8 @@
           </div></div>
           <div data-show="vcarve" class="clrlist" id="fClrBox"><span class="clrh">Fraises de dégagement (fonds plats)</span><ol id="fClrList"></ol><span class="hint" id="fClrNone">Aucune : la fraise en V vide les fonds plats.</span><span class="hint" id="ilClrNote" hidden>Sur relief : le dégagement suit le fond de la femelle (parcours séparé, placé avant le mâle).</span><button type="button" class="ghost" data-act="tpClrLib" title="Choisir dans la bibliothèque d’outils">+ Ajouter une fraise…</button></div>
           <div data-show="pocket"><p class="sw-h">Stratégie</p>
-            <div class="seg strat strat4 strat5" data-f="strategy"><button value="rings" title="Spirale de l’intérieur vers l’extérieur : part du milieu et s’élargit jusqu’au bord"><i data-sfig="rings"></i><span>Spirale int. → ext.</span></button><button value="ringsIn" title="Spirale de l’extérieur vers l’intérieur : le bord d’abord, puis vers le milieu"><i data-sfig="ringsIn"></i><span>Spirale ext. → int.</span></button><button value="zigzag" title="Aller-retour : lignes parallèles, sans passe de contour (bords légèrement festonnés)"><i data-sfig="zigzag"></i><span>Aller-retour</span></button><button value="raster" title="Aller-retour avec contour : lignes parallèles puis un tour du bord pour le nettoyer"><i data-sfig="raster"></i><span>Aller-retour + contour</span></button><button value="adaptive" title="Adaptative : la fraise ne prend jamais plus qu’une fine tranche de matière, même dans les coins. Pas latéral conseillé 15 à 20 %, avec des passes 2 à 3 fois plus profondes"><i data-sfig="adaptive"></i><span>Adaptative</span></button><button value="texture" title="Texture : de petites passes courtes à profondeur et direction variables, comme du bois taillé à la gouge ou du métal martelé (fraise boule ou en V)"><i data-sfig="texture"></i><span>Texture</span></button><button value="cyl" id="stratCyl" hidden title="Cylindrage (projet rotatif) : ramène le brut ou un rondin à un diamètre, en hélice comme sur un tour"><i data-sfig="cyl"></i><span>Cylindrage</span></button></div>
-            <div id="cyRow" class="g2" hidden><label title="Diamètre de la pièce après le cylindrage">Diamètre final (mm)<input data-u="len" type="number" data-f="cyD" step="0.1" min="0.1"></label><label title="Plus grand diamètre du brut (vide : celui du projet). Pour un rondin irrégulier, mettez son plus grand diamètre.">Diamètre de départ (mm)<input data-u="len" type="number" data-f="cyD0" step="0.1" min="0.1" placeholder="brut"></label><p class="hint">La longueur cylindrée est celle du vecteur, le long de l’axe ; la fraise n’en dépasse pas les bouts. Pas latéral = pas de l’hélice ; profondeur par passe = passe radiale.</p></div><div id="txRow" class="g2" hidden><label title="Longueur de chaque coup de gouge (vide : 3 fois le diamètre de la fraise)">Longueur des passes (mm)<input data-u="len" type="number" data-f="txLen" step="0.5" min="0.5" placeholder="auto"></label><label title="Part de hasard sur la longueur, la direction et la profondeur de chaque passe">Hasard (%)<input type="number" data-f="txVar" step="5" min="0" max="100" placeholder="40"></label><label>Motif<select data-f="txPat"><option value="rand">Aléatoire (gouge)</option><option value="brick">En briques</option><option value="scale">Écailles (martelé)</option></select></label><label title="Change le tirage au hasard sans changer les réglages">Variante<input type="number" data-f="txSeed" step="1" min="1" placeholder="1"></label><p class="hint">Profondeur du parcours = creux le plus profond ; pas latéral = écart entre les rangées de passes.</p></div>
+            <div class="seg strat strat4 strat5" data-f="strategy"><button value="rings" title="Spirale de l’intérieur vers l’extérieur : part du milieu et s’élargit jusqu’au bord"><i data-sfig="rings"></i><span>Spirale int. → ext.</span></button><button value="ringsIn" title="Spirale de l’extérieur vers l’intérieur : le bord d’abord, puis vers le milieu"><i data-sfig="ringsIn"></i><span>Spirale ext. → int.</span></button><button value="zigzag" title="Aller-retour : lignes parallèles, sans passe de contour (bords légèrement festonnés)"><i data-sfig="zigzag"></i><span>Aller-retour</span></button><button value="raster" title="Aller-retour avec contour : lignes parallèles puis un tour du bord pour le nettoyer"><i data-sfig="raster"></i><span>Aller-retour + contour</span></button><button value="adaptive" title="Adaptative : la fraise ne prend jamais plus qu’une fine tranche de matière, même dans les coins. Pas latéral conseillé 15 à 20 %, avec des passes 2 à 3 fois plus profondes"><i data-sfig="adaptive"></i><span>Adaptative</span></button><button value="texture" title="Texture : de petites passes courtes à profondeur et direction variables, comme du bois taillé à la gouge ou du métal martelé (fraise boule ou en V)"><i data-sfig="texture"></i><span>Texture</span></button><button value="cyl" id="stratCyl" hidden title="Cylindrage (projet rotatif) : ramène le brut ou un rondin à un diamètre, en hélice comme sur un tour"><i data-sfig="cyl"></i><span>Cylindrage</span></button><button value="flats" id="stratFlats" hidden title="Faces planes (projet rotatif) : A bloqué sur chaque face, la fraise dresse la face à plat jusqu’à la cote sur plats (carré, hexagone, octogone…)"><i data-sfig="flats"></i><span>Faces planes</span></button></div>
+            <div id="cyRow" class="g2" hidden><label title="Diamètre de la pièce après le cylindrage">Diamètre final (mm)<input data-u="len" type="number" data-f="cyD" step="0.1" min="0.1"></label><label title="Plus grand diamètre du brut (vide : celui du projet). Pour un rondin irrégulier, mettez son plus grand diamètre.">Diamètre de départ (mm)<input data-u="len" type="number" data-f="cyD0" step="0.1" min="0.1" placeholder="brut"></label><p class="hint">La longueur cylindrée est celle du vecteur, le long de l’axe ; la fraise n’en dépasse pas les bouts. Pas latéral = pas de l’hélice ; profondeur par passe = passe radiale.</p></div><div id="fcRow" class="g2" hidden><label title="Nombre de faces régulières autour de l’axe : 4 = carré, 6 = hexagone, 8 = octogone">Nombre de faces<input type="number" data-f="fcN" step="1" min="2" max="24" placeholder="4"></label><label title="Distance entre deux faces opposées après l’usinage">Cote sur plats (mm)<input data-u="len" type="number" data-f="fcW" step="0.1" min="0.1"></label><label title="Angle A de la première face (0 = dessus)">Angle de la 1re face (°)<input type="number" data-f="fcA0" step="1" placeholder="0"></label><p class="hint">A est bloqué sur chaque face, la fraise reste verticale et balaie la face à plat. Longueur = celle du vecteur le long de l’axe ; pas latéral et profondeur par passe comme une poche.</p></div><div id="txRow" class="g2" hidden><label title="Longueur de chaque coup de gouge (vide : 3 fois le diamètre de la fraise)">Longueur des passes (mm)<input data-u="len" type="number" data-f="txLen" step="0.5" min="0.5" placeholder="auto"></label><label title="Part de hasard sur la longueur, la direction et la profondeur de chaque passe">Hasard (%)<input type="number" data-f="txVar" step="5" min="0" max="100" placeholder="40"></label><label>Motif<select data-f="txPat"><option value="rand">Aléatoire (gouge)</option><option value="brick">En briques</option><option value="scale">Écailles (martelé)</option></select></label><label title="Change le tirage au hasard sans changer les réglages">Variante<input type="number" data-f="txSeed" step="1" min="1" placeholder="1"></label><p class="hint">Profondeur du parcours = creux le plus profond ; pas latéral = écart entre les rangées de passes.</p></div>
           <label id="rasterAngRow">Angle du balayage (°)<input type="number" data-f="rasterAng" step="15"></label>
             <label class="chk" id="ringSharpRow" title="Par défaut, la fraise passe d’un anneau au suivant par une courbe et arrondit les coins des anneaux intérieurs : la machine ne ralentit plus à chaque anneau. Cochez pour revenir aux liaisons droites et aux coins vifs partout. La paroi garde toujours ses coins vifs."><input type="checkbox" data-f="ringSharp"> Liaisons droites et coins vifs (sans lissage des anneaux)</label>
           </div>
@@ -1541,10 +1541,10 @@
     <div class="row"><button data-act="sfStock">Taille du brut</button><label class="chk"><input type="checkbox" id="sfOver"> Déborder d’un demi-diamètre de fraise (bords nets)</label></div>
     <label>Fraise<select id="sfTool"></select></label>
     <div class="g2">
-      <label id="sfDRow">Profondeur totale<input data-u="len" type="number" id="sfD" step="0.1" min="0.01"></label><label id="sfCDRow" hidden title="Diamètre de la pièce après le cylindrage">Diamètre final<input data-u="len" type="number" id="sfCD" step="0.1" min="0.1"></label><label id="sfCD0Row" hidden title="Plus grand diamètre du brut : pour un rondin irrégulier, mettez son plus grand diamètre">Diamètre de départ<input data-u="len" type="number" id="sfCD0" step="0.1" min="0.1"></label>
+      <label id="sfDRow">Profondeur totale<input data-u="len" type="number" id="sfD" step="0.1" min="0.01"></label><label id="sfCDRow" hidden title="Diamètre de la pièce après le cylindrage">Diamètre final<input data-u="len" type="number" id="sfCD" step="0.1" min="0.1"></label><label id="sfFNRow" hidden title="4 = carré, 6 = hexagone, 8 = octogone">Nombre de faces<input type="number" id="sfFN" step="1" min="2" max="24"></label><label id="sfFWRow" hidden title="Distance entre deux faces opposées après l’usinage">Cote sur plats<input data-u="len" type="number" id="sfFW" step="0.1" min="0.1"></label><label id="sfCD0Row" hidden title="Plus grand diamètre du brut : pour un rondin irrégulier, mettez son plus grand diamètre">Diamètre de départ<input data-u="len" type="number" id="sfCD0" step="0.1" min="0.1"></label>
       <label>Profondeur par passe<input data-u="len" type="number" id="sfP" step="0.1" min="0.01"></label>
       <label>Pas latéral (% du diamètre)<input type="number" id="sfStep" step="1" min="5" max="95"></label>
-      <label>Trajet<select id="sfStrat"><option value="rings">Spirale</option><option value="zigzag">Aller-retour en X</option><option value="zigzag90">Aller-retour en Y</option><option value="cyl" id="sfCylOpt" hidden>Cylindrage (hélice)</option></select></label>
+      <label>Trajet<select id="sfStrat"><option value="rings">Spirale</option><option value="zigzag">Aller-retour en X</option><option value="zigzag90">Aller-retour en Y</option><option value="cyl" id="sfCylOpt" hidden>Cylindrage (hélice)</option><option value="flats" id="sfFlatsOpt" hidden>Faces planes (indexées)</option></select></label>
       <label>Sens de coupe<select id="sfDir"><option value="climb">Avalant</option><option value="conv">Opposition</option></select></label>
     </div>
     <p class="hint mono" id="sfInfo"></p>
@@ -1669,31 +1669,31 @@
 <script src="lib/d3-delaunay.js"></script>
 <script src="lib/vor-wasm.js"></script>
 <script src="lib/adaptive-wasm.js"></script>
-<script src="js/langues.js?v=1.808"></script>
+<script src="js/langues.js?v=1.809"></script>
 <script src="js/version-test.js"></script>
-<script src="lang/en.js?v=1.808"></script>
-<script src="data/post-processeurs.js?v=1.808"></script>
-<script src="data/outils-defaut.js?v=1.808"></script>
-<script src="data/exemples.js?v=1.808"></script>
-<script src="data/icones-relief.js?v=1.808"></script>
-<script src="data/machines.js?v=1.808"></script>
-<script src="js/core.js?v=1.808"></script>
-<script src="js/geometry.js?v=1.808"></script>
-<script src="js/toolpaths.js?v=1.808"></script>
-<script src="js/gcode.js?v=1.808"></script>
-<script src="js/shapes.js?v=1.808"></script>
-<script src="js/app.js?v=1.808"></script>
-<script src="js/drawing.js?v=1.808"></script>
-<script src="js/pcb.js?v=1.808"></script>
-<script src="js/ui.js?v=1.808"></script>
-<script src="js/gadgets.js?v=1.808"></script>
-<script src="js/panels.js?v=1.808"></script>
-<script src="js/simulation.js?v=1.808"></script>
-<script src="js/relief.js?v=1.808"></script>
-<script src="js/texture.js?v=1.808"></script><script src="js/relief2.js?v=1.808"></script><script src="js/relief3.js?v=1.808"></script><script src="js/repete.js?v=1.808"></script><script src="js/sculpt.js?v=1.808"></script><script src="js/enveloppe.js?v=1.808"></script><script src="js/imagev.js?v=1.808"></script><script src="js/origines.js?v=1.808"></script><script src="js/motifs.js?v=1.808"></script><script src="js/cotes.js?v=1.808"></script>
-<script src="js/startup.js?v=1.808"></script>
-<script src="js/machine.js?v=1.808"></script>
-<script src="js/ia.js?v=1.808"></script>
+<script src="lang/en.js?v=1.809"></script>
+<script src="data/post-processeurs.js?v=1.809"></script>
+<script src="data/outils-defaut.js?v=1.809"></script>
+<script src="data/exemples.js?v=1.809"></script>
+<script src="data/icones-relief.js?v=1.809"></script>
+<script src="data/machines.js?v=1.809"></script>
+<script src="js/core.js?v=1.809"></script>
+<script src="js/geometry.js?v=1.809"></script>
+<script src="js/toolpaths.js?v=1.809"></script>
+<script src="js/gcode.js?v=1.809"></script>
+<script src="js/shapes.js?v=1.809"></script>
+<script src="js/app.js?v=1.809"></script>
+<script src="js/drawing.js?v=1.809"></script>
+<script src="js/pcb.js?v=1.809"></script>
+<script src="js/ui.js?v=1.809"></script>
+<script src="js/gadgets.js?v=1.809"></script>
+<script src="js/panels.js?v=1.809"></script>
+<script src="js/simulation.js?v=1.809"></script>
+<script src="js/relief.js?v=1.809"></script>
+<script src="js/texture.js?v=1.809"></script><script src="js/relief2.js?v=1.809"></script><script src="js/relief3.js?v=1.809"></script><script src="js/repete.js?v=1.809"></script><script src="js/sculpt.js?v=1.809"></script><script src="js/enveloppe.js?v=1.809"></script><script src="js/imagev.js?v=1.809"></script><script src="js/origines.js?v=1.809"></script><script src="js/motifs.js?v=1.809"></script><script src="js/cotes.js?v=1.809"></script>
+<script src="js/startup.js?v=1.809"></script>
+<script src="js/machine.js?v=1.809"></script>
+<script src="js/ia.js?v=1.809"></script>
 
 </body>
 </html>
