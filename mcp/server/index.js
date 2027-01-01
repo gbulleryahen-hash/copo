@@ -5,7 +5,7 @@
 // (js/ia.js) et le montre en aperçu : l'utilisateur applique ou refuse dans COPO. Node 18 ou plus, aucune dépendance.
 'use strict';
 const http = require('node:http'), crypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const VERSION = '1.1.0', PORT = +process.env.COPO_PORT || 8770, CACHE = path.join(os.homedir(), '.copo-mcp-tools.json');
+const VERSION = '1.2.0', PORT = +process.env.COPO_PORT || 8770, CACHE = path.join(os.homedir(), '.copo-mcp-tools.json');
 const log = (...a) => process.stderr.write('[copo-mcp] ' + a.join(' ') + '\n');
 
 // ---------- WebSocket minimal (serveur, trames texte) ----------
@@ -34,7 +34,8 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
 /* 1.739 (audit du code) : seules les pages de COPO peuvent se connecter (site en ligne, copie locale ou fichier ouvert depuis le disque) :
    une autre page ouverte dans le navigateur ne peut plus se faire passer pour COPO. COPO_ORIGINS=a,b ajoute d'autres adresses. */
 const ORIGINS = ['https://gbulleryahen-hash.github.io', 'null', ...String(process.env.COPO_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean)];
-const originOk = o => !o || ORIGINS.includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o) || /^file:\/\//.test(o);
+/* 1.2.0 : le site copo-cnc.fr (avec ou sans www, et ses sous-domaines) */
+const originOk = o => !o || ORIGINS.includes(o) || /^https?:\/\/([a-z0-9-]+\.)*copo-cnc\.fr(:\d+)?$/i.test(o) || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o) || /^file:\/\//.test(o);
 srv.on('upgrade', (q, sock) => { const key = q.headers['sec-websocket-key']; if (!key || (q.headers.upgrade || '').toLowerCase() !== 'websocket') { sock.destroy(); return; }
   if (!originOk(q.headers.origin)) { log('connexion refusée depuis ' + q.headers.origin + ' (pas une page de COPO)'); sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
   const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
