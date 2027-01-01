@@ -7,6 +7,7 @@ const IA_PROV = {
   openai: { n: 'OpenAI', base: 'https://api.openai.com/v1' },
   gemini: { n: 'Google (Gemini)', base: 'https://generativelanguage.googleapis.com/v1beta/openai' },
   mistral: { n: 'Mistral', base: 'https://api.mistral.ai/v1' },
+  deepseek: { n: 'DeepSeek', base: 'https://api.deepseek.com' }, /* 27.1.12 : API compatible OpenAI, appelable depuis la page */
 };
 const IA_LOCAL = { ollama: { n: 'Ollama', url: 'http://localhost:11434/v1' }, lmstudio: { n: 'LM Studio', url: 'http://localhost:1234/v1' } };
 const IA = { msgs: [], busy: false, stop: false, prop: null, open: false };
