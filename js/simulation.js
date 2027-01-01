@@ -161,7 +161,7 @@ function relHeightFn(items, f2) {
   const U = [], seen = new Map(); for (const o of L) { const G = !o.it.twin && relGrpOf(o.it); if (!G) { U.push(o); continue; } let u = seen.get(G.id); if (!u) { u = { grp: G, mem: [] }; seen.set(G.id, u); U.push(u); } u.mem.push(o); }
   for (const u of U) if (u.grp) { u.gb = Math.min(...u.mem.map(o => o.topZ - relZH(o.it))); u.gt = Math.max(...u.mem.map(o => o.topZ)); u.dz = +u.grp.dz || 0; u.m = u.grp.mode || 'add'; }
   const one = (o, x, y, cur) => { const dx = x - o.it.x, dy = y - o.it.y, lu = dx * o.cs + dy * o.sn, lv = -dx * o.sn + dy * o.cs; if (Math.abs(lu) > o.hw || Math.abs(lv) > o.hh) return cur;
-    const v = o.ex ? o.ex(lu / o.it.w + 0.5, 0.5 - lv / o.it.h) : (o.it.edge ? relSampleN : relSample)(o.f, o.g.nx, o.g.ny, lu / o.it.w + 0.5, 0.5 - lv / o.it.h); if (v !== v) return cur; /* relief généré : hauteur exacte (pas de facettes de la grille) */ const h = relHt(o.P, o.zH, o.inv, v, lu / o.it.w + 0.5, 0.5 - lv / o.it.h), bot = o.topZ - o.zH - o.P.b, m = o.mode;
+    const v = o.ex ? o.ex(lu / o.it.w + 0.5, 0.5 - lv / o.it.h) : relSample(o.f, o.g.nx, o.g.ny, lu / o.it.w + 0.5, 0.5 - lv / o.it.h); if (v !== v) return cur; /* relief généré : hauteur exacte (pas de facettes de la grille) */ const h = relHt(o.P, o.zH, o.inv, v, lu / o.it.w + 0.5, 0.5 - lv / o.it.h), bot = o.topZ - o.zH - o.P.b, m = o.mode;
     let w = 0; if (m === 'blend') { const t = Math.min(1, Math.min(o.hw - Math.abs(lu), o.hh - Math.abs(lv)) / o.fe); w = 0.5 * t * t * (3 - 2 * t); }
     return relComb(cur, m, h, bot, o.topZ, w); };
   const fn = (x, y) => { if (f2) [x, y] = flipPt([x, y]); let cur = NaN;

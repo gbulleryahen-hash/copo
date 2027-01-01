@@ -22,10 +22,10 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/tokens.css?v=27.1.4">
-<link rel="stylesheet" href="css/machine.css?v=27.1.4">
-<link rel="stylesheet" href="css/copo.css?v=27.1.4">
-<script src="js/demarrage.js?v=27.1.4"></script>
+<link rel="stylesheet" href="css/tokens.css?v=27.1.5">
+<link rel="stylesheet" href="css/machine.css?v=27.1.5">
+<link rel="stylesheet" href="css/copo.css?v=27.1.5">
+<script src="js/demarrage.js?v=27.1.5"></script>
 </head>
 <body>
 
@@ -550,7 +550,7 @@
             <label class="chk" id="rlLinkRow"><input type="checkbox" id="rlLink"> Lié à l’image du dessin (suit sa position, sa taille et son angle)</label>
             <label class="chk" id="rlInvRow"><input type="checkbox" id="rlInv"> Inverser (le foncé est en haut)</label>
             <div id="rlTexRow" class="rltexrow" hidden><button type="button" data-act="relTexEdit" title="Rouvre la recette de cette texture : bibliothèque, curseurs, recette">Modifier la texture…</button><p class="hint tex-err" id="rlTexErr" aria-live="polite"></p></div>
-            <label class="chk" id="rlEdgeRow" hidden title="Image détourée (fond transparent) : au bord, la hauteur reste celle de l’intérieur ; le fond transparent et le liseré sombre du détourage ne la font plus descendre. La paroi du bord reste droite et nette, sans dents."><input type="checkbox" id="rlEdge"> Bord net (image détourée)</label>
+            <label class="chk" id="rlEdgeRow" hidden title="Image détourée (fond transparent) : près du bord, la hauteur descend doucement jusqu’à zéro sur 3 pixels. La paroi du bord n’a plus de hauteur, donc plus de dents ni de coulures, quel que soit le liseré de l’image."><input type="checkbox" id="rlEdge"> Bord fondu (image détourée)</label>
             <div id="rlCutRow" title="Pour les images sur fond noir (JPG) : les pixels plus sombres que le seuil deviennent transparents, sans aucun relief ; le reste du relief part de zéro au bord, sans marche.">
               <label class="chk"><input type="checkbox" id="rlCut"> Fond noir → transparent, aucun relief (seuil)</label>
               <label id="rlCutSRow">Seuil <span id="rlCutv" class="mono"></span><input type="range" id="rlCutS" min="1" max="60" step="1"></label>
@@ -951,7 +951,7 @@
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>27.1.4</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>27.1.5</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1670,30 +1670,30 @@
 <script src="lib/d3-delaunay.js"></script>
 <script src="lib/vor-wasm.js"></script>
 <script src="lib/adaptive-wasm.js"></script>
-<script src="js/langues.js?v=27.1.4"></script>
-<script src="lang/en.js?v=27.1.4"></script>
-<script src="data/post-processeurs.js?v=27.1.4"></script>
-<script src="data/outils-defaut.js?v=27.1.4"></script>
-<script src="data/exemples.js?v=27.1.4"></script>
-<script src="data/icones-relief.js?v=27.1.4"></script>
-<script src="data/machines.js?v=27.1.4"></script>
-<script src="js/core.js?v=27.1.4"></script>
-<script src="js/geometry.js?v=27.1.4"></script>
-<script src="js/toolpaths.js?v=27.1.4"></script>
-<script src="js/gcode.js?v=27.1.4"></script>
-<script src="js/shapes.js?v=27.1.4"></script>
-<script src="js/app.js?v=27.1.4"></script>
-<script src="js/drawing.js?v=27.1.4"></script>
-<script src="js/pcb.js?v=27.1.4"></script>
-<script src="js/ui.js?v=27.1.4"></script>
-<script src="js/gadgets.js?v=27.1.4"></script>
-<script src="js/panels.js?v=27.1.4"></script>
-<script src="js/simulation.js?v=27.1.4"></script>
-<script src="js/relief.js?v=27.1.4"></script>
-<script src="js/texture.js?v=27.1.4"></script><script src="js/relief2.js?v=27.1.4"></script><script src="js/relief3.js?v=27.1.4"></script><script src="js/repete.js?v=27.1.4"></script><script src="js/sculpt.js?v=27.1.4"></script><script src="js/enveloppe.js?v=27.1.4"></script><script src="js/imagev.js?v=27.1.4"></script><script src="js/origines.js?v=27.1.4"></script><script src="js/motifs.js?v=27.1.4"></script><script src="js/cotes.js?v=27.1.4"></script>
-<script src="js/startup.js?v=27.1.4"></script>
-<script src="js/machine.js?v=27.1.4"></script>
-<script src="js/ia.js?v=27.1.4"></script>
+<script src="js/langues.js?v=27.1.5"></script>
+<script src="lang/en.js?v=27.1.5"></script>
+<script src="data/post-processeurs.js?v=27.1.5"></script>
+<script src="data/outils-defaut.js?v=27.1.5"></script>
+<script src="data/exemples.js?v=27.1.5"></script>
+<script src="data/icones-relief.js?v=27.1.5"></script>
+<script src="data/machines.js?v=27.1.5"></script>
+<script src="js/core.js?v=27.1.5"></script>
+<script src="js/geometry.js?v=27.1.5"></script>
+<script src="js/toolpaths.js?v=27.1.5"></script>
+<script src="js/gcode.js?v=27.1.5"></script>
+<script src="js/shapes.js?v=27.1.5"></script>
+<script src="js/app.js?v=27.1.5"></script>
+<script src="js/drawing.js?v=27.1.5"></script>
+<script src="js/pcb.js?v=27.1.5"></script>
+<script src="js/ui.js?v=27.1.5"></script>
+<script src="js/gadgets.js?v=27.1.5"></script>
+<script src="js/panels.js?v=27.1.5"></script>
+<script src="js/simulation.js?v=27.1.5"></script>
+<script src="js/relief.js?v=27.1.5"></script>
+<script src="js/texture.js?v=27.1.5"></script><script src="js/relief2.js?v=27.1.5"></script><script src="js/relief3.js?v=27.1.5"></script><script src="js/repete.js?v=27.1.5"></script><script src="js/sculpt.js?v=27.1.5"></script><script src="js/enveloppe.js?v=27.1.5"></script><script src="js/imagev.js?v=27.1.5"></script><script src="js/origines.js?v=27.1.5"></script><script src="js/motifs.js?v=27.1.5"></script><script src="js/cotes.js?v=27.1.5"></script>
+<script src="js/startup.js?v=27.1.5"></script>
+<script src="js/machine.js?v=27.1.5"></script>
+<script src="js/ia.js?v=27.1.5"></script>
 
 </body>
 </html>

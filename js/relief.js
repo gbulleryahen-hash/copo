@@ -27,7 +27,7 @@ function drawImages(C) {
   }
 }
 // hauteur (0..1) du relief à un point local, NaN là où il n'a pas de matière (trou d'une extrusion, fond transparent…)
-function relAtLocal(it, lu, lv) { const f = relSrc(it), g = relGrid[it.id]; if (!f || !g) return NaN; const su = it.fx ? 0.5 - lu / it.w : lu / it.w + 0.5, sv = it.fy ? 0.5 + lv / it.h : 0.5 - lv / it.h; if (it.kind === 'image') { const i = Math.round(Math.max(0, Math.min(1, su)) * (g.nx - 1)), j = Math.round(Math.max(0, Math.min(1, sv)) * (g.ny - 1)); if (!(relSample(relMaskF(it), g.nx, g.ny, su, sv) >= 0.5)) return NaN; } const v = (it.edge ? relSampleN : relSample)(f, g.nx, g.ny, su, sv); return v !== v ? NaN : (it.invert ? 1 - v : v); }
+function relAtLocal(it, lu, lv) { const f = relSrc(it), g = relGrid[it.id]; if (!f || !g) return NaN; const su = it.fx ? 0.5 - lu / it.w : lu / it.w + 0.5, sv = it.fy ? 0.5 + lv / it.h : 0.5 - lv / it.h; if (it.kind === 'image') { const i = Math.round(Math.max(0, Math.min(1, su)) * (g.nx - 1)), j = Math.round(Math.max(0, Math.min(1, sv)) * (g.ny - 1)); if (!(relSample(relMaskF(it), g.nx, g.ny, su, sv) >= 0.5)) return NaN; } const v = relSample(f, g.nx, g.ny, su, sv); return v !== v ? NaN : (it.invert ? 1 - v : v); }
 // matière du relief au point local ou tout près (rayon r) : un STL ajouré ou une fine gravure reste facile à attraper
 function relNear(it, lu, lv, r) { if (relAtLocal(it, lu, lv) === relAtLocal(it, lu, lv)) return true; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; for (const rr of [r * 0.5, r]) { const v = relAtLocal(it, lu + rr * Math.cos(a), lv + rr * Math.sin(a)); if (v === v) return true; } } return false; }
 function relPickAt(p, r) { let best = null, ba = Infinity; // parmi les reliefs qui ont de la matière sous le curseur (ou tout près), le plus petit : souvent celui posé sur l'autre
@@ -163,21 +163,21 @@ function relUnpack(o) { if (!o || !o.b64) return null; const s = atob(o.b64), b 
 const relGid = (() => { const W = new WeakMap(); let n = 0; return g => { if (!g) return 0; let v = W.get(g); if (!v) { v = ++n; W.set(g, v); } return v; }; })();
 function relStore(id, g) { relGrid[id] = g; relSm.delete(id); idbPutImg('rel_' + id, relPack(g)).catch(() => { }); }
 // grille lissée (flou en boîte, 2 passes), en Float32 avec NaN pour le vide
-/* 27.1.3 : liseré du détourage : les cellules à moins de K pixels du fond prennent la plus grande hauteur de leurs voisines plus intérieures si elles sont plus basses (une image détourée a souvent un bord sombre, antialiasé) */
-function relRim(f, d, nx, ny, K) { const N = nx * ny, D = new Uint8Array(N).fill(255), Q = []; for (let q = 0; q < N; q++) if (!d[q]) { D[q] = 0; Q.push(q); }
-  for (let k = 0; k < Q.length; k++) { const q = Q[k], i = q % nx, j = (q - i) / nx; if (D[q] >= K + 1) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= nx || y >= ny) continue; const r = y * nx + x; if (D[r] > D[q] + 1) { D[r] = D[q] + 1; Q.push(r); } } }
-  for (let p = K; p >= 1; p--) for (let q = 0; q < N; q++) { if (D[q] !== p) continue; const i = q % nx, j = (q - i) / nx; let b = -1; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const x = i + a, y = j + c; if ((a || c) && x >= 0 && y >= 0 && x < nx && y < ny) { const r = y * nx + x; if (D[r] > p && f[r] > b) b = f[r]; } } if (b > f[q]) f[q] = b; } }
+/* 27.1.5 : bord fondu : près du détourage, la hauteur descend jusqu'à zéro sur W pixels ; la paroi du bord n'a plus de hauteur, donc plus de dents
+   (27.1.3 faisait l'inverse, le bord prenait la hauteur de l'intérieur : paroi plus haute, défauts plus visibles) */
+function relFeather(f, d, nx, ny, W) { const N = nx * ny, D = new Uint8Array(N).fill(255), Q = []; for (let q = 0; q < N; q++) if (!d[q]) { D[q] = 0; Q.push(q); }
+  for (let k = 0; k < Q.length; k++) { const q = Q[k], i = q % nx, j = (q - i) / nx; if (D[q] > W) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= nx || y >= ny) continue; const r = y * nx + x; if (D[r] > D[q] + 1) { D[r] = D[q] + 1; Q.push(r); } } }
+  for (let q = 0; q < N; q++) if (D[q] && D[q] <= W + 1) { const t = Math.max(0, Math.min(1, (D[q] - 0.5) / W)); f[q] *= t * t * (3 - 2 * t); } }
 function relSrc(it) {
-  const g = relGrid[it.id]; if (!g) return null; const cut = it.kind === 'image' ? (+it.cut || 0) / 100 : 0, im = it.kind === 'image' && it.im ? it.im : null, k = it.id + ':' + (it.smooth || 0) + ':' + cut + ':' + (it.edge ? 'e' : '') + ':' + relGid(g) + (im ? JSON.stringify(im) : ''); if (relSm.has(it.id) && relSm.get(it.id).k === k) return relSm.get(it.id).f;
+  const g = relGrid[it.id]; if (!g) return null; const cut = it.kind === 'image' ? (+it.cut || 0) / 100 : 0, im = it.kind === 'image' && it.im ? it.im : null, k = it.id + ':' + (it.smooth || 0) + ':' + cut + ':' + (it.edge ? 'f' : '') + ':' + relGid(g) + (im ? JSON.stringify(im) : ''); if (relSm.has(it.id) && relSm.get(it.id).k === k) return relSm.get(it.id).f;
   const { nx, ny, d } = g, f = new Float32Array(nx * ny), img = it.kind === 'image'; for (let i = 0; i < f.length; i++) f[i] = d[i] ? (d[i] - 1) / 65534 : img ? 0 : NaN; // image : le transparent compte comme du noir
   if (cut > 0) for (let i = 0; i < f.length; i++) f[i] = Math.max(0, (f[i] - cut) / (1 - cut)); // fond noir : sous le seuil = rien, au-dessus la hauteur repart de zéro
-  const edg = img && it.edge && d.some(v => !v); /* 27.1.3 : bord net : le fond transparent ne compte plus dans l'adoucissement, et le liseré sombre du détourage (1 à 2 pixels) prend la hauteur de l'intérieur : plus de dents en bord de paroi */
-  if (edg) relRim(f, d, nx, ny, 2);
+  const edg = img && it.edge && d.some(v => !v); /* 27.1.5 : bord fondu (voir relFeather) */
   if (im && +im.dn > 0) relMedian(f, nx, ny, Math.min(3, Math.round(+im.dn))); // 1.772 : réduction du bruit (médiane 3 × 3, 1 à 3 passes), avant l'adoucissement
-  if (edg) for (let i = 0; i < f.length; i++) if (!d[i]) f[i] = NaN; /* le fond reste vide : ni l'adoucissement ni l'échantillonnage ne le mélangent au bord */
   const r = Math.round(it.smooth || 0);
   if (r > 0) { const tmp = new Float32Array(f.length); for (let pass = 0; pass < 2; pass++) for (const [A, B, n, m, sa, sb] of [[f, tmp, nx, ny, 1, nx], [tmp, f, ny, nx, nx, 1]]) for (let j = 0; j < m; j++) { const o = j * sb; for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let q = Math.max(0, i - r); q <= Math.min(n - 1, i + r); q++) { const v = A[o + q * sa]; if (v === v) { s += v; c++; } } B[o + i * sa] = A[o + i * sa] === A[o + i * sa] ? s / c : NaN; } } }
   if (im) relImTone(it, f, nx, ny, im);
+  if (edg) relFeather(f, d, nx, ny, 3);
   relSm.set(it.id, { k, f }); return f;
 }
 /* 1.650 : socle (mm) sous le relief, pour tous sauf les pièces en deux faces : le haut du relief reste en place, le dessin garde sa hauteur, le socle descend dessous ;
@@ -226,10 +226,6 @@ function relSample(f, nx, ny, u, v) { // u, v dans [0,1] ; bilinéaire, NaN si v
   if (p00 === p00 && p10 === p10 && p01 === p01 && p11 === p11) return (p00 * (1 - a) + p10 * a) * (1 - b) + (p01 * (1 - a) + p11 * a) * b;
   const n = [[p00, (1 - a) * (1 - b)], [p10, a * (1 - b)], [p01, (1 - a) * b], [p11, a * b]].sort((x, y) => y[1] - x[1])[0][0]; return n;
 }
-/* 27.1.3 : bilinéaire sur les seuls coins pleins (poids renormalisés) : au bord, la hauteur reste celle de l'intérieur au lieu de descendre vers le fond */
-function relSampleN(f, nx, ny, u, v) { const X = u * (nx - 1), Y = v * (ny - 1); if (X < 0 || Y < 0 || X > nx - 1 || Y > ny - 1) return NaN;
-  const i = Math.min(nx - 2, Math.floor(X)), j = Math.min(ny - 2, Math.floor(Y)), a = X - i, b = Y - j, q = j * nx + i, P = [f[q], f[q + 1], f[q + nx], f[q + nx + 1]], W = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b]; let s = 0, w = 0;
-  for (let k = 0; k < 4; k++) if (P[k] === P[k]) { s += P[k] * W[k]; w += W[k]; } return w > 1e-9 ? s / w : NaN; }
 // pièce en deux faces (modèle STL) : le relief garde le dessus du modèle, coupé au plan de joint (face 1) ; un jumeau caché, juste après lui dans la liste, porte le dessous (face 2), calculé depuis le maillage
 function relTwo(it) { return !!(it && it.two && !it.twin); }
 function relJz(it) { return relTwo(it) ? Math.max(0, Math.min(1, +it.two.jz || 0)) : 0; } // hauteur du plan de joint, 0..1 depuis le bas du modèle
@@ -314,7 +310,7 @@ function reliefCompose(cell, wantMask, maskIds, ext, tight, skipIds) { /* skipId
     const i0 = Math.max(0, Math.floor((it.x - ex - X0) / cx)), i1 = Math.min(nx - 1, Math.ceil((it.x + ex - X0) / cx)), j0 = Math.max(0, Math.floor((it.y - ey - Y0) / cy)), j1 = Math.min(ny - 1, Math.ceil((it.y + ey - Y0) / cy));
     const zH = +it.zH || 0, topZ = -(+it.top || 0), PR = relPrep(it), bot = topZ - zH - PR.b, inv = !!it.invert, mode = it.mode || 'add', CL = relClipMask(it, i0, i1, j0, j1, cx, cy, X0, Y0), cw = i1 - i0 + 1, fe = Math.max(1e-6, 0.2 * Math.min(hw, hh));
     for (let j = j0; j <= j1; j++) { const dy = Y0 + j * cy - it.y; for (let i = i0; i <= i1; i++) { const dx = X0 + i * cx - it.x, lu = dx * cs + dy * sn, lv = -dx * sn + dy * cs; if (Math.abs(lu) > hw || Math.abs(lv) > hh) continue; if (CL && !CL[(j - j0) * cw + (i - i0)]) continue;
-      const su = it.fx ? 0.5 - lu / it.w : lu / it.w + 0.5, sv = it.fy ? 0.5 + lv / it.h : 0.5 - lv / it.h, v = (it.edge ? relSampleN : relSample)(f, g.nx, g.ny, su, sv); /* 1.712 : miroir horizontal (fx) / vertical (fy) */ if (v !== v) continue;
+      const su = it.fx ? 0.5 - lu / it.w : lu / it.w + 0.5, sv = it.fy ? 0.5 + lv / it.h : 0.5 - lv / it.h, v = relSample(f, g.nx, g.ny, su, sv); /* 1.712 : miroir horizontal (fx) / vertical (fy) */ if (v !== v) continue;
       if (pf1 && pf2 && pg) { const a = relSample(pf1, pg.nx, pg.ny, su, sv), b = relSample(pf2, pg.nx, pg.ny, su, sv), zH2 = +pm.zH || 0, t2 = +pm.top || 0; if (a === a && b === b) ZM[j * nx + i] = ((-t2 - zH2 + a * zH2) + (-t2 - b * zH2)) / 2; } const h = relHt(PR, zH, inv, v, su, sv), q = j * nx + i, cur = H[q];
       if (Mk && (!maskIds || maskIds.includes(it.id)) && (it.kind !== 'image' || relSample(relMaskF(it), g.nx, g.ny, Math.max(0, Math.min(1, su)), Math.max(0, Math.min(1, sv))) >= 0.5)) { Mk[q] = 1; if (bot + relGrpDz(it) < BT[q]) BT[q] = bot + relGrpDz(it); }
       let w = 0; if (mode === 'blend') { const t = Math.min(1, Math.min(hw - Math.abs(lu), hh - Math.abs(lv)) / fe); w = 0.5 * t * t * (3 - 2 * t); } // mélanger : moyenne des deux reliefs, fondue vers les bords
