@@ -225,7 +225,10 @@ function makeSim(stock, tps, tools, rapid, target) {
       p = [m.x, m.y, m.z];
     }
   }
-  const B = new Float32Array(nx * ny); B.fill(-t); return { w, h, t, ox: X0, oy: Y0, nx, ny, cx, cy, H: new Float32Array(nx * ny), B, floor: -t - 0.01, segs, cum, thr, total: T, idx: 0, frac: 0, has2: segs.some(q => q.face === 2), coll: [], hasHold: segs.some(q => q.C), wj: !!(stock.rotary && stock.rotary.on && stock.rotary.axis !== 'y'), wi: !!(stock.rotary && stock.rotary.on && stock.rotary.axis === 'y') }; /* 1.791 : rotatif : l'empreinte de la fraise passe la couture 0°/360° (avant : coupée au bord de la grille, bande non finie le long de l'axe) */
+  /* 1.807 (issue 64) : brut rotatif à section carrée (carrelet) : au départ, les coins dépassent du cylindre inscrit (hauteur > 0 au-dessus du zéro) */
+  const RT = stock.rotary || {}, sq = !!(RT.on && RT.sect === 'square' && t > 0), H = new Float32Array(nx * ny); let H0 = null, zt = 0;
+  if (sq) { const alX = RT.axis !== 'y', Lc = alX ? h : w, R0 = t / 2; H0 = new Float32Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = alX ? Y0 + j * cy : X0 + i * cx, th = (v - Lc / 2) / Lc * 2 * Math.PI, e = R0 / Math.max(Math.abs(Math.cos(th)), Math.abs(Math.sin(th))) - R0; H0[j * nx + i] = e; if (e > zt) zt = e; } H.set(H0); }
+  const B = new Float32Array(nx * ny); B.fill(-t); return { H0, zt, w, h, t, ox: X0, oy: Y0, nx, ny, cx, cy, H, B, floor: -t - 0.01, segs, cum, thr, total: T, idx: 0, frac: 0, has2: segs.some(q => q.face === 2), coll: [], hasHold: segs.some(q => q.C), wj: !!(stock.rotary && stock.rotary.on && stock.rotary.axis !== 'y'), wi: !!(stock.rotary && stock.rotary.on && stock.rotary.axis === 'y') }; /* 1.791 : rotatif : l'empreinte de la fraise passe la couture 0°/360° (avant : coupée au bord de la grille, bande non finie le long de l'axe) */
 }
 /* petite empreinte (quelques dizaines de points) : le calcul direct est plus rapide */
 function simStampD(S3, x, y, z, K, face) {
@@ -235,9 +238,9 @@ function simStampD(S3, x, y, z, K, face) {
   for (let k = 0; k < n; k++) { const i = ci + di[k], j = cj + dj[k]; if (i < 0 || j < 0 || i >= nx || j >= ny) continue; const q = j * nx + i, v = z + dz[k]; if (v < H[q]) H[q] = v < floor ? floor : v; }
 }
 function simSegD(S3, s, f0, f1) {
-  const a = s.a, b = s.b; if (a[2] >= 0 && b[2] >= 0) return;
+  const a = s.a, b = s.b, ZT = S3.zt || 0; if (a[2] >= ZT && b[2] >= ZT) return;
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]) * (f1 - f0), st = Math.max(1, Math.ceil(len / (Math.min(S3.cx, S3.cy) * 0.5)));
-  for (let k = 0; k <= st; k++) { const f = f0 + (f1 - f0) * k / st, z = a[2] + (b[2] - a[2]) * f; if (z >= 0) continue; simStampD(S3, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, z, s.K, s.face); }
+  for (let k = 0; k <= st; k++) { const f = f0 + (f1 - f0) * k / st, z = a[2] + (b[2] - a[2]) * f; if (z >= ZT) continue; simStampD(S3, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, z, s.K, s.face); }
 }
 /* empreinte rangée par lignes (j) : début et longueur de chaque ligne, pour des boucles contiguës */
 function kRows(K) {
@@ -277,11 +280,11 @@ function simStampC(S3, ci, cj, z, K, face) {
 /* dans un même appel, l'ordre des tampons ne change rien (on garde toujours le plus bas) : les échantillons successifs sur la même maille sont fusionnés (seul le plus bas compte), et un segment qui descend est parcouru à l'envers, du point le plus bas au plus haut, pour que chaque tampon soit presque entièrement couvert par le précédent. L'état à la fin de l'appel est identique */
 function simSeg(S3, s, f0, f1) {
   if (s.K.n < 30 || S3.wi) return simSegD(S3, s, f0, f1);
-  const a = s.a, b = s.b; if (a[2] >= 0 && b[2] >= 0) return;
+  const a = s.a, b = s.b, ZT = S3.zt || 0; if (a[2] >= ZT && b[2] >= ZT) return;
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]) * (f1 - f0), st = Math.max(1, Math.ceil(len / (Math.min(S3.cx, S3.cy) * 0.5))), ox = S3.ox || 0, oy = S3.oy || 0;
   let pi = 0, pj = 0, pz = 0, has = false;
   const down = b[2] < a[2];
-  for (let kk = 0; kk <= st; kk++) { const k = down ? st - kk : kk, f = f0 + (f1 - f0) * k / st, z = a[2] + (b[2] - a[2]) * f; if (z >= 0) continue;
+  for (let kk = 0; kk <= st; kk++) { const k = down ? st - kk : kk, f = f0 + (f1 - f0) * k / st, z = a[2] + (b[2] - a[2]) * f; if (z >= ZT) continue;
     const ci = Math.round((a[0] + (b[0] - a[0]) * f - ox) / S3.cx), cj = Math.round((a[1] + (b[1] - a[1]) * f - oy) / S3.cy);
     if (has && ci === pi && cj === pj) { if (z < pz) pz = z; continue; }
     if (has) simStampC(S3, pi, pj, pz, s.K, s.face); pi = ci; pj = cj; pz = z; has = true; }
@@ -304,7 +307,7 @@ function simColl(S3, s, f0, f1, t0, t1) { const a = s.a, b = s.b, L = Math.hypot
   for (let k = 0; k <= n; k++) { const f = f0 + (f1 - f0) * k / n, z = a[2] + (b[2] - a[2]) * f; if (z + Math.min(...s.C.map(c => c.z0)) >= -0.05) { S3.collRun = false; continue; } const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, hit = simCollAt(S3, s.C, x, y, z, s.face); if (!hit) { S3.collRun = false; continue; }
     const l = C[C.length - 1]; if (S3.collRun && l && l.tp === s.tp && l.k === hit.k) { if (hit.d > l.d) l.d = hit.d; continue; } /* une zone = une suite de positions en collision */ S3.collRun = true;
     C.push({ x, y, z, k: hit.k, d: hit.d, tp: s.tp, face: s.face, T: t0 + (t1 - t0) * f }); } }
-function simReset(S3) { S3.coll = []; S3.collRun = false; S3.last = null; S3.H.fill(0); S3.B.fill(-S3.t); S3.idx = 0; S3.frac = 0; for (const th of (S3.thr || [])) th.E = null; }
+function simReset(S3) { S3.coll = []; S3.collRun = false; S3.last = null; if (S3.H0) S3.H.set(S3.H0); else S3.H.fill(0); S3.B.fill(-S3.t); S3.idx = 0; S3.frac = 0; for (const th of (S3.thr || [])) th.E = null; }
 function simTo(S3, T) { // avance (seulement) jusqu'au temps T ; renvoie la position de l'outil
   const { segs, cum } = S3;
   while (S3.idx < segs.length) {
@@ -330,11 +333,11 @@ function thrCutTo(S3, T) {
   }
 }
 function thrStamp(S3, th, s, f0, f1) {
-  const a = s.a, b = s.b; if (a[2] >= 0 && b[2] >= 0) return; const K = s.K, { cx, cy } = S3, ox = S3.ox || 0, oy = S3.oy || 0; if (!K.ext) { let m = 0; for (let k = 0; k < K.n; k++) m = Math.max(m, Math.abs(K.di[k]), Math.abs(K.dj[k])); K.ext = m + 1; }
+  const a = s.a, b = s.b, ZT = S3.zt || 0; if (a[2] >= ZT && b[2] >= ZT) return; const K = s.K, { cx, cy } = S3, ox = S3.ox || 0, oy = S3.oy || 0; if (!K.ext) { let m = 0; for (let k = 0; k < K.n; k++) m = Math.max(m, Math.abs(K.di[k]), Math.abs(K.dj[k])); K.ext = m + 1; }
   const e = K.ext, xa = Math.min(a[0], b[0]), xb = Math.max(a[0], b[0]), ya = Math.min(a[1], b[1]), yb = Math.max(a[1], b[1]);
   if ((xb - ox) / cx + e < th.i0 || (xa - ox) / cx - e > th.i1 || (yb - oy) / cy + e < th.j0 || (ya - oy) / cy - e > th.j1) return;
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]) * (f1 - f0), st = Math.max(1, Math.ceil(len / (Math.min(cx, cy) * 0.5))), { di, dj, dz, n } = K, E = th.E;
-  for (let q = 0; q <= st; q++) { const f = f0 + (f1 - f0) * q / st, z = a[2] + (b[2] - a[2]) * f; if (z >= 0) continue; const ci = Math.round((a[0] + (b[0] - a[0]) * f - ox) / cx) - th.i0, cj = Math.round((a[1] + (b[1] - a[1]) * f - oy) / cy) - th.j0;
+  for (let q = 0; q <= st; q++) { const f = f0 + (f1 - f0) * q / st, z = a[2] + (b[2] - a[2]) * f; if (z >= ZT) continue; const ci = Math.round((a[0] + (b[0] - a[0]) * f - ox) / cx) - th.i0, cj = Math.round((a[1] + (b[1] - a[1]) * f - oy) / cy) - th.j0;
     if (ci + e < 0 || cj + e < 0 || ci - e >= th.w || cj - e >= th.h) continue;
     for (let k = 0; k < n; k++) { const i = ci + di[k], j = cj + dj[k]; if (i < 0 || j < 0 || i >= th.w || j >= th.h) continue; const v = z + dz[k], p = j * th.w + i; if (v < E[p]) { E[p] = v; th.cut = true; th.dirty = true; } } }
 }
@@ -1016,7 +1019,7 @@ function v3Open() {
   const fin = () => { V3.busy = false; v3Busy(false); V3.cur = simTo(S3, S3.total); V3.T = S3.total; V3.dirty = true; v3Play(false); v3Ui(); v3Req(); info(); };
   /* simulation longue : calcul en tâche de fond, la fenêtre 3D reste utilisable (brut affiché en attendant) ; résultat identique au calcul direct */
   if (S3.vox) { S3.idx = S3.segs.length; S3.frac = 0; fin(); return; } /* la matière est déjà calculée en volume : pas de grille de hauteurs */
-  if (!WK.off && S3.segs.length > 20000) {
+  if (!WK.off && !S3.H0 && S3.segs.length > 20000) {
     const n = S3.segs.length, A = new Float64Array(n * 6), KI = new Int32Array(n), F = new Uint8Array(n), Ks = [];
     for (let i = 0; i < n; i++) { const g = S3.segs[i], o = i * 6; A[o] = g.a[0]; A[o + 1] = g.a[1]; A[o + 2] = g.a[2]; A[o + 3] = g.b[0]; A[o + 4] = g.b[1]; A[o + 5] = g.b[2]; let k = Ks.indexOf(g.K); if (k < 0) { k = Ks.length; Ks.push(g.K); } KI[i] = k; F[i] = g.face; }
     busyOn(tr('Calcul de la simulation…'), true); V3.busy = true; v3Busy(true); V3.cur = simTo(S3, 0); V3.dirty = true; v3Play(false); v3Ui(); v3Req(); $('#v3Info').textContent = tr('Calcul de la simulation…');

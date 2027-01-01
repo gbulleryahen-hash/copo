@@ -986,10 +986,11 @@ function buildCylinder(p, tool, shapes, M) {
   let ua = Infinity, ub = -Infinity; for (const s of shapes) for (const q of s.pts || []) { const u = alongX ? q[0] : q[1]; if (u < ua) ua = u; if (u > ub) ub = u; }
   if (!(ub > ua)) throw new Error(tr('Cylindrage : sélectionnez un vecteur (rectangle) qui couvre la longueur à cylindrer le long de l’axe.'));
   ua = Math.max(0, ua); ub = Math.min(Lax, ub); if (!(ub - ua >= D - 1e-6)) throw new Error(tr('Cylindrage : la longueur à cylindrer est plus courte que le diamètre de la fraise.'));
-  const D0 = +p.cyD0 > 0 ? +p.cyD0 : Dw, Df = +p.cyD; if (!(Df > 0)) throw new Error(tr('Cylindrage : indiquez le diamètre final.'));
+  const sq = RT.sect === 'square', D0 = +p.cyD0 > 0 ? +p.cyD0 : sq ? Dw * Math.SQRT2 : Dw, Df = +p.cyD; if (!(Df > 0)) throw new Error(tr('Cylindrage : indiquez le diamètre final.'));
   if (!(Df < D0 - 1e-6)) throw new Error(trf('Cylindrage : le diamètre final (Ø{f}) doit être plus petit que le diamètre de départ (Ø{d}).', { f: fr(Df, 2), d: fr(D0, 2) }));
-  if (D0 > Dw + 1e-6) warns.push(trf('Diamètre de départ Ø{d} plus grand que le brut (Ø{b}) : les premières passes coupent dans le vide si le rondin est plus petit.', { d: fr(D0, 2), b: fr(Dw, 2) }));
+  if (D0 > (sq ? Dw * Math.SQRT2 : Dw) + 1e-6) warns.push(trf('Diamètre de départ Ø{d} plus grand que le brut (Ø{b}) : les premières passes coupent dans le vide si le rondin est plus petit.', { d: fr(D0, 2), b: fr(Dw, 2) }));
   const zTop = D0 / 2 - Rs, zF = Df / 2 - Rs, pass = Math.max(0.1, p.pass === '' || p.pass == null ? (+tool.pass || D / 2) : +p.pass), pitch = Math.max(0.05, Math.min(0.95 * D, stepBase(tool) * (+p.stepPct || 40) / 100));
+  if (zTop > 0 && M.clearZ < zTop + 0.5) warns.push(trf('Le brut dépasse de {e} mm au-dessus du zéro Z (coins du carrelet ou diamètre de départ) : le Z de dégagement ({c} mm) est trop bas, la fraise toucherait le brut en tournant. Montez-le au-dessus de {e} mm.', { e: fr(zTop, 1), c: fr(M.clearZ, 1) }));
   const lv = []; for (let z = zTop - pass; z > zF + 1e-6; z -= pass) lv.push(z); lv.push(zF);
   const uA = ua + R0, uB = ub - R0, dvdu = Lc / pitch, XY = (u, v) => alongX ? [u, v] : [v, u], mb = new MB(M), feed = +tool.feed || 1000, plunge = +tool.plunge || feed / 3;
   const g1 = (u, v, z, f) => { const [x, y] = XY(u, v); mb.g1(x, y, z, f); };
