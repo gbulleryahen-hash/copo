@@ -5,7 +5,7 @@
 // (js/ia.js) et le montre en aperçu : l'utilisateur applique ou refuse dans COPO. Node 18 ou plus, aucune dépendance.
 'use strict';
 const http = require('node:http'), crypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const VERSION = '1.2.0', PORT = +process.env.COPO_PORT || 8770, CACHE = path.join(os.homedir(), '.copo-mcp-tools.json');
+const VERSION = '1.2.1', PORT = +process.env.COPO_PORT || 8770, CACHE = path.join(os.homedir(), '.copo-mcp-tools.json');
 const log = (...a) => process.stderr.write('[copo-mcp] ' + a.join(' ') + '\n');
 
 // ---------- WebSocket minimal (serveur, trames texte) ----------
@@ -22,13 +22,32 @@ function wsAttach(sock) { let buf = Buffer.alloc(0), frag = [];
       const k = m ? 4 : 0; if (buf.length < o + k + n) return; const key = m ? buf.slice(o, o + 4) : null, p = Buffer.from(buf.slice(o + k, o + k + n)); buf = buf.slice(o + k + n);
       if (key) for (let i = 0; i < p.length; i++) p[i] ^= key[i & 3];
       if (op === 8) { sock.end(); return; } if (op === 9) { sock.write(Buffer.concat([Buffer.from([0x8a, p.length]), p])); continue; } if (op === 10) continue;
-      frag.push(p); if (!fin) continue; const txt = Buffer.concat(frag).toString('utf8'); frag = []; onPage(sock, txt); } });
-  sock.on('close', () => { if (page === sock) { page = null; log('COPO déconnecté'); for (const [id, w] of pending) { w.done({ error: 'COPO page disconnected' }); pending.delete(id); } } });
+      frag.push(p); if (!fin) continue; const txt = Buffer.concat(frag).toString('utf8'); frag = []; (sock.onMsg || onPage)(sock, txt); } });
+  sock.on('close', () => { peers.delete(sock); if (page === sock) { page = null; log('COPO déconnecté'); for (const [id, w] of pending) { w.done({ error: 'COPO page disconnected' }); pending.delete(id); } broadcast(); } });
   sock.on('error', () => { }); }
+/* 1.2.1 : Claude Desktop peut lancer plusieurs relais. Le premier prend le port et garde la page ; les suivants passent par lui (/peer),
+   et l'un d'eux prend la place si le premier s'arrête. /peer est refusé à tout navigateur (en-tête Origin présent). */
+const peers = new Set();
+const state = () => JSON.stringify({ t: 'state', connected: !!page, info: pageInfo, tools: pageTools });
+function broadcast() { for (const s of peers) wsSend(s, state()); }
+function onPeer(sock, txt) { let m; try { m = JSON.parse(txt); } catch { return; }
+  if (m.t === 'call') callPage(m.name, m.args).then(r => { if (!sock.destroyed) wsSend(sock, JSON.stringify({ ...r, t: 'result', id: m.id })); }); }
+function setTools(T) { const was = JSON.stringify(pageTools); pageTools = T; if (was !== JSON.stringify(T) && ready) out({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }); }
+function onPrimary(sock, txt) { let m; try { m = JSON.parse(txt); } catch { return; }
+  if (m.t === 'state') { sock.gotState = true; pageInfo = m.info || ''; if (m.tools) setTools(m.tools);
+    if (m.connected) { page = sock; waiters.splice(0).forEach(f => f()); }
+    else { page = null; for (const [id, w] of pending) { pending.delete(id); w.done({ error: 'COPO page disconnected' }); } } return; }
+  onPage(sock, txt); }
+function joinPrimary() { let again = false; const retry = ms => { if (!again) { again = true; setTimeout(listen, ms); } };
+  const q = http.request({ host: '127.0.0.1', port: PORT, path: '/peer', headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64') } });
+  q.on('upgrade', (res, sock, head) => { log('un autre relais COPO tourne : passage par lui'); sock.setNoDelay(true); sock.onMsg = onPrimary; wsAttach(sock);
+    if (head.length) sock.emit('data', head); sock.on('close', () => retry(300 + Math.random() * 400));
+    setTimeout(() => { if (!sock.gotState) { log('ce relais est trop ancien : quittez et relancez Claude Desktop'); sock.destroy(); } }, 3000); });
+  q.on('response', res => { res.resume(); retry(3000); }); q.on('error', () => retry(1000)); q.end(); }
 function onPage(sock, txt) { let m; try { m = JSON.parse(txt); } catch { return; }
   if (m.t === 'hello') { page = sock; pageInfo = m.info || ''; const was = JSON.stringify(pageTools); pageTools = m.tools || []; log('COPO connecté', pageInfo);
     try { fs.writeFileSync(CACHE, JSON.stringify(pageTools)); } catch { }
-    waiters.splice(0).forEach(f => f()); if (was !== JSON.stringify(pageTools) && ready) out({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }); return; }
+    waiters.splice(0).forEach(f => f()); broadcast(); if (was !== JSON.stringify(pageTools) && ready) out({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }); return; }
   if (m.t === 'result' && pending.has(m.id)) { const w = pending.get(m.id); pending.delete(m.id); w.done(m); } }
 const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); r.end('Relais MCP de COPO : ' + (page ? 'COPO connecté.' : 'en attente de la page COPO.') + '\n'); });
 /* 1.739 (audit du code) : seules les pages de COPO peuvent se connecter (site en ligne, copie locale ou fichier ouvert depuis le disque) :
@@ -38,10 +57,12 @@ const ORIGINS = ['https://gbulleryahen-hash.github.io', 'null', ...String(proces
 const originOk = o => !o || ORIGINS.includes(o) || /^https?:\/\/([a-z0-9-]+\.)*copo-cnc\.fr(:\d+)?$/i.test(o) || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o) || /^file:\/\//.test(o);
 srv.on('upgrade', (q, sock) => { const key = q.headers['sec-websocket-key']; if (!key || (q.headers.upgrade || '').toLowerCase() !== 'websocket') { sock.destroy(); return; }
   if (!originOk(q.headers.origin)) { log('connexion refusée depuis ' + q.headers.origin + ' (pas une page de COPO)'); sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+  const peer = q.url === '/peer'; if (peer && q.headers.origin) { sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
   const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n\r\n'); sock.setNoDelay(true); wsAttach(sock); });
-srv.on('error', e => log(e.code === 'EADDRINUSE' ? 'le port ' + PORT + ' est déjà pris (un autre relais COPO tourne ?)' : e.message));
-srv.listen(PORT, '127.0.0.1', () => log('en attente de COPO sur ws://127.0.0.1:' + PORT));
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n\r\n'); sock.setNoDelay(true); if (peer) sock.onMsg = onPeer; wsAttach(sock); if (peer) { peers.add(sock); wsSend(sock, state()); } });
+srv.on('error', e => { if (e.code === 'EADDRINUSE') joinPrimary(); else log(e.message); });
+srv.on('listening', () => log('en attente de COPO sur ws://127.0.0.1:' + PORT));
+function listen() { srv.listen(PORT, '127.0.0.1'); }
 
 function callPage(name, args) { return new Promise(done => { if (!page) return done({ error: 'COPO is not connected. Ask the user to open COPO in the browser and tick Settings › AI assistant › “Allow the local relay (Claude Desktop, MCP)”.' });
   const id = ++seq, t = setTimeout(() => { if (pending.has(id)) { pending.delete(id); done({ error: 'timeout: COPO did not answer' }); } }, 300000);
@@ -50,6 +71,7 @@ function waitPage(ms) { return page ? Promise.resolve() : new Promise(res => { c
 
 // ---------- MCP sur stdio (JSON-RPC, une ligne par message) ----------
 let ready = false;
+listen();
 const out = o => process.stdout.write(JSON.stringify(o) + '\n');
 const STATUS = { name: 'copo_status', description: 'Tells whether the COPO page is connected to this relay.', inputSchema: { type: 'object', properties: {} } };
 const INSTR = 'COPO is a free CAM program for CNC routers that runs in the browser; these tools drive the COPO page the user has open. Units are millimetres; X to the right, Y away from the operator; depths are positive mm below the stock top. Call get_project first. Every change appears in COPO as a preview that the user applies or rejects there, so finish the job, then tell the user to check it in COPO and click Apply. Never write G-code; nothing is ever sent to the machine.';
