@@ -29,7 +29,7 @@ const verOf = i => { if (vers[i] === undefined) vers[i] = i < log.length ? verAt
 const out = log.map(([h, d, a, s], i) => {
   // la version a changé dans ce commit ?
   const nv = kn(h) ? known.get(h.slice(0, 12)) : (v => v && v !== verOf(i + 1) ? v : null)(verOf(i));
-  const m = s.replace(/^(?:Version )?[0-9]+\.[0-9]+ ?: ?/, '');
+  const m = s.replace(/^(?:Version )?[0-9]+\.[0-9]+(?:\.[0-9]+)? ?: ?/, '');
   const e = { d, m };
   if (nv) e.v = nv;
   if (a && !/bulleryahen|^gwenn|^claude$/i.test(a)) e.a = a;
