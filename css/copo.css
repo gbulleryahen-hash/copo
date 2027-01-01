@@ -937,3 +937,5 @@ button.ib{display:inline-flex;align-items:center;justify-content:center;min-widt
 .rvidxh{display:flex;align-items:center;gap:8px}.rvidxh span{flex:1}.rvidxh .iconbtn{width:22px;height:22px;min-height:0;padding:0;font-size:15px;line-height:1}
 /* 1.790 : panneau Relief : l’éditeur d’un élément ne dépasse plus la largeur du panneau (Chrome) */
 #relProps,section.blk>*{min-width:0}
+
+.cy-off{display:none!important} /* 1.807 : cylindrage : profondeur, départ et sens de coupe sans objet */

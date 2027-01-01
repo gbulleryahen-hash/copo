@@ -374,6 +374,7 @@ function buildTexture(p, tool, shapes, M) {
 }
 function buildPocket(p, tool, shapes, M) {
   if (p.strategy === 'texture') return buildTexture(p, tool, shapes, M);
+  if (p.strategy === 'cyl') return buildCylinder(p, tool, shapes, M); /* 1.807 */
   const AL = allowOf(p), R = Math.max(1e-3, tool.dia / 2 + AL.surc), o = commonOpts(p, tool), warns = []; /* surépaisseur négative : parois creusées plus loin, comme avec une fraise plus petite */
   if (!(+p.depth >= 0) || p.depth === '') throw new Error('Indiquez une profondeur.');
   if (!(+p.depth > 0)) p = { ...p, depth: 0.001 }; // profondeur 0 : une passe à la profondeur de départ (surfaçage, ou fraise posée sur le relief projeté)
@@ -972,6 +973,36 @@ function buildRotThread(p, tool, shapes, M) {
   if (wTop > P - 0.02) warns.push(trf('À cette profondeur, la fraise coupe {w} mm de large pour un pas de {p} mm : les filets voisins se rejoignent et le sommet du filet disparaît. Réduisez la profondeur.', { w: fr(wTop, 2), p: fr(P, 2) }));
   warns.push(tr('Hélice : X et A bougent ensemble. Selon le contrôleur, l’avance F est appliquée à un mélange de mm et de degrés : vérifiez la vitesse réelle au premier essai. Vérifiez aussi le sens du filet sur une chute : il dépend du sens de rotation de votre axe A.'));
   const info = trf('Filetage autour de l’axe : Ø{d} au pas de {p} mm{h}, {t} tours sur {l} mm, profondeur {z} mm en {n} passe(s){s}.', { d: fr(Dn, 2).replace(/,?0+$/, ''), p: String(+P.toFixed(3)).replace('.', ','), h: RH ? '' : ' ' + tr('à gauche'), t: fr((ub - ua) / lead, 1), l: fr(ub - ua, 1), z: fr(dTot, 2), n, s: NS > 1 ? ' · ' + NS + ' ' + tr('filets') : '' });
+  return { moves: mb.m, dmoves: rotWrapDm(mb.m, alongX, Lc, 0.5), warns, info }; }
+/* 1.807 : cylindrage (projet rotatif) : ramène le brut (ou un rondin) à un diamètre, sur la longueur des vecteurs sélectionnés, comme sur un tour :
+   à chaque passe, un tour complet en descendant (entrée en rampe), l'hélice (X et A ensemble, au pas latéral), un tour complet au bout ; la passe suivante repart
+   dans l'autre sens (A revient en arrière : l'angle reste borné). La fraise ne dépasse jamais les bouts de la zone. */
+function buildCylinder(p, tool, shapes, M) {
+  const st = S.stock, RT = st.rotary || {}; if (!RT.on) throw new Error(tr('Cylindrage : seulement dans un projet rotatif.'));
+  const alongX = RT.axis !== 'y', Dw = +st.t || 0, Rs = Dw / 2, Lax = alongX ? st.w : st.h, Lc = alongX ? st.h : st.w, warns = [];
+  if (!(Rs > 0)) throw new Error(tr('Diamètre du brut nul.'));
+  if (!tool || !['flat', 'round', 'ball'].includes(tool.type)) throw new Error(tr('Cylindrage : prenez une fraise droite (ou torique, hémisphérique).'));
+  const D = +tool.dia, R0 = Math.max(0.05, D / 2);
+  let ua = Infinity, ub = -Infinity; for (const s of shapes) for (const q of s.pts || []) { const u = alongX ? q[0] : q[1]; if (u < ua) ua = u; if (u > ub) ub = u; }
+  if (!(ub > ua)) throw new Error(tr('Cylindrage : sélectionnez un vecteur (rectangle) qui couvre la longueur à cylindrer le long de l’axe.'));
+  ua = Math.max(0, ua); ub = Math.min(Lax, ub); if (!(ub - ua >= D - 1e-6)) throw new Error(tr('Cylindrage : la longueur à cylindrer est plus courte que le diamètre de la fraise.'));
+  const D0 = +p.cyD0 > 0 ? +p.cyD0 : Dw, Df = +p.cyD; if (!(Df > 0)) throw new Error(tr('Cylindrage : indiquez le diamètre final.'));
+  if (!(Df < D0 - 1e-6)) throw new Error(trf('Cylindrage : le diamètre final (Ø{f}) doit être plus petit que le diamètre de départ (Ø{d}).', { f: fr(Df, 2), d: fr(D0, 2) }));
+  if (D0 > Dw + 1e-6) warns.push(trf('Diamètre de départ Ø{d} plus grand que le brut (Ø{b}) : les premières passes coupent dans le vide si le rondin est plus petit.', { d: fr(D0, 2), b: fr(Dw, 2) }));
+  const zTop = D0 / 2 - Rs, zF = Df / 2 - Rs, pass = Math.max(0.1, p.pass === '' || p.pass == null ? (+tool.pass || D / 2) : +p.pass), pitch = Math.max(0.05, Math.min(0.95 * D, stepBase(tool) * (+p.stepPct || 40) / 100));
+  const lv = []; for (let z = zTop - pass; z > zF + 1e-6; z -= pass) lv.push(z); lv.push(zF);
+  const uA = ua + R0, uB = ub - R0, dvdu = Lc / pitch, XY = (u, v) => alongX ? [u, v] : [v, u], mb = new MB(M), feed = +tool.feed || 1000, plunge = +tool.plunge || feed / 3;
+  const g1 = (u, v, z, f) => { const [x, y] = XY(u, v); mb.g1(x, y, z, f); };
+  let side = 0, v = 0;
+  { const [x, y] = XY(uA, 0); mb.approach(x, y, Math.max(zTop, zF) + 0.5, plunge); }
+  for (const z of lv) { const uS = side ? uB : uA, uE = side ? uA : uB, sg = side ? -1 : 1;
+    v += sg * Lc; g1(uS, v, z, feed); /* un tour en descendant */
+    v += sg * Math.abs(uE - uS) * dvdu; g1(uE, v, z, feed); /* hélice */
+    v += sg * Lc; g1(uE, v, z, feed); /* un tour au bout */
+    side = 1 - side; }
+  mb.up(M.clearZ); mb.up(M.safeZ);
+  const turns = lv.length * (2 + (uB - uA) / pitch);
+  const info = trf('Cylindrage : Ø{a} → Ø{b} sur {l} mm (X {x0} à {x1}), {n} passe(s) de {p} mm, hélice au pas de {s} mm, {t} tours.', { a: fr(D0, 2).replace(/,?0+$/, ''), b: fr(Df, 2).replace(/,?0+$/, ''), l: fr(ub - ua, 1), x0: fr(ua, 1), x1: fr(ub, 1), n: lv.length, p: fr(Math.min(pass, zTop - zF), 2), s: fr(pitch, 2), t: Math.round(turns) });
   return { moves: mb.m, dmoves: rotWrapDm(mb.m, alongX, Lc, 0.5), warns, info }; }
 function buildRot3d(p, tool, M) {
   const st = S.stock, RT = st.rotary || {}, alongX = RT.axis !== 'y', Dw = +st.t || 0, Rs = Dw / 2, Lax = alongX ? st.w : st.h, Lc = alongX ? st.h : st.w;
