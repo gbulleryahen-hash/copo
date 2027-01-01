@@ -5,7 +5,7 @@
 // (js/ia.js) et le montre en aperçu : l'utilisateur applique ou refuse dans COPO. Node 18 ou plus, aucune dépendance.
 'use strict';
 const http = require('node:http'), crypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const VERSION = '1.2.2', PORT = +process.env.COPO_PORT || 8770, CACHE = path.join(os.homedir(), '.copo-mcp-tools.json');
+const VERSION = '1.2.3', PORT = +process.env.COPO_PORT || 8770, CACHE = path.join(os.homedir(), '.copo-mcp-tools.json');
 const log = (...a) => process.stderr.write('[copo-mcp] ' + a.join(' ') + '\n');
 
 // ---------- WebSocket minimal (serveur, trames texte) ----------
@@ -74,7 +74,7 @@ let ready = false;
 listen();
 const out = o => process.stdout.write(JSON.stringify(o) + '\n');
 const STATUS = { name: 'copo_status', description: 'Tells whether the COPO page is connected to this relay.', inputSchema: { type: 'object', properties: {} } };
-const INSTR = 'COPO is a free CAM program for CNC routers that runs in the browser; these tools drive the COPO page the user has open. Units are millimetres; X to the right, Y away from the operator; depths are positive mm below the stock top. Call get_project first. Toolpaths have many settings beyond the named parameters: call describe_toolpath_options, then pass them in options. Every change appears in COPO as a preview that the user applies or rejects there, so finish the job, then tell the user to check it in COPO and click Apply. Never write G-code; nothing is ever sent to the machine.';
+const INSTR = 'COPO is a free CAM program for CNC routers that runs in the browser; these tools drive the COPO page the user has open. Units are millimetres; X to the right, Y away from the operator; depths are positive mm below the stock top. Call get_project first. Toolpaths have many settings beyond the named parameters: call describe_toolpath_options, then pass them in options. For drawing and reliefs beyond the simple shapes, use list_controls (drawing, relief or window), select, set_controls and run_action. Every change appears in COPO as a preview that the user applies or rejects there, so finish the job, then tell the user to check it in COPO and click Apply. Never write G-code; nothing is ever sent to the machine.';
 async function tools() { if (!pageTools) await waitPage(4000); let T = pageTools; if (!T) { try { T = JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch { T = []; } } return [STATUS, ...T]; }
 async function handle(m) { const { id, method, params } = m;
   if (method === 'initialize') return { protocolVersion: (params && params.protocolVersion) || '2025-06-18', capabilities: { tools: { listChanged: true } }, serverInfo: { name: 'copo', version: VERSION }, instructions: INSTR };
