@@ -300,7 +300,7 @@ function makeGcode(tps, tools, stock, M, faceMode) {
       endCyc();
       if (m.g === 4) { L.push('G4 P' + (ISO ? Math.round(m.p * 1000) : nf(m.p))); continue; }
       const x = m.x - ox, y = m.y - oy, z = m.z + oz, w = [];
-      if ((m.g === 2 || m.g === 3) && st.inv) { L.push('G94'); st.inv = false; st.f = null; }
+      if ((m.g === 2 || m.g === 3 || m.g === 0) && st.inv) { L.push('G94'); st.inv = false; st.f = null; } /* 27.1.2 : G0 aussi : GRBL avant 1.1f exige un F sur un G0 en G93 (erreur 22) */
       if (m.g === 2 || m.g === 3) { w.push('G' + m.g, cX(x), cY(y)); if (st.z === null || nx(z) !== nx(st.z)) w.push('Z' + nx(z)); w.push('I' + nx(m.i), 'J' + nx(m.j)); if (st.f !== m.f) { w.push('F' + fF(m.f)); st.f = m.f; } L.push(w.join(' ')); st = { ...st, g: m.g, x, y, z }; continue; }
       if (m.g === 0 && st.x === null && st.z === null) { L.push('G0 ' + cX(x) + ' ' + cY(y)); L.push('G0 Z' + nx(z)); st = { ...st, g: 0, x, y, z }; continue; }
       if (st.g !== m.g) w.push('G' + m.g);

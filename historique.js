@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2027-01-01T15:01:14+01:00","m":"Historique : messages des versions à trois nombres (27.1.1)","u":"https://github.com/gbulleryahen-hash/copo/commit/6cb28fe51ec0"},
+{"d":"2027-01-01T15:20:16+01:00","m":"G94 avant un G0 en temps inverse (erreur 22 des GRBL antérieurs à 1.1f), temps restant juste en G93 dans l'onglet Usiner","v":"27.1.2","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v27.1.2"},
+{"d":"2027-01-01T15:01:14+01:00","m":"Historique : messages des versions à trois nombres (27.1.1)","u":"https://github.com/gbulleryahen-hash/copo/commit/16473464d754"},
 {"d":"2027-01-01T15:00:57+01:00","m":"nouvelle numérotation année.mois.numéro (27.1.1 = 1re version de janvier 2027, après 1.809)","v":"27.1.1","u":"https://github.com/gbulleryahen-hash/copo/commit/89ac924813d8"},
 {"d":"2027-01-01T14:36:44+01:00","m":"faces planes en faces indexées (carré, hexagone, octogone) dans Surfaçage et en stratégie de poche, simulation volumique depuis le carrelet (issue 64)","v":"1.809","u":"https://github.com/gbulleryahen-hash/copo/commit/1a13a9847963"},
 {"d":"2027-01-01T13:47:16+01:00","m":"brut rotatif à section carrée (carrelet), simulation depuis le carré, cylindrage de la diagonale au côté (issue 64)","v":"1.808","u":"https://github.com/gbulleryahen-hash/copo/commit/d3314feaa4b4"},
