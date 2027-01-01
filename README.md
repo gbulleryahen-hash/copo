@@ -9,7 +9,7 @@
 - **Bibliothèque libre / Free library :** `bibliotheque/` — 195 dessins 2D (SVG : formes, panneaux, lutherie…) et 88 reliefs en niveaux de gris (PNG 16 bits), rangés par catégorie, avec un fichier `bibliotheque-copo.copolib` à importer dans COPO. Sources et licences : `bibliotheque/CREDITS.md` / 195 2D drawings (shapes, panels, lutherie…) and 88 grayscale reliefs, sorted by category, plus a `.copolib` file to import into COPO.
 - **Suivre le projet / Follow the project :** historique des versions dans COPO (Aide › Historique des versions) ou [sur GitHub](https://github.com/gbulleryahen-hash/copo/commits/main) · [discussions triées par dernière activité](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+sort%3Aupdated-desc) (les réponses arrivent souvent dans d'anciennes issues / replies often land in older issues) · étiquette [réponse attendue](https://github.com/gbulleryahen-hash/copo/issues?q=is%3Aopen+label%3A%22r%C3%A9ponse+attendue%22) : j'attends une précision ou un essai de votre part / I'm waiting for details or a test from you
 
-**Version 27.1.3**
+**Version 27.1.4**
 
 Depuis janvier 2027, le numéro de version est **année.mois.numéro** : 27.1.5 = 5ᵉ version de janvier 2027 (avant : 1.001 à 1.809).
 

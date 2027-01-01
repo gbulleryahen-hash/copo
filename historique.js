@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2027-01-01T17:47:25+01:00","m":"bord net des images détourées : le fond transparent et le liseré sombre ne font plus descendre le bord (plus de dents en paroi), option Bord net cochée pour les nouvelles images","v":"27.1.3","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v27.1.3"},
+{"d":"2027-01-01T17:57:49+01:00","m":"Lisser en suivant la surface (moyenne bilatérale, pentes raides peu déplacées) et bord net (le fond ne compte pas) dans Sculpter (issue 129)","v":"27.1.4","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v27.1.4"},
+{"d":"2027-01-01T17:47:25+01:00","m":"bord net des images détourées : le fond transparent et le liseré sombre ne font plus descendre le bord (plus de dents en paroi), option Bord net cochée pour les nouvelles images","v":"27.1.3","u":"https://github.com/gbulleryahen-hash/copo/commit/7c2681dcaa1d"},
 {"d":"2027-01-01T15:20:16+01:00","m":"G94 avant un G0 en temps inverse (erreur 22 des GRBL antérieurs à 1.1f), temps restant juste en G93 dans l'onglet Usiner","v":"27.1.2","u":"https://github.com/gbulleryahen-hash/copo/commit/ddf6486513eb"},
 {"d":"2027-01-01T15:01:14+01:00","m":"Historique : messages des versions à trois nombres (27.1.1)","u":"https://github.com/gbulleryahen-hash/copo/commit/16473464d754"},
 {"d":"2027-01-01T15:00:57+01:00","m":"nouvelle numérotation année.mois.numéro (27.1.1 = 1re version de janvier 2027, après 1.809)","v":"27.1.1","u":"https://github.com/gbulleryahen-hash/copo/commit/89ac924813d8"},

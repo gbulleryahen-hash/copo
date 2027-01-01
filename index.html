@@ -22,10 +22,10 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#262626">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/tokens.css?v=27.1.3">
-<link rel="stylesheet" href="css/machine.css?v=27.1.3">
-<link rel="stylesheet" href="css/copo.css?v=27.1.3">
-<script src="js/demarrage.js?v=27.1.3"></script>
+<link rel="stylesheet" href="css/tokens.css?v=27.1.4">
+<link rel="stylesheet" href="css/machine.css?v=27.1.4">
+<link rel="stylesheet" href="css/copo.css?v=27.1.4">
+<script src="js/demarrage.js?v=27.1.4"></script>
 </head>
 <body>
 
@@ -951,7 +951,7 @@
 </div>
 <div class="about" id="about" hidden role="dialog" aria-modal="true" aria-labelledby="aboutT">
   <div class="about-card">
-    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>27.1.3</span> · © 2026 g.bulleryahen</span></div></div>
+    <div class="about-head"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h12"/><path d="M15 24c4.5 0 8-2.4 8.8-6 .8-3.7-1.6-7-5.2-7-3 0-5.2 2.4-4.8 5.1.3 2.3 2.5 3.6 4.5 2.8 1.7-.7 2.3-2.6 1.4-4"/><path d="M24 24h5"/></svg><div><b id="aboutT">COPO — FAO 2D pour CNC</b><span class="mono">Version <span id="aboutVer" data-notr>27.1.4</span> · © 2026 g.bulleryahen</span></div></div>
     <p><b>Logiciel libre sous licence GNU GPL version 3.</b></p>
     <p>Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, y compris pour un usage commercial. Toute version modifiée diffusée doit rester sous la même licence, avec son code source.</p>
     <p>COPO est fourni sans aucune garantie. Vérifiez toujours le G-code par un passage à vide avant d'usiner.</p>
@@ -1416,6 +1416,8 @@
     <div class="texsl"><label for="scK_n">Force</label><input type="range" min="0.02" max="1" step="0.02" data-k="scK" aria-label="Force"><input type="number" id="scK_n" min="0.02" max="1" step="0.02" data-k="scK"></div>
     <div class="texsl"><label for="scH_n">Dureté</label><input type="range" min="0" max="0.95" step="0.05" data-k="scH" aria-label="Dureté"><input type="number" id="scH_n" min="0" max="0.95" step="0.05" data-k="scH"></div>
     <label class="sc-row" title="Normal : le pinceau monte ou descend. Monter seulement : il ne fait qu’ajouter de la matière (avec Lisser ou Étaler, les creux se remplissent, les bosses restent). Descendre seulement : il ne fait qu’enlever (pratique pour supprimer des pointes).">Mode <select id="scMode"><option value="n">Normal</option><option value="up">Monter seulement</option><option value="down">Descendre seulement</option></select></label>
+    <label class="chk sc-row" title="Lisser : les pentes raides et les parois bougent peu, seul le bruit est lissé (la surface se déplace perpendiculairement à elle-même). Décoché : moyenne simple, qui adoucit aussi les arêtes."><input type="checkbox" id="scFollow" checked> Lisser en suivant la surface</label>
+    <label class="chk sc-row" title="Lisser : le fond (hors du relief) ne compte pas dans la moyenne : le bord garde sa hauteur, sans zigzag. Décoché : le bord descend en pente vers le fond."><input type="checkbox" id="scEdge" checked> Bord net (le fond ne compte pas)</label>
     <div class="texsl" title="Le pinceau suit la souris avec ce retard : le tracé est plus régulier, comme un fil tiré (0 : pas de retard)."><label for="scLazy_n">Pinceau paresseux (mm)</label><input type="range" min="0" max="30" step="0.5" data-k="scLazy" aria-label="Pinceau paresseux (mm)"><input type="number" id="scLazy_n" min="0" max="100" step="0.5" data-k="scLazy"></div>
     <div class="sc-row" title="Plan de sécurité : aucun pinceau ne creuse plus bas que cette hauteur, comptée depuis le bas du relief."><label class="chk"><input type="checkbox" id="scSafeOn"> Ne pas creuser sous</label> <input type="number" id="scSafe" min="0" step="0.1" style="width:64px"> mm</div>
     <div class="row sc-snap"><button type="button" id="scSnap" title="Garde l’état actuel du relief : « Revenir » et le pinceau Effacer y ramènent">Instantané</button><button type="button" id="scRevert" title="Remet tout le relief dans l’état de l’instantané (Ctrl+Z annule)">Revenir à l’instantané</button></div>
@@ -1668,30 +1670,30 @@
 <script src="lib/d3-delaunay.js"></script>
 <script src="lib/vor-wasm.js"></script>
 <script src="lib/adaptive-wasm.js"></script>
-<script src="js/langues.js?v=27.1.3"></script>
-<script src="lang/en.js?v=27.1.3"></script>
-<script src="data/post-processeurs.js?v=27.1.3"></script>
-<script src="data/outils-defaut.js?v=27.1.3"></script>
-<script src="data/exemples.js?v=27.1.3"></script>
-<script src="data/icones-relief.js?v=27.1.3"></script>
-<script src="data/machines.js?v=27.1.3"></script>
-<script src="js/core.js?v=27.1.3"></script>
-<script src="js/geometry.js?v=27.1.3"></script>
-<script src="js/toolpaths.js?v=27.1.3"></script>
-<script src="js/gcode.js?v=27.1.3"></script>
-<script src="js/shapes.js?v=27.1.3"></script>
-<script src="js/app.js?v=27.1.3"></script>
-<script src="js/drawing.js?v=27.1.3"></script>
-<script src="js/pcb.js?v=27.1.3"></script>
-<script src="js/ui.js?v=27.1.3"></script>
-<script src="js/gadgets.js?v=27.1.3"></script>
-<script src="js/panels.js?v=27.1.3"></script>
-<script src="js/simulation.js?v=27.1.3"></script>
-<script src="js/relief.js?v=27.1.3"></script>
-<script src="js/texture.js?v=27.1.3"></script><script src="js/relief2.js?v=27.1.3"></script><script src="js/relief3.js?v=27.1.3"></script><script src="js/repete.js?v=27.1.3"></script><script src="js/sculpt.js?v=27.1.3"></script><script src="js/enveloppe.js?v=27.1.3"></script><script src="js/imagev.js?v=27.1.3"></script><script src="js/origines.js?v=27.1.3"></script><script src="js/motifs.js?v=27.1.3"></script><script src="js/cotes.js?v=27.1.3"></script>
-<script src="js/startup.js?v=27.1.3"></script>
-<script src="js/machine.js?v=27.1.3"></script>
-<script src="js/ia.js?v=27.1.3"></script>
+<script src="js/langues.js?v=27.1.4"></script>
+<script src="lang/en.js?v=27.1.4"></script>
+<script src="data/post-processeurs.js?v=27.1.4"></script>
+<script src="data/outils-defaut.js?v=27.1.4"></script>
+<script src="data/exemples.js?v=27.1.4"></script>
+<script src="data/icones-relief.js?v=27.1.4"></script>
+<script src="data/machines.js?v=27.1.4"></script>
+<script src="js/core.js?v=27.1.4"></script>
+<script src="js/geometry.js?v=27.1.4"></script>
+<script src="js/toolpaths.js?v=27.1.4"></script>
+<script src="js/gcode.js?v=27.1.4"></script>
+<script src="js/shapes.js?v=27.1.4"></script>
+<script src="js/app.js?v=27.1.4"></script>
+<script src="js/drawing.js?v=27.1.4"></script>
+<script src="js/pcb.js?v=27.1.4"></script>
+<script src="js/ui.js?v=27.1.4"></script>
+<script src="js/gadgets.js?v=27.1.4"></script>
+<script src="js/panels.js?v=27.1.4"></script>
+<script src="js/simulation.js?v=27.1.4"></script>
+<script src="js/relief.js?v=27.1.4"></script>
+<script src="js/texture.js?v=27.1.4"></script><script src="js/relief2.js?v=27.1.4"></script><script src="js/relief3.js?v=27.1.4"></script><script src="js/repete.js?v=27.1.4"></script><script src="js/sculpt.js?v=27.1.4"></script><script src="js/enveloppe.js?v=27.1.4"></script><script src="js/imagev.js?v=27.1.4"></script><script src="js/origines.js?v=27.1.4"></script><script src="js/motifs.js?v=27.1.4"></script><script src="js/cotes.js?v=27.1.4"></script>
+<script src="js/startup.js?v=27.1.4"></script>
+<script src="js/machine.js?v=27.1.4"></script>
+<script src="js/ia.js?v=27.1.4"></script>
 
 </body>
 </html>
