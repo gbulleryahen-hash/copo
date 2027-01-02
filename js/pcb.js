@@ -336,8 +336,12 @@ async function pcbAdd(files) {
       else got.push({ name: f.name, text: await f.text() });
     }
   } catch (e) { toast(e.message || 'Fichier illisible.'); }
+  /* 27.1.13 : fichier READ-ME de Proteus (« Bottom Copper : projet - CADCAM Bottom Copper.TXT ») : couches nommées par Proteus lui-même */
+  const RM = new Map(); for (const z of got.filter(z => /LABCENTER PROTEUS TOOL INFORMATION FILE/i.test(z.text))) for (const m of z.text.matchAll(/^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*:\s*(.+?)\s*$/gm)) RM.set(m[2].trim().toLowerCase(), m[1].trim());
   for (const z of got) {
-    const role = pcbRole(z.name, z.text); if (!role) { skipped++; continue; }
+    if (/LABCENTER PROTEUS TOOL INFORMATION FILE/i.test(z.text)) continue; /* lu ci-dessus, rien à importer */
+    let role = pcbRole(z.name, z.text); const lab = RM.get(z.name.toLowerCase()); if (lab && role && role !== 'drill') { const r2 = pcbRole(lab + '.txt', z.text.replace(/TF\.?FileFunction[^*%\n]*/gi, '')); if (r2 && r2 !== 'other') role = r2; }
+    if (!role) { skipped++; continue; }
     PCB.files = PCB.files.filter(F => F.name !== z.name);
     PCB.files.push({ name: z.name, text: z.text, role, use: PCB_USE.some(u => u[0] === role) ? role : '' });
   }
@@ -345,6 +349,8 @@ async function pcbAdd(files) {
   if (!PCB.files.some(F => F.use === 'edge')) { const m = PCB.files.filter(F => F.role === 'mech').sort((a, b) => /1\b/.test(b.name) - /1\b/.test(a.name))[0]; if (m) { m.role = 'edge'; m.use = 'edge'; m.promo = true; } }
   PCB.files.sort((a, b) => (PCB_ORDER.indexOf(a.role) + 1 || 99) - (PCB_ORDER.indexOf(b.role) + 1 || 99) || a.name.localeCompare(b.name));
   await pcbGeoAll();
+  /* 27.1.13 : brut trop petit ou bien trop grand pour la carte : « Brut à la taille de la carte » est proposé, tant que l'utilisateur n'a pas choisi lui-même */
+  if (!PCB.placeSet) { const on = PCB.files.filter(F => F.use && F.geo && F.geo.bb), b = on.length && pcbBB(on); if (b) { const bw = b.x1 - b.x0, bh = b.y1 - b.y0, st = S.stock; if (bw > st.w || bh > st.h || st.w * st.h > 4 * (bw + 10) * (bh + 10)) $('#pcbPlace').value = 'fit'; } }
   PCB.busy = false; pcbRender();
   if (!PCB.files.length) toast('Aucun fichier Gerber ou Excellon reconnu.');
   else if (skipped) toast(trf('{n} fichier(s) ignoré(s) : ni Gerber, ni Excellon.', { n: skipped }));
@@ -374,7 +380,7 @@ function pcbRender() {
     F.use = r; F.promo = false; PCB.busy = true; await pcbGeoAll(); PCB.busy = false; if (r && F.geo && !F.geo.bb) F.use = ''; pcbRender(); });
   const on = PCB.files.filter(F => F.use && F.geo && F.geo.bb);
   $('#pcbMakeB').disabled = PCB.busy || !on.length; $('#pcbClear').disabled = PCB.busy || !PCB.files.length;
-  $('#pcbF2').hidden = !on.some(F => F.use === 'cuBot' || F.use === 'silkBot');
+  { const sg = on.some(F => F.use === 'cuBot') && !on.some(F => F.use === 'cuTop' || F.use === 'silkTop'); $('#pcbMirRow').hidden = !sg; $('#pcbF2').hidden = !on.some(F => F.use === 'cuBot' || F.use === 'silkBot') || (sg && $('#pcbMir').checked); }
   pcbDraw(on);
 }
 function pcbBB(on) { const e = on.filter(F => F.use === 'edge'), src = e.length ? e : on; let b = null; for (const F of src) { const q = F.geo.bb; b = b ? { x0: Math.min(b.x0, q.x0), y0: Math.min(b.y0, q.y0), x1: Math.max(b.x1, q.x1), y1: Math.max(b.y1, q.y1) } : { ...q }; } return b; }
@@ -394,27 +400,44 @@ function pcbDraw(on) {
   const nh = on.filter(F => F.use === 'drill').reduce((a, F) => a + F.geo.holes.length, 0), nd = new Set(on.filter(F => F.use === 'drill').flatMap(F => F.geo.holes.map(h => h.d.toFixed(2)))).size, f1 = v => LANG === 'fr' ? fr(v, 1) : v.toFixed(1);
   info.textContent = trf('Carte {w} × {h} mm', { w: f1(bw), h: f1(bh) }) + (nh ? ' · ' + trf('{n} trou(s), {d} diamètre(s)', { n: nh, d: nd }) : '');
 }
+/* 27.1.13 : simple face : seul le cuivre du dessous (cas le plus courant chez soi) → une face, en miroir, sans piges */
+const pcbSingle = on => on.some(F => F.use === 'cuBot') && !on.some(F => F.use === 'cuTop' || F.use === 'silkTop') && !($('#pcbMir') && !$('#pcbMir').checked);
+const pcbTwo = () => ['cuBot', 'silkBot'].some(r => { const l = pcbLayer(r); return l && l.face === 2 && pcbShapes(r).length; });
+/* 27.1.13 : contour de la carte tracé comme une fine piste dans le cuivre (Proteus sans fichier de contour) : anneau qui entoure tout le reste */
+function pcbRingEdge(g) { if (!g || !g.fill || !g.bb) return null; const A = pp => ClipperLib.Clipper.Area(pp) / SC / SC, B = pp => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of pp) { x0 = Math.min(x0, q.X / SC); y0 = Math.min(y0, q.Y / SC); x1 = Math.max(x1, q.X / SC); y1 = Math.max(y1, q.Y / SC); } return { x0, y0, x1, y1 }; }, bb = g.bb, tol = 0.05;
+  for (let i = 0; i < g.fill.length; i++) { const P = g.fill[i], a = A(P); if (a <= 0) continue; const b = B(P); if (b.x0 > bb.x0 + tol || b.y0 > bb.y0 + tol || b.x1 < bb.x1 - tol || b.y1 < bb.y1 - tol) continue;
+    const per = 2 * (b.x1 - b.x0 + b.y1 - b.y0);
+    for (let j = 0; j < g.fill.length; j++) { if (j === i) continue; const H = g.fill[j], ah = A(H); if (ah >= 0) continue; const h = B(H), w = (a + ah) / per; /* largeur moyenne de l'anneau */
+      if (w > 0 && w < 0.8 && h.x0 - b.x0 < 1.5 && h.y0 - b.y0 < 1.5 && b.x1 - h.x1 < 1.5 && b.y1 - h.y1 < 1.5) return { i, j, outer: P, w }; } }
+  return null; }
+/* composantes (contour extérieur + ses trous) d'un ensemble de chemins Clipper */
+function pcbComps(cp) { if (!cp.length) return []; const c = new ClipperLib.Clipper(), T = new ClipperLib.PolyTree(); c.AddPaths(cp, ClipperLib.PolyType.ptSubject, true); c.Execute(ClipperLib.ClipType.ctUnion, T, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+  const out = [], walk = n => { for (const ch of n.Childs()) { if (ch.IsHole()) { walk(ch); continue; } const g = [ch.Contour()]; for (const h of ch.Childs()) { g.push(h.Contour()); walk(h); } out.push(g); } }; walk(T); return out; }
+const pcbArea = cp => cp.reduce((a, pp) => a + ClipperLib.Clipper.Area(pp), 0) / SC / SC;
 function pcbSlotNodes(a, b, r) { const t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) return ellipseNodes(a, r, r); return [...arcNodes(b, r, t - Math.PI / 2, Math.PI), ...arcNodes(a, r, t + Math.PI / 2, Math.PI)]; }
 function pcbMake() {
   const on = PCB.files.filter(F => F.use && F.geo && F.geo.bb); if (!on.length) return;
-  const b = pcbBB(on), bw = b.x1 - b.x0, bh = b.y1 - b.y0, st = S.stock, place = $('#pcbPlace').value, mg = on.some(F => F.use === 'cuBot') ? 12 : 5; /* double face : place pour les piges de centrage */
+  const single = pcbSingle(on), b = pcbBB(on), bw = b.x1 - b.x0, bh = b.y1 - b.y0, st = S.stock, place = $('#pcbPlace').value, mg = on.some(F => F.use === 'cuBot') && !single ? 12 : 5; /* double face : place pour les piges de centrage */
+  const hasEdge = on.some(F => F.use === 'edge'); let ringN = 0;
   if (place === 'fit') { st.w = +(bw + 2 * mg).toFixed(2); st.h = +(bh + 2 * mg).toFixed(2); st.t = Math.max(0.2, +$('#pcbTh').value || 1.6); syncStock(); if (typeof pjSummary === 'function') pjSummary(); }
   const dx = place === 'fit' ? mg - b.x0 : place === 'center' && bw <= st.w && bh <= st.h ? (st.w - bw) / 2 - b.x0 : -b.x0, dy = place === 'fit' ? mg - b.y0 : place === 'center' && bw <= st.w && bh <= st.h ? (st.h - bh) / 2 - b.y0 : -b.y0;
-  const lay = r => { let l = S.layers.find(x => x.pcb === r); if (!l) { l = { id: uid(), name: PCB_NAME(r), visible: true, locked: false, color: PCB_COL[r], pcb: r }; S.layers.push(l); } l.visible = true; if (r === 'cuBot' || r === 'silkBot') l.face = 2; return l.id; };
+  const lay = r => { let l = S.layers.find(x => x.pcb === r); if (!l) { l = { id: uid(), name: PCB_NAME(r), visible: true, locked: false, color: PCB_COL[r], pcb: r }; S.layers.push(l); } l.visible = true; if ((r === 'cuBot' || r === 'silkBot') && !single) l.face = 2; else if (r === 'cuBot' || r === 'silkBot') delete l.face; return l.id; };
   const mv = nd => { const c = cloneNode(nd); c.x += dx; c.y += dy; return c; };
-  let n = 0, nh = 0; const roles = new Set(); S.sel.clear();
+  let n = 0, nh = 0; const roles = new Set(), madeSh = []; S.sel.clear(); const mk0 = mkShape; const mkShape_ = (...a) => { const s = mk0(...a); if (s) madeSh.push(s); return s; };
   for (const r of PCB_ORDER) for (const F of on.filter(F => F.use === r)) {
     const layer = lay(r), g = F.geo; roles.add(r);
-    if (r === 'drill') { const by = new Map(); for (const h of g.holes) { const k = h.d.toFixed(3); if (!by.has(k)) by.set(k, uid()); if (mkShape(ellipseNodes([h.x + dx, h.y + dy], h.d / 2, h.d / 2), true, { g: by.get(k), layer })) { n++; nh++; } }
-      for (const sl of g.slots) { const k = 'f' + sl.d.toFixed(3); if (!by.has(k)) by.set(k, uid()); if (mkShape(pcbSlotNodes([sl.a[0] + dx, sl.a[1] + dy], [sl.b[0] + dx, sl.b[1] + dy], sl.d / 2), true, { g: by.get(k), layer })) n++; } continue; }
-    const grp = uid();
-    for (const lp of loopsOf(g.fill || [])) if (mkShape(nodesFromPts(lp.map(p => [p[0] + dx, p[1] + dy])), true, { g: grp, layer })) n++;
-    for (const it of g.lines || []) if (mkShape(it.nodes.map(mv), it.closed, { g: grp, layer })) n++;
+    if (r === 'drill') { const by = new Map(); for (const h of g.holes) { const k = h.d.toFixed(3); if (!by.has(k)) by.set(k, uid()); if (mkShape_(ellipseNodes([h.x + dx, h.y + dy], h.d / 2, h.d / 2), true, { g: by.get(k), layer })) { n++; nh++; } }
+      for (const sl of g.slots) { const k = 'f' + sl.d.toFixed(3); if (!by.has(k)) by.set(k, uid()); if (mkShape_(pcbSlotNodes([sl.a[0] + dx, sl.a[1] + dy], [sl.b[0] + dx, sl.b[1] + dy], sl.d / 2), true, { g: by.get(k), layer })) n++; } continue; }
+    const grp = uid(); let fill = g.fill || [];
+    if (!hasEdge && (r === 'cuTop' || r === 'cuBot')) { const R0 = pcbRingEdge(g); if (R0) { fill = fill.filter((_, k) => k !== R0.i && k !== R0.j); if (!ringN) { const el = lay('edge'); for (const lp of loopsOf([R0.outer])) if (mkShape_(nodesFromPts(lp.map(p => [p[0] + dx, p[1] + dy])), true, { layer: el })) ringN++; roles.add('edge'); } } } /* 27.1.13 */
+    for (const lp of loopsOf(fill)) if (mkShape_(nodesFromPts(lp.map(p => [p[0] + dx, p[1] + dy])), true, { g: grp, layer })) n++;
+    for (const it of g.lines || []) if (mkShape_(it.nodes.map(mv), it.closed, { g: grp, layer })) n++;
   }
   /* les outils de la bibliothèque de l'utilisateur sont pris en priorité ; ceux qui manquent sont seulement proposés (bouton « Ajouter les outils manquants ») */
   const nLib = 0;
+  if (single) { const cx = (b.x0 + b.x1) / 2 + dx; for (const s0 of madeSh) transformShape(s0, q => [2 * cx - q[0], q[1]]); } /* vue côté cuivre : miroir autour du milieu de la carte */
   commit(); renderLayers(); renderSel(); fit(); setTool('select'); pcbTpRender(); const miss = pcbMissing(); requestAnimationFrame(() => { const t = $('#pcbTpH'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
-  toast(trf('Circuit importé : {c} couche(s), {n} vecteur(s) dont {h} trou(s).', { c: roles.size, n, h: nh }) + (roles.has('cuBot') || roles.has('silkBot') ? ' ' + tr('Calques du dessous en F2 : projet double face.') : '') + (miss.length ? ' ' + trf('Outils manquants dans votre bibliothèque : {l} (bouton « Ajouter les outils manquants »).', { l: miss.map(x => x[5]).join(', ') }) : ''));
+  toast(trf('Circuit importé : {c} couche(s), {n} vecteur(s) dont {h} trou(s).', { c: roles.size, n, h: nh }) + (single ? ' ' + tr('Simple face : cuivre du dessous usiné par-dessus, en miroir, sans retournement.') : roles.has('cuBot') || roles.has('silkBot') ? ' ' + tr('Calques du dessous en F2 : projet double face.') : '') + (ringN ? ' ' + tr('Contour de la carte repéré dans le cuivre : il sert au détourage et n’est pas isolé.') : '') + (miss.length ? ' ' + trf('Outils manquants dans votre bibliothèque : {l} (bouton « Ajouter les outils manquants »).', { l: miss.map(x => x[5]).join(', ') }) : ''));
 }
 
 /* --- parcours du circuit : isolation (fraise conique), perçage par diamètre, détourage avec ponts --- */
@@ -458,7 +481,7 @@ function pcbDrillFor(d) { /* foret le plus proche (± 0,15 mm), sinon fraise dro
   if (d >= 1.5) { const m = pcbLib(t => t.type === 'flat' && t.dia <= d * 0.75 && t.dia >= 0.5).pop(); if (m) return m.id; }
   return '';
 }
-const PCB_TP = { iso: '', isoD: 0.1, isoN: 2, isoO: 40, edge: '', tabN: 4, drill: {}, slot: {}, sk: false, skT: '', skD: 0.15, skClip: true, pin: true, pinD: 3, pinT: '', clr: false, clrT: '' };
+const PCB_TP = { iso: '', isoD: 0.15, isoN: 2, isoO: 40, edge: '', tabN: 4, drill: {}, slot: {}, sk: false, skT: '', skD: 0.15, skClip: true, pin: true, pinD: 3, pinT: '', clr: false, clrT: '' };
 /* choix de l'utilisateur gardés d'une fois sur l'autre (outils, profondeurs, options ; forets par diamètre) */
 try { const o = JSON.parse(LS.get('copo.pcbTp') || 'null'); if (o) for (const k of Object.keys(PCB_TP)) if (o[k] !== undefined) PCB_TP[k] = o[k]; } catch { }
 const pcbTpSave = () => { try { LS.set('copo.pcbTp', JSON.stringify(PCB_TP)); } catch { } };
@@ -509,7 +532,7 @@ function pcbTpRender() {
   if (!PCB_TP.edge || !flats.some(t => t.id === PCB_TP.edge)) { const f = flats.filter(t => t.dia >= 0.9 && t.dia <= 2.5).sort((a, b) => Math.abs(a.dia - 1.5) - Math.abs(b.dia - 1.5) || (/^pcb-/.test(a.id) - /^pcb-/.test(b.id)))[0] || flats[0]; PCB_TP.edge = f ? f.id : ''; }
   if (!PCB_TP.clrT || !flats.some(t => t.id === PCB_TP.clrT)) { const f = flats.filter(t => t.dia >= 0.5 && t.dia <= 1.6).sort((a, b) => Math.abs(a.dia - 1) - Math.abs(b.dia - 1))[0] || flats[0]; PCB_TP.clrT = f ? f.id : ''; }
   if (!PCB_TP.pinT || !pcbLib(t => t.id === PCB_TP.pinT).length) PCB_TP.pinT = pcbDrillFor(PCB_TP.pinD);
-  const cu = ['cuTop', 'cuBot'].filter(r => pcbShapes(r).length), holes = pcbHoles(), slots = pcbSlots(), edge = pcbShapes('edge').some(s => s.closed), silk = ['silkTop', 'silkBot'].some(r => pcbShapes(r).length), two = pcbShapes('cuBot').length > 0;
+  const cu = ['cuTop', 'cuBot'].filter(r => pcbShapes(r).length), holes = pcbHoles(), slots = pcbSlots(), edge = pcbShapes('edge').some(s => s.closed), silk = ['silkTop', 'silkBot'].some(r => pcbShapes(r).length), two = pcbTwo();
   const isoT = cones.find(t => t.id === PCB_TP.iso), w = isoT ? pcbConeW(isoT, PCB_TP.isoD) : 0, tot = pcbIsoTot();
   const miss = pcbMissing();
   $('#pcbIsoT').innerHTML = opt(cones, PCB_TP.iso, 'Pas d’isolation'); $('#pcbEdT').innerHTML = opt(flats, PCB_TP.edge, 'Pas de détourage'); $('#pcbSkT').innerHTML = opt(cones, PCB_TP.skT); $('#pcbClrT').innerHTML = opt(flats, PCB_TP.clrT);
@@ -543,7 +566,7 @@ function pcbClipOpen(paths, zone) {
   return ClipperLib.Clipper.OpenPathsFromPolyTree(T).map(fromCP).filter(l => l.length > 1 && l.reduce((a, q, i) => i ? a + hyp(l[i - 1], q) : 0, 0) > 0.05);
 }
 function pcbTpMake() {
-  const th = Math.max(0.2, +$('#pcbTh').value || 1.6), two = pcbShapes('cuBot').length > 0, made = [], lt = id => LIB.tools.find(t => t.id === id), notes = [];
+  const th = Math.max(0.2, +$('#pcbTh').value || 1.6), two = pcbTwo(), made = [], lt = id => LIB.tools.find(t => t.id === id), notes = [];
   const proj = t => { const pt = libToProject(t); Object.assign(pt, pcbCut(t)); return pt; };
   const mk = (key, type, ids, t, face, base, extra, ord, label) => { const tool = proj(t), p = { ...newForm(), type, vstart: 0, zrel: 1, ...extra, pcb: key, follow: !!(S.probe && S.probe.grids && S.probe.grids.length) }; /* plaque palpée : les parcours la suivent */ const tp = { id: uid(), name: label || tpAutoName(tpFn(type, p), base, tool, face), nameAuto: false, type, toolId: tool.id, shapeIds: ids, p, visible: true, face, _o: ord, _l: label }; made.push(tp); };
   const B = LANG === 'fr' ? { cu: 'pcb-cuivre', clr: 'pcb-nettoyage', sk: 'pcb-serigraphie', hole: 'pcb-trous-', slot: 'pcb-fentes-', pin: 'pcb-centrage', edge: 'pcb-contour' } : { cu: 'pcb-copper', clr: 'pcb-clearing', sk: 'pcb-silkscreen', hole: 'pcb-holes-', slot: 'pcb-slots-', pin: 'pcb-pins', edge: 'pcb-outline' };
@@ -556,21 +579,27 @@ function pcbTpMake() {
   else if (pinL) S.layers = S.layers.filter(l => l !== pinL);
   /* 2. isolation, nettoyage du cuivre, gravure de la sérigraphie, par face */
   const isoT = lt(PCB_TP.iso), tot = pcbIsoTot(), edgeL = baseLoops(pcbShapes('edge'));
-  for (const [r, f, sr] of [['cuTop', 1, 'silkTop'], ['cuBot', 2, 'silkBot']]) {
-    const sh = pcbShapes(r), ids = sh.map(s => s.id), tag = r === 'cuTop' ? 'Top' : 'Bot'; keep.add('iso-' + r).add('clr-' + r).add('silk-' + sr);
-    if (isoT && ids.length) mk('iso-' + r, 'profile', ids, isoT, f, B.cu, { side: 'out', coneW: true, npass: Math.max(1, Math.round(PCB_TP.isoN)), over: PCB_TP.isoO, depth: PCB_TP.isoD, pass: PCB_TP.isoD, allow: 0, tabs: false }, 1, tr(f === 1 ? 'Cuivre dessus – isolation des pistes' : 'Cuivre dessous – isolation des pistes'));
+  for (const [r, f0, sr] of [['cuTop', 1, 'silkTop'], ['cuBot', 2, 'silkBot']]) {
+    const f = f0 === 2 && !two ? 1 : f0, sh = pcbShapes(r), ids = sh.map(s => s.id), tag = r === 'cuTop' ? 'Top' : 'Bot'; keep.add('iso-' + r).add('clr-' + r).add('clr2-' + r).add('silk-' + sr);
+    if (isoT && ids.length) mk('iso-' + r, 'profile', ids, isoT, f, B.cu, { side: 'out', coneW: true, npass: Math.max(1, Math.round(PCB_TP.isoN)), over: PCB_TP.isoO, depth: PCB_TP.isoD, pass: PCB_TP.isoD, allow: 0, tabs: false }, 1, tr(r === 'cuTop' ? 'Cuivre dessus – isolation des pistes' : 'Cuivre dessous – isolation des pistes'));
     const clrT = lt(PCB_TP.clrT);
     if (PCB_TP.clr && clrT && ids.length) { /* tout le cuivre sauf pistes et pastilles (+ un peu moins que l'isolation, pour que les deux se recouvrent) */
-      const cu = pcbCuCP(r), keepZ = cOffset(cu, Math.max(0.02, (tot || 0.1) * 0.7)), area0 = edgeL.length ? cOffset(edgeL.map(toCP), -0.05) : cOffset(cu, 1.5), zone = loopsOf(cBool(ClipperLib.ClipType.ctDifference, area0, keepZ));
-      const l = pcbWork('clr' + tag, 'Cuivre à enlever', '#b08968', f), zids = zone.map(lp => mkShape(nodesFromPts(lp), true, { layer: l.id })).filter(Boolean).map(s => s.id);
-      if (zids.length) mk('clr-' + r, 'pocket', zids, clrT, f, B.clr, { depth: PCB_TP.isoD, pass: PCB_TP.isoD, allow: 0, strategy: 'rings', dir: 'climb' }, 2, tr(f === 1 ? 'Cuivre dessus – cuivre inutile enlevé' : 'Cuivre dessous – cuivre inutile enlevé'));
+      /* 27.1.13 : nettoyage ciblé : seulement les zones où l'isolation laisse vraiment du cuivre, chacune avec la fraise qui y entre (la fraise choisie, sinon la plus fine du projet ou de la bibliothèque) */
+      const cu = pcbCuCP(r), keepZ = cOffset(cu, Math.max(0.02, (tot || 0.1) * 0.7)), done = cOffset(cu, tot || 0.1), area0 = edgeL.length ? cOffset(edgeL.map(toCP), -0.05) : cOffset(cu, 1.5), D = ClipperLib.ClipType.ctDifference;
+      const small = pcbLib(t => t.type === 'flat' && t.dia >= 0.3 && t.dia < clrT.dia - 0.05)[0], fits = (c, t) => cOffset(c, -(t.dia / 2 - 0.01)).some(pp => Math.abs(ClipperLib.Clipper.Area(pp)) / SC / SC > 1e-4), Z1 = [], Z2 = []; let skip = 0;
+      for (const c of pcbComps(cBool(D, area0, keepZ))) { const left = pcbArea(cBool(D, c, done)); if (left < Math.max(0.05, 0.1 * clrT.dia * clrT.dia)) continue; /* déjà enlevé par l'isolation */ if (fits(c, clrT)) Z1.push(...c); else if (small && fits(c, small)) Z2.push(...c); else skip++; }
+      const l = pcbWork('clr' + tag, 'Cuivre à enlever', '#b08968', f), ids1 = loopsOf(Z1).map(lp => mkShape(nodesFromPts(lp), true, { layer: l.id })).filter(Boolean).map(s => s.id), ids2 = loopsOf(Z2).map(lp => mkShape(nodesFromPts(lp), true, { layer: l.id })).filter(Boolean).map(s => s.id);
+      const lab = tr(r === 'cuTop' ? 'Cuivre dessus – cuivre inutile enlevé' : 'Cuivre dessous – cuivre inutile enlevé'), px = { depth: PCB_TP.isoD, pass: PCB_TP.isoD, allow: 0, strategy: 'rings', dir: 'climb' };
+      if (ids1.length) mk('clr-' + r, 'pocket', ids1, clrT, f, B.clr, px, 2, lab);
+      if (ids2.length) mk('clr2-' + r, 'pocket', ids2, small, f, B.clr + '-fin', px, 2.5, lab + ' (' + trf('fraise {d} mm', { d: pcbF(small.dia) }) + ')');
+      if (skip) notes.push(trf('Nettoyage : {n} zone(s) trop étroite(s) pour les fraises disponibles, laissée(s).', { n: skip }));
     } else { const l = S.layers.find(x => x.pcb === 'clr' + tag); if (l) { S.shapes = S.shapes.filter(s => s.layer !== l.id); S.layers = S.layers.filter(x => x !== l); } }
     const skT = lt(PCB_TP.skT), ssh = pcbShapes(sr);
     if (PCB_TP.sk && skT && ssh.length) { /* sérigraphie : lignes médianes, coupées là où la gravure toucherait le cuivre de la même face */
       const lines = ssh.filter(s => s.pts.length > 1).map(s => s.closed ? [...s.pts, s.pts[0]] : s.pts), wS = pcbConeW(skT, PCB_TP.skD);
       const kept = PCB_TP.skClip && ids.length ? pcbClipOpen(lines, cOffset(pcbCuCP(r), wS / 2 + 0.1)) : lines;
       const l = pcbWork('sk' + tag, 'Sérigraphie à graver', '#cfd4da', f), sids = kept.map(pl => mkShape(nodesFromPts(pl), false, { layer: l.id })).filter(Boolean).map(s => s.id);
-      if (sids.length) mk('silk-' + sr, 'profile', sids, skT, f, B.sk, { side: 'on', openSide: 'on', depth: PCB_TP.skD, pass: PCB_TP.skD, allow: 0, tabs: false }, 3, tr(f === 1 ? 'Sérigraphie dessus' : 'Sérigraphie dessous'));
+      if (sids.length) mk('silk-' + sr, 'profile', sids, skT, f, B.sk, { side: 'on', openSide: 'on', depth: PCB_TP.skD, pass: PCB_TP.skD, allow: 0, tabs: false }, 3, tr(r === 'cuTop' ? 'Sérigraphie dessus' : 'Sérigraphie dessous'));
       if (PCB_TP.skClip && ids.length && kept.length < lines.length * 0.3) notes.push(tr('Sérigraphie presque entièrement sur le cuivre : peu de lignes gravées.'));
     } else { const l = S.layers.find(x => x.pcb === 'sk' + tag); if (l) { S.shapes = S.shapes.filter(s => s.layer !== l.id); S.layers = S.layers.filter(x => x !== l); } }
   }
@@ -593,6 +622,7 @@ $('#pcbIsoT').onchange = e => { PCB_TP.iso = e.target.value; pcbTpRender(); };
 $('#pcbSkT').onchange = e => { PCB_TP.skT = e.target.value; pcbTpRender(); }; $('#pcbClrT').onchange = e => { PCB_TP.clrT = e.target.value; pcbTpRender(); }; $('#pcbPinT').onchange = e => { PCB_TP.pinT = e.target.value; pcbTpRender(); };
 for (const [id, k] of [['#pcbSkOn', 'sk'], ['#pcbSkClip', 'skClip'], ['#pcbPinOn', 'pin'], ['#pcbClrOn', 'clr']]) $(id).onchange = e => { PCB_TP[k] = e.target.checked; pcbTpRender(); };
 for (const [id, k, lo] of [['#pcbSkD', 'skD', 0.02], ['#pcbPinD', 'pinD', 1]]) $(id).addEventListener('change', e => { const v = +e.target.value; if (v >= lo) { PCB_TP[k] = v; if (k === 'pinD') PCB_TP.pinT = ''; } pcbTpRender(); }); $('#pcbEdT').onchange = e => { PCB_TP.edge = e.target.value; pcbTpRender(); };
+$('#pcbPlace').addEventListener('change', () => { PCB.placeSet = true; }); $('#pcbMir').addEventListener('change', () => pcbRender());
 $('#fPcb').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) pcbAdd(f); };
 { const w = $('#pcbWin'); w.addEventListener('dragover', e => { if ([...(e.dataTransfer.items || [])].some(i => i.kind === 'file')) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; w.classList.add('pcb-drop'); } });
   w.addEventListener('dragleave', e => { if (!w.contains(e.relatedTarget)) w.classList.remove('pcb-drop'); });
