@@ -905,10 +905,16 @@ function buildMoulding(p, tool, shapes, M) {
   const mb = new MB(M), feed = +tool.feed || 1000, plunge = +tool.plunge || feed / 3; let nP = 0, zmin = 0;
   const nearStart = (L, at, closed) => { if (!at) return L; if (!closed) { const a = Math.hypot(L[0][0] - at[0], L[0][1] - at[1]), b = Math.hypot(L[L.length - 1][0] - at[0], L[L.length - 1][1] - at[1]); return b < a ? L.slice().reverse() : L; }
     let bi = 0, bd = Infinity; for (let i = 0; i < L.length - 1; i++) { const d = Math.hypot(L[i][0] - at[0], L[i][1] - at[1]); if (d < bd) { bd = d; bi = i; } } const C = L.slice(0, -1); const R = C.slice(bi).concat(C.slice(0, bi)); R.push(R[0]); return R; };
-  let zTopMat = 0; const run = (L, z, at, near, lift) => { /* une passe à la hauteur z ; liaison courte (voisine) : on remonte de lift, on se décale, on redescend ; sinon dégagement */
-    const S0 = L[0]; if (mb.x !== null && near && at) { const zu = Math.min(M.clearZ, Math.max(mb.z, z) + lift); mb.g1(mb.x, mb.y, zu, plunge); mb.g1(S0[0], S0[1], zu, feed); mb.g1(S0[0], S0[1], z, plunge); }
-    else { if (mb.x !== null) mb.up(M.clearZ); mb.approach(S0[0], S0[1], Math.max(z, Math.min(0, zTopMat)), plunge); mb.g1(S0[0], S0[1], z, plunge); } // descente en vitesse de plongée depuis le dessus de la matière
-    for (let i = 1; i < L.length; i++) mb.g1(L[i][0], L[i][1], z, feed); nP++; if (z < zmin) zmin = z; };
+  let zTopMat = 0; const ramp = !fin && (p.mlEntry === 'ramp' || tool.noCenter), rampL = Math.max(1, +p.mlRamp || 20);
+  /* 27.1.14 (issue 140) : entrée en rampe de l'ébauche, le long du rail ; fermé : pente puis tour complet jusqu'au bout de la pente ; ouvert : aller-retour */
+  const along = (L, s0, s1, za, zb) => { let acc = 0; const tot = s1 - s0, zAt = s => za + (zb - za) * (tot > 0 ? (s - s0) / tot : 1); for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (acc + l > s0 && acc < s1) { if (acc + l >= s1) { const t = (s1 - acc) / (l || 1); mb.g1(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, zb, feed); return; } mb.g1(b[0], b[1], zAt(acc + l), feed); } acc += l; } };
+  const rampRun = (L, z, zs, closed) => { let len = 0; for (let i = 1; i < L.length; i++) len += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); if (zs - z < 1e-4 || len < 1) { mb.g1(L[0][0], L[0][1], z, plunge); for (let i = 1; i < L.length; i++) mb.g1(L[i][0], L[i][1], z, feed); return; }
+    if (closed) { const Lr = Math.min(rampL, len); along(L, 0, Lr, zs, z); along(L, Lr, len, z, z); mb.g1(L[L.length - 1][0], L[L.length - 1][1], z, feed); along(L, 0, Lr, z, z); return Lr < len ? null : 0; }
+    const Lr = Math.min(rampL, len) / 2, zm = (zs + z) / 2, R2 = L.slice().reverse(); along(L, 0, Lr, zs, zm); along(R2, len - Lr, len, zm, z); mb.g1(L[0][0], L[0][1], z, feed); for (let i = 1; i < L.length; i++) mb.g1(L[i][0], L[i][1], z, feed); };
+  const run = (L, z, at, near, lift) => { /* une passe à la hauteur z ; liaison courte (voisine) : on remonte de lift, on se décale, on redescend ; sinon dégagement */
+    const S0 = L[0]; if (mb.x !== null && near && at) { const zu = Math.min(M.clearZ, Math.max(mb.z, z) + lift); mb.g1(mb.x, mb.y, zu, plunge); mb.g1(S0[0], S0[1], zu, feed); if (ramp && zu - z > 0.05) { const cl = Math.hypot(L[0][0] - L[L.length - 1][0], L[0][1] - L[L.length - 1][1]) < 1e-6; rampRun(L, z, zu, cl); nP++; if (z < zmin) zmin = z; return cl ? [mb.x, mb.y] : null; } mb.g1(S0[0], S0[1], z, plunge); }
+    else { if (mb.x !== null) mb.up(M.clearZ); const zs = Math.max(z, Math.min(0, zTopMat)); mb.approach(S0[0], S0[1], zs, plunge); if (ramp) { const cl = Math.hypot(L[0][0] - L[L.length - 1][0], L[0][1] - L[L.length - 1][1]) < 1e-6; rampRun(L, z, zs, cl); nP++; if (z < zmin) zmin = z; return cl ? [mb.x, mb.y] : null; } mb.g1(S0[0], S0[1], z, plunge); } // descente en vitesse de plongée depuis le dessus de la matière
+    for (let i = 1; i < L.length; i++) mb.g1(L[i][0], L[i][1], z, feed); nP++; if (z < zmin) zmin = z; return null; };
   for (const r of rails) {
     if (fin) {
       /* postes le long du profil : pas mesuré sur la surface (pas variable) ou à l'horizontale */
@@ -927,7 +933,7 @@ function buildMoulding(p, tool, shapes, M) {
       const zAtD = dc => { const t = (dc - c0) / (c1 - c0) * (nF - 1), i = Math.max(0, Math.min(nF - 2, Math.floor(t))), f = t - i; return Math.max(FZ[i], FZ[i + 1]) + 0 * f; }; // jamais sous la section (plus haut des deux échantillons voisins)
       lv.forEach((zk, ki) => { zTopMat = ki ? lv[ki - 1] : 0; const iv = []; let a0 = -1; for (let i = 0; i <= nF; i++) { const cut = i < nF && FZ[i] < zTopMat - 0.01; /* reste de la matière sous le palier précédent */ if (cut && a0 < 0) a0 = i; if (!cut && a0 >= 0) { iv.push([a0, i - 1]); a0 = -1; } }
         for (const [i0, i1] of iv) { const a = FD[i0], b = FD[i1], n = Math.max(0, Math.ceil((b - a) / step - 1e-9)), ds = []; for (let k = 0; k <= n; k++) ds.push(n ? a + (b - a) * k / n : (a + b) / 2);
-          let first = true; for (const dc of ds) { for (const L0 of railPaths(r, dc)) { if (L0.length < 2) continue; const L = nearStart(L0, at, r.closed); run(L, Math.max(zk, zAtD(dc)), at, !first, 0); at = L[L.length - 1]; first = false; } } } }); }
+          let first = true; for (const dc of ds) { for (const L0 of railPaths(r, dc)) { if (L0.length < 2) continue; const L = nearStart(L0, at, r.closed); at = run(L, Math.max(zk, zAtD(dc)), at, !first, 0) || L[L.length - 1]; first = false; } } } }); }
     mb.up(M.clearZ);
   }
   if (!nP) throw new Error(tr('Moulure : rien à usiner (le profil est au-dessus du brut ? vérifiez le décalage Z).'));
