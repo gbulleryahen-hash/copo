@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2027-01-02T13:36:00+01:00","m":"profil, rampe continue avec départ au point du vecteur sans entaille (issue 136)","v":"27.1.15","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v27.1.15"},
+{"d":"2027-01-02T13:51:10+01:00","m":"usinage autour de l'axe, surépaisseur d'ébauche aussi sur les flancs","v":"27.1.16","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v27.1.16"},
+{"d":"2027-01-02T13:36:00+01:00","m":"profil, rampe continue avec départ au point du vecteur sans entaille (issue 136)","v":"27.1.15","u":"https://github.com/gbulleryahen-hash/copo/commit/35d99eeea873"},
 {"d":"2027-01-02T12:56:52+01:00","m":"moulure, fraise conique à bout rond et entrée en rampe de l'ébauche (issue 140)","v":"27.1.14","u":"https://github.com/gbulleryahen-hash/copo/commit/9b852377d224"},
 {"d":"2027-01-02T10:48:01+01:00","m":"circuit imprimé simple face, contour dans le cuivre, nettoyage ciblé","v":"27.1.13","u":"https://github.com/gbulleryahen-hash/copo/commit/d26cb41f9faa"},
 {"d":"2027-01-01T23:00:34+01:00","m":"assistant IA : clé API DeepSeek (api.deepseek.com, compatible OpenAI)","v":"27.1.12","u":"https://github.com/gbulleryahen-hash/copo/commit/f897d0b060b1"},

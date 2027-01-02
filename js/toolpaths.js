@@ -1079,8 +1079,10 @@ function buildRot3d(p, tool, M) {
   if (Rm > Rs + 1e-6) warns.push(trf('Le modèle dépasse le brut : Ø {m} mm pour un brut de Ø {d} mm (il sera rogné). Réduisez le relief ou agrandissez le diamètre du brut.', { m: fr(2 * Rm, 1), d: fr(Dw, 1) }));
   const u0 = Math.max(0, um0 - R0), uW = um1 + R0, u1 = uW <= Lax ? uW : p.rlPastEnd !== false ? Math.min(uW, Lax + R0) + 1 : Lax; /* 1.791 : la fraise peut dépasser le bout du brut (côté X ou Y maxi, dans le vide) pour finir la face du bout ; le côté 0 (mandrin) reste borné */ if (!(u1 > u0)) throw new Error(tr('Le modèle est en dehors de la longueur du brut.'));
   /* grille : pas le long de l'axe, bande latérale de la largeur de la fraise */
-  const c = Math.max(0.08, Math.min(0.35, R0 / 6, step / 2)), nu = Math.max(2, Math.ceil((u1 - u0) / c) + 1), cu = (u1 - u0) / (nu - 1), nl = Math.ceil((R0 + c) / c), NL = 2 * nl + 1, latMax = (nl + 0.5) * c;
-  const OFF = []; for (let dl = -nl; dl <= nl; dl++) for (let di = -Math.ceil(R0 / cu); di <= Math.ceil(R0 / cu); di++) { const d = Math.hypot(di * cu, dl * c); if (d <= R0 + 1e-9) OFF.push([di, dl, g.h(d)]); }
+  const c = Math.max(0.08, Math.min(0.35, R0 / 6, step / 2)), nu = Math.max(2, Math.ceil((u1 - u0) / c) + 1), cu = (u1 - u0) / (nu - 1), nl = Math.ceil((R0 + allow + c) / c), NL = 2 * nl + 1, latMax = (nl + 0.5) * c;
+  /* 27.1.16 : ébauche avec surépaisseur : la fraise est grossie de la surépaisseur dans toutes les directions (profil décalé de a, bout ramené à 0), puis écartée de l'axe de a comme avant : la matière laissée vaut a aussi sur les flancs raides, plus seulement vers l'extérieur */
+  const Ro = R0 + allow, hO = allow > 0 ? (() => { const nr = 240; return d => { let m = Infinity; for (let k = 0; k <= nr; k++) { const r = R0 * k / nr, e = Math.abs(d - r); if (e > allow) continue; const z = g.h(r) - Math.sqrt(allow * allow - e * e); if (z < m) m = z; } return m + allow; }; })() : g.h;
+  const OFF = []; for (let dl = -nl; dl <= nl; dl++) for (let di = -Math.ceil(Ro / cu); di <= Math.ceil(Ro / cu); di++) { const d = Math.hypot(di * cu, dl * c); if (d <= Ro + 1e-9) OFF.push([di, dl, hO(d)]); }
   const rad = (phi, out) => { /* rayon le plus bas du bout de la fraise le long de l'axe, à l'angle phi */
     const sn = Math.sin(phi), cs = Math.cos(phi), Hs = new Float32Array(nu * NL).fill(-Infinity);
     for (let t = 0; t < n; t++) { const o = t * 3; let lmin = Infinity, lmax = -Infinity; const A = [], Lt = [], Ut = [];
