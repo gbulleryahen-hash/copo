@@ -79,6 +79,11 @@ function walkLoop(P, c, s0, s1) { const per = c[c.length - 1], o = []; for (let 
 function ptAtOpen(P, c, s) { s = Math.max(0, Math.min(c[c.length - 1], s)); let i = 1; while (i < c.length - 1 && c[i] < s) i++; const seg = (c[i] - c[i - 1]) || 1, t = (s - c[i - 1]) / seg; return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; }
 function walkOpen(P, c, s0, s1) { const o = []; for (let i = 0; i < c.length; i++) if (c[i] > s0 + 1e-9 && c[i] < s1 - 1e-9) o.push([P[i][0], P[i][1], c[i]]); const e = ptAtOpen(P, c, s1); o.push([e[0], e[1], s1]); return o; }
 
+/* 27.1.15 (issue 136) : passe suivante avec départ imposé : la fraise rejoint le départ en suivant le contour déjà usiné (par le plus court des deux sens), plus en ligne droite : la corde coupait la pièce quand la rampe passait un angle */
+function loopBack(mb, P, c, f) { const X = [mb.x, mb.y], per = c[c.length - 1]; let bd = Infinity, bs = 0;
+  for (let i = 1; i < P.length; i++) { const A = P[i - 1], B = P[i], d = sub(B, A), l2 = d[0] * d[0] + d[1] * d[1]; if (l2 < 1e-18) continue; const t = Math.max(0, Math.min(1, ((X[0] - A[0]) * d[0] + (X[1] - A[1]) * d[1]) / l2)), dd = hyp([A[0] + d[0] * t, A[1] + d[1] * t], X); if (dd < bd) { bd = dd; bs = c[i - 1] + (c[i] - c[i - 1]) * t; } }
+  if (bd < 1e-3 && bs > 1e-6 && bs < per - 1e-6) { const W = bs <= per - bs ? walkLoop(P, c, 0, bs).slice(0, -1).reverse() : walkLoop(P, c, bs, per).slice(0, -1); for (const q of W) mb.g1(q[0], q[1], mb.z, f); }
+  mb.g1(P[0][0], P[0][1], mb.z, f); }
 // Contour fermé à une profondeur, avec entrée plongée / rampe / arc
 // entrée en hélice : descend en spirale autour d'un centre où le cercle tient dans la zone autorisée
 const DIRS8 = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
@@ -111,7 +116,7 @@ function emitLoop(mb, loop, zTop, z, o, cont) {
   const zStart = cont ? mb.z : zTop;
   let entry = zStart > z + 1e-9 ? o.entry : 'none';
   if (entry === 'helix') {
-    if (cont) mb.g1(P[0][0], P[0][1], mb.z, o.feed); else mb.approach(P[0][0], P[0][1], zTop, o.plunge);
+    if (cont) loopBack(mb, P, c, o.feed); else mb.approach(P[0][0], P[0][1], zTop, o.plunge);
     let j = 1; while (j < P.length - 1 && hyp(P[j], P[0]) < 1e-6) j++;
     const t = nrm(sub(P[j], P[0]));
     if (!helixEntry(mb, P[0], z, o, o.region, [-t[1] * o.side, t[0] * o.side])) {
@@ -136,7 +141,7 @@ function emitLoop(mb, loop, zTop, z, o, cont) {
     mb.leadP0 = [P[0][0], P[0][1]];
     return;
   }
-  if (cont) mb.g1(P[0][0], P[0][1], mb.z, o.feed); else mb.approach(P[0][0], P[0][1], zTop, o.plunge);
+  if (cont) loopBack(mb, P, c, o.feed); else mb.approach(P[0][0], P[0][1], zTop, o.plunge);
   if (entry === 'rampzz' && o.rampLen > 0.01) {
     // aller en descendant sur L (bridé à la moitié du contour), retour au point de départ à pleine profondeur, puis tour complet
     const z0 = mb.z, L = Math.min(o.rampLen, per / 2);
