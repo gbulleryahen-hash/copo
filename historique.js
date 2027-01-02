@@ -1,6 +1,7 @@
 // Historique des versions de COPO (menu Aide), écrit par tools/historique.js à partir de git : ne pas modifier à la main.
 window.COPO_HIST = [
-{"d":"2027-01-02T14:24:16+01:00","m":"ébauche 3D, surépaisseur entière aussi le long des parois droites","v":"27.1.17","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v27.1.17"},
+{"d":"2027-01-02T15:23:10+01:00","m":"paquet Flatpak, COPO s'ouvre enfin","v":"27.1.18","u":"https://github.com/gbulleryahen-hash/copo/releases/tag/v27.1.18"},
+{"d":"2027-01-02T14:24:16+01:00","m":"ébauche 3D, surépaisseur entière aussi le long des parois droites","v":"27.1.17","u":"https://github.com/gbulleryahen-hash/copo/commit/fdbebf344825"},
 {"d":"2027-01-02T13:51:10+01:00","m":"usinage autour de l'axe, surépaisseur d'ébauche aussi sur les flancs","v":"27.1.16","u":"https://github.com/gbulleryahen-hash/copo/commit/2b40bc1cc951"},
 {"d":"2027-01-02T13:36:00+01:00","m":"profil, rampe continue avec départ au point du vecteur sans entaille (issue 136)","v":"27.1.15","u":"https://github.com/gbulleryahen-hash/copo/commit/35d99eeea873"},
 {"d":"2027-01-02T12:56:52+01:00","m":"moulure, fraise conique à bout rond et entrée en rampe de l'ébauche (issue 140)","v":"27.1.14","u":"https://github.com/gbulleryahen-hash/copo/commit/9b852377d224"},

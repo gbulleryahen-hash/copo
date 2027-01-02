@@ -43,11 +43,13 @@ modules:
       - type: dir
         path: ..
     build-commands:
-      - mkdir -p /app/copo/web /app/bin
+      # 27.1.18 : l'application va dans resources/app d'Electron : sans default_app.asar (retiré plus haut), Electron ne charge que ce dossier
+      # et ignore un chemin passé en ligne de commande (avant : /app/copo, jamais chargé : Electron quittait aussitôt, code 1)
+      - mkdir -p /app/electron/resources/app/web /app/bin
       # COPO tel quel (sans les tests ni les outils de développement)
-      - for f in *; do case "$f" in tests|tools|flatpak|node_modules) ;; *) cp -a "$f" /app/copo/web/ ;; esac; done
-      - install -Dm644 flatpak/main.js /app/copo/main.js
-      - install -Dm644 flatpak/package.json /app/copo/package.json
+      - for f in *; do case "$f" in tests|tools|flatpak|node_modules) ;; *) cp -a "$f" /app/electron/resources/app/web/ ;; esac; done
+      - install -Dm644 flatpak/main.js /app/electron/resources/app/main.js
+      - install -Dm644 flatpak/package.json /app/electron/resources/app/package.json
       - install -Dm755 flatpak/copo.sh /app/bin/copo
       - install -Dm644 flatpak/io.github.gbulleryahen_hash.Copo.desktop /app/share/applications/io.github.gbulleryahen_hash.Copo.desktop
       - install -Dm644 flatpak/io.github.gbulleryahen_hash.Copo.mime.xml /app/share/mime/packages/io.github.gbulleryahen_hash.Copo.xml
