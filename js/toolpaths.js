@@ -1504,7 +1504,7 @@ function buildRelief(p, tool, shapes, M) {
   if (-R.min > st.t + 1e-6) warns.push(trf('Le relief ({d} mm) est plus épais que le brut ({t} mm) : le bas sera coupé. Augmentez l’épaisseur du brut.', { d: fr(-R.min, 1), t: fr(st.t, 1) }));
   const surf = S.relief.items.filter(i => i.visible && relGrid[i.id] && relFace(i) === fc && !ign.includes(i.id)); /* surface suivie : reliefs usinés et évités */
   const Hf = fin && surf.every(i => i.mode === 'sub' || (i.kind === 'gen' && i.gen && i.gen.box && !i.clip && i.mode !== 'min')) ? ((hf, ub) => ub ? (x, y) => { const v = hf(x, y); return v !== v || v <= zBase + 0.01 ? zUnd : v; } : hf)(relHeightFn(surf, fc === 2), under > 0) : null; // reliefs générés : hauteur lue sans la grille du calcul
-  const alw0 = fin || p.rlOp === 'cut' ? 0 : Math.max(0, +p.rlAllow || 0), TR = toolOnRelief(R, H, alw0 > 0 ? { ...tool, dia: D + 2 * alw0 } : tool, floor, Hf), hc = TR.hc, zAt = fin ? TR.zAtFine : TR.zAt; // finition : outil posé exactement (pas de festons sur les pentes)
+  const alw0 = fin || p.rlOp === 'cut' ? 0 : Math.max(0, +p.rlAllow || 0), TR = toolOnRelief(R, H, toolOffset(tool, alw0), floor, Hf), hc = TR.hc, zAt = fin ? TR.zAtFine : TR.zAt; // finition : outil posé exactement (pas de festons sur les pentes)
   // limite d'usinage : masque sur la grille (contour du modèle, du brut ou tracés sélectionnés), puis décalage
   const bound = p.rlBound || (shapes.some(sh => sh.closed) ? 'sel' : 'model'), N = nx * ny; let Bm = new Uint8Array(N);
   if (bound === 'stock') Bm.fill(1);

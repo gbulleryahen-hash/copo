@@ -4,8 +4,8 @@
   "type": "relief",
   "erreur": "",
   "resume": "ébauche · 14 niveaux · pas latéral 2,40 mm",
-  "mouvements": 85999,
-  "longueur": 36033,
+  "mouvements": 84705,
+  "longueur": 36712,
   "encombrement": [
    36.05,
    6.95,
@@ -14,7 +14,7 @@
    123.65,
    1
   ],
-  "empreinte": "bdf9e705"
+  "empreinte": "195206e0"
  },
  {
   "nom": "calque_finition-relief_6mm",
@@ -38,17 +38,17 @@
   "type": "relief",
   "erreur": "",
   "resume": "ébauche · 12 niveaux · pas latéral 2,40 mm",
-  "mouvements": 16871,
-  "longueur": 6395,
+  "mouvements": 16069,
+  "longueur": 6107,
   "encombrement": [
-   76.45,
-   57.72,
+   76.68,
+   58.1,
    -34.5,
-   128.73,
-   109.94,
+   128.62,
+   109.86,
    0.5
   ],
-  "empreinte": "60d77380"
+  "empreinte": "ecb8ef49"
  },
  {
   "nom": "F2_Calque-1_finition-relief_3mm",

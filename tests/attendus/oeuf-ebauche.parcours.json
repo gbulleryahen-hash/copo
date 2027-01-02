@@ -4,25 +4,25 @@
   "type": "relief",
   "erreur": "",
   "resume": "ébauche · 6 niveaux · pas latéral 2,40 mm",
-  "mouvements": 12115,
-  "longueur": 5889,
+  "mouvements": 11758,
+  "longueur": 5979,
   "encombrement": [
    70.56,
    72.32,
    -17.5,
    129.24,
    153.77,
-   0.5
+   1
   ],
-  "empreinte": "84cfaa0f"
+  "empreinte": "ce71b2a0"
  },
  {
   "nom": "ebauche-relief-balayage3D",
   "type": "relief",
   "erreur": "",
   "resume": "ébauche · balayage 3D · 6 niveaux · pas latéral 2,40 mm",
-  "mouvements": 31372,
-  "longueur": 11512,
+  "mouvements": 31631,
+  "longueur": 11482,
   "encombrement": [
    70.56,
    72.32,
@@ -31,6 +31,6 @@
    153.77,
    0.5
   ],
-  "empreinte": "029bf44e"
+  "empreinte": "434816d8"
  }
 ]

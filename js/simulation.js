@@ -5,6 +5,7 @@
 // ======================================================================
 /*SIM-START*/
 function toolProf(tool) {
+  if (typeof tool._pf === 'function') return tool._pf; /* fraise décalée (toolOffset) */
   const r = tool.dia / 2, th = Math.tan((+tool.angle || 90) * Math.PI / 360), R = +tool.tipR || 0;
   if (tool.type === 'ball') return d => r - Math.sqrt(Math.max(0, r * r - d * d));
   if (tool.type === 'round') { const Rq = Math.max(0, Math.min(r, +tool.tipR || 0)), r0 = r - Rq; return d => d <= r0 ? 0 : Math.sqrt(Math.max(0, Rq * Rq - (r - d) * (r - d))); } /* 1.722 (issue 98) : quart de rond, pilote de rayon r0 puis arc concave de rayon R */
@@ -14,13 +15,18 @@ function toolProf(tool) {
   if (tool.type === 'v' || tool.type === 'drill') return d => d / th;
   return () => 0;
 }
+/* 27.1.17 : fraise décalée de a dans toutes les directions (surépaisseur d'ébauche), bout ramené à la hauteur du bout réel : profil p(d) = min sur le profil réel de (h(r) − √(a² − (d − r)²)) + a, en table.
+   Fraise hémisphérique : la bille de rayon R + a ; droite : bord arrondi de rayon a ; conique : elle s'écarte aussi des parois droites (avant, grossir le diamètre ne faisait que l'allonger). */
+function toolOffset(tool, a) { if (!(a > 0)) return tool; const r0 = tool.dia / 2, pf = toolProf(tool), n = 400, m = 240, rO = r0 + a, T = new Float32Array(n + 1);
+  for (let k = 0; k <= n; k++) { const d = rO * k / n; let v = Infinity; for (let q = 0; q <= m; q++) { const r = r0 * q / m, e = Math.abs(d - r); if (e > a) continue; const z = pf(r) - Math.sqrt(a * a - e * e); if (z < v) v = z; } T[k] = v + a; }
+  return { ...tool, dia: 2 * rO, _alw: a, _base: tool, _pf: d => { const x = Math.max(0, Math.min(n, d / rO * n)), i = Math.min(n - 1, Math.floor(x)), f = x - i; return T[i] * (1 - f) + T[i + 1] * f; } }; }
 /* fraise posée sur le relief (une seule fonction pour l'ébauche, la finition et la projection des parcours) :
    hc(i, j) = hauteur de la pointe au nœud (maximum du relief moins le profil de la fraise sur son empreinte), zAt(x, y) = la même, interpolée.
    Le bord de la fraise ne compte qu'à une maille près (grille de calcul + grille du relief) : une fraise qui longe une paroi verticale ne saute plus d'une maille à l'autre entre le haut et le bas de la paroi.
    fb : hauteur quand l'empreinte sort de la grille. */
 function toolOnRelief(R, H, tool, fb, Hf) {
   const { nx, ny, cx, cy } = R, gc = Math.max(0, ...S.relief.items.filter(i => i.visible && relGrid[i.id]).map(i => Math.max(i.w / relGrid[i.id].nx, i.h / relGrid[i.id].ny)));
-  const K = toolKernel(tool, cx, cy, Math.min(0.3, Math.max(cx, cy) * 0.75 + gc)), memo = new Float32Array(nx * ny).fill(NaN);
+  const tolK = Math.min(0.3, Math.max(cx, cy) * 0.75 + gc), K = toolKernel(tool._alw ? toolOffset(tool._base, tool._alw + tolK + Math.max(cx, cy)) : tool, cx, cy, tolK), /* 27.1.17 : fraise décalée : décalée en plus de la marge du bord (tolK) et d'une maille de la grille (le bord de l'empreinte tombe sur les nœuds), pour que la surépaisseur reste entière le long des parois droites */ memo = new Float32Array(nx * ny).fill(NaN);
   const hc = (i, j) => { const q = j * nx + i; let v = memo[q]; if (v === v) return v; v = -Infinity; const { di, dj, dz, n } = K; for (let k = 0; k < n; k++) { const a = i + di[k], b = j + dj[k]; if (a < 0 || b < 0 || a >= nx || b >= ny) continue; const h = H[b * nx + a] - dz[k]; if (h > v) v = h; } if (v === -Infinity) v = fb; memo[q] = v; return v; };
   const zAt = (x, y) => { const X = Math.max(0, Math.min(nx - 1.000001, x / cx)), Y = Math.max(0, Math.min(ny - 1.000001, y / cy)), i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j; return (hc(i, j) * (1 - a) + hc(i + 1, j) * a) * (1 - b) + (hc(i, j + 1) * (1 - a) + hc(i + 1, j + 1) * a) * b; };
   // finition : outil posé directement au point (x, y), empreinte en cercles concentriques réguliers et surface interpolée
